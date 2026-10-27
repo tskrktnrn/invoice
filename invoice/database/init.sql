@@ -48,7 +48,7 @@ GO
  
 -- ---------- Utilisateur ----------
  
-CREATE TABLE dbo.user (
+CREATE TABLE dbo.[user] (
     id_user  INT IDENTITY(1,1) NOT NULL,
     email    NVARCHAR(255)     NOT NULL,
     name     NVARCHAR(150)     NOT NULL,
