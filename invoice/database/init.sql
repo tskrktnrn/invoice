@@ -48,7 +48,7 @@ GO
  
 -- ---------- Utilisateur ----------
  
-CREATE TABLE dbo.[user] (
+CREATE TABLE dbo.app_user (
     id_user  INT IDENTITY(1,1) NOT NULL,
     email    NVARCHAR(255)     NOT NULL,
     name     NVARCHAR(150)     NOT NULL,
@@ -139,7 +139,7 @@ CREATE TABLE dbo.spreadsheet_history (
     CONSTRAINT FK_spreadsheet_history_details
         FOREIGN KEY (spreadsheet_details_id) REFERENCES dbo.spreadsheet_details (id_spreadsheet_details),
     CONSTRAINT FK_spreadsheet_history_user
-        FOREIGN KEY (user_id) REFERENCES dbo.[user] (id_user)
+        FOREIGN KEY (user_id) REFERENCES dbo.app_user (id_user)
 );
 GO
  
