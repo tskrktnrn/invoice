@@ -7,10 +7,9 @@
 CREATE TABLE dbo.currency (
     id_currency INT IDENTITY(1,1) NOT NULL,
     code        NVARCHAR(10)      NOT NULL,
-    value       DECIMAL(18,6)     NOT NULL,
+    value       NVARCHAR(100)     NOT NULL,
     CONSTRAINT PK_currency PRIMARY KEY CLUSTERED (id_currency),
-    CONSTRAINT UQ_currency_code UNIQUE (code),
-    CONSTRAINT CK_currency_value CHECK (value > 0)
+    CONSTRAINT UQ_currency_code UNIQUE (code)
 );
 GO
  
@@ -49,7 +48,7 @@ GO
  
 -- ---------- Utilisateur ----------
  
-CREATE TABLE dbo.[user] (
+CREATE TABLE dbo.user (
     id_user  INT IDENTITY(1,1) NOT NULL,
     email    NVARCHAR(255)     NOT NULL,
     name     NVARCHAR(150)     NOT NULL,
