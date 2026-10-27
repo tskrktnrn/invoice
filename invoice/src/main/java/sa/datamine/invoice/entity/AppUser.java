@@ -19,7 +19,7 @@ import org.hibernate.annotations.CreationTimestamp;
  * (java.security.Principal, Spring Security User, etc.).
  */
 @Entity
-@Table(name = "\"user\"",
+@Table(name = "app_user",
         uniqueConstraints = @UniqueConstraint(name = "UQ_user_email", columnNames = "email"))
 @Getter
 @Setter
