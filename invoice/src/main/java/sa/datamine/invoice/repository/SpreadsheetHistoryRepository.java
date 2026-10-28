@@ -4,14 +4,18 @@ import sa.datamine.invoice.entity.SpreadsheetHistory;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public interface SpreadsheetHistoryRepository extends JpaRepository<SpreadsheetHistory, Integer> {
+    
+    void deleteBySpreadsheet_IdSpreadsheet(Integer idSpreadsheet);
 
     List<SpreadsheetHistory> findBySpreadsheet_IdSpreadsheetOrderByDateAddDesc(Integer idSpreadsheet);
 
     /** Dernière entrée d'historique = statut courant du spreadsheet. */
+    @EntityGraph(attributePaths = {"spreadsheetStatus", "user"})
     Optional<SpreadsheetHistory> findFirstBySpreadsheet_IdSpreadsheetOrderByDateAddDescIdSpreadsheetHistoryDesc(
             Integer idSpreadsheet);
 

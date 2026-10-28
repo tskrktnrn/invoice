@@ -1,0 +1,50 @@
+<h1 th:text="${spreadsheet.invoiceId}"></h1>
+
+<p>
+    Status:
+    <strong th:if="${history != null}"
+            th:text="${history.spreadsheetStatus.value}">Partial</strong>
+    <strong th:if="${history == null}">Not available</strong>
+</p>
+
+<dl>
+    <dt>Client</dt>
+    <dd th:text="${spreadsheet.client.name}"></dd>
+
+    <dt>Description</dt>
+    <dd th:text="${spreadsheet.description}"></dd>
+
+    <dt>Invoice amount</dt>
+    <dd>
+        <span th:text="${spreadsheet.invoiceAmount}"></span>
+        <span th:text="${spreadsheet.invoiceCurrency.code}"></span>
+    </dd>
+
+    <dt>Received amount</dt>
+    <dd>
+        <span th:text="${spreadsheet.receivedAmount}"></span>
+        <span th:if="${spreadsheet.receivedCurrency != null}"
+              th:text="${spreadsheet.receivedCurrency.code}"></span>
+    </dd>
+
+    <dt>History note</dt>
+    <dd th:if="${history != null and history.note != null}"
+        th:text="${history.note}"></dd>
+    <dd th:if="${history == null or history.note == null}">No note</dd>
+
+    <dt>Attachments</dt>
+    <dd>
+        <ul>
+            <li th:each="attachment : ${attachments}">
+                <a target="_blank"
+                   rel="noopener"
+                   th:href="@{/spreadsheets/attachments/{id}(id=${attachment.idSpreadsheetAttachments})}"
+                   th:text="${attachment.name}">Attachment</a>
+            </li>
+            <li th:if="${#lists.isEmpty(attachments)}">No attachments</li>
+        </ul>
+    </dd>
+</dl>
+
+<a th:href="@{/spreadsheets/edit/{id}(id=${spreadsheet.idSpreadsheet})}">Edit</a>
+<a th:href="@{/spreadsheets}">Back to spreadsheets</a>
