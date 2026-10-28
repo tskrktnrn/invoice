@@ -301,6 +301,20 @@
                     <div class="row g-4">
 
                         <div class="col-12">
+                            <label for="dateAdd" class="form-label">
+                                Creation Date
+                            </label>
+                            <input id="dateAdd"
+                                   type="datetime-local"
+                                   th:field="*{dateAdd}"
+                                   class="form-control"
+                                   required>
+                            <div class="form-text">
+                                Enter the creation date for this invoice.
+                            </div>
+                        </div>
+
+                        <div class="col-12">
                             <label for="clientId" class="form-label">
                                 Client <span class="required">*</span>
                             </label>
@@ -412,25 +426,16 @@
                                     <i class="bi bi-currency-exchange"></i>
                                 </span>
 
-                                <select id="invoiceCurrencyId"
-                                        th:field="*{invoiceCurrencyId}"
-                                        class="form-select"
-                                        required>
-
-                                    <option value="">
-                                        Select a currency
-                                    </option>
-
-                                    <option th:each="currency : ${currencies}"
-                                            th:value="${currency.idCurrency}"
-                                            th:text="${currency.code}">
-                                    </option>
-
-                                </select>
+                                <input type="hidden" th:field="*{invoiceCurrencyId}">
+                                <input id="invoiceCurrencyCode"
+                                       type="text"
+                                       class="form-control"
+                                       value="USD - US Dollar"
+                                       readonly>
                             </div>
 
                             <div class="form-text">
-                                Currency in which the invoice was issued.
+                                Invoice currency is fixed to US Dollars.
                             </div>
                         </div>
 

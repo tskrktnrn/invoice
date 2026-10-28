@@ -1,6 +1,7 @@
 package sa.datamine.invoice.dto;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import lombok.Data;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -8,6 +9,8 @@ import org.springframework.web.multipart.MultipartFile;
 public class SpreadsheetFormDto {
 
     private Integer idSpreadsheet;
+
+    private LocalDateTime dateAdd;
 
     private Integer clientId;
 

@@ -12,6 +12,10 @@ CREATE TABLE dbo.currency (
     CONSTRAINT UQ_currency_code UNIQUE (code)
 );
 GO
+
+INSERT INTO dbo.currency (code, value)
+VALUES ('USD', 'US Dollar');
+GO
  
 CREATE TABLE dbo.spreadsheet_status (
     id_spreadsheet_status INT IDENTITY(1,1) NOT NULL,
@@ -70,8 +74,7 @@ GO
  
 CREATE TABLE dbo.spreadsheet (
     id_spreadsheet       INT IDENTITY(1,1) NOT NULL,
-    date_add             DATETIME2(0)      NOT NULL
-        CONSTRAINT DF_spreadsheet_date_add DEFAULT (SYSDATETIME()),
+    date_add             DATETIME2(0)      NOT NULL,
     client_id            INT               NOT NULL,
     description          NVARCHAR(500)     NULL,
     invoice_id           NVARCHAR(50)      NOT NULL,  -- identifiant de facture (pas une FK)

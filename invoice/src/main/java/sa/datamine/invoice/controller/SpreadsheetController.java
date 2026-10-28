@@ -1,5 +1,7 @@
 package sa.datamine.invoice.controller;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.SpreadsheetFormDto;
@@ -33,9 +36,19 @@ public class SpreadsheetController {
     private final CurrencyService currencyService;
 
     @GetMapping
-    public String list(Model model) {
+        public String list(
+                        @RequestParam(required = false) String clientName,
+                        @RequestParam(required = false) String statusCode,
+                        @RequestParam(required = false) BigDecimal minAmount,
+                        @RequestParam(required = false) BigDecimal maxAmount,
+                        @RequestParam(required = false) LocalDate dateFrom,
+                        @RequestParam(required = false) LocalDate dateTo,
+                        Model model) {
 
-        var spreadsheets = spreadsheetService.findAll();
+                var spreadsheets = spreadsheetService.search(
+                                clientName, statusCode, minAmount, maxAmount,
+                                dateFrom == null ? null : dateFrom.atStartOfDay(),
+                                dateTo == null ? null : dateTo.plusDays(1).atStartOfDay());
 
         model.addAttribute(
                 "spreadsheets",
@@ -45,6 +58,13 @@ public class SpreadsheetController {
                 spreadsheetService.findLatestHistoryBySpreadsheet(spreadsheets));
         model.addAttribute("attachmentsBySpreadsheet",
                 spreadsheetService.findAttachmentsBySpreadsheet(spreadsheets));
+        model.addAttribute("statuses", spreadsheetService.findStatuses());
+        model.addAttribute("clientName", clientName);
+        model.addAttribute("statusCode", statusCode);
+        model.addAttribute("minAmount", minAmount);
+        model.addAttribute("maxAmount", maxAmount);
+        model.addAttribute("dateFrom", dateFrom);
+        model.addAttribute("dateTo", dateTo);
 
         return "spreadsheet/list";
     }
@@ -78,9 +98,12 @@ public class SpreadsheetController {
     @GetMapping("/new")
     public String create(Model model) {
 
+        SpreadsheetFormDto form = new SpreadsheetFormDto();
+        form.setInvoiceCurrencyId(currencyService.findUsd().getIdCurrency());
+
         model.addAttribute(
                 "spreadsheet",
-                new SpreadsheetFormDto()
+                form
         );
 
         loadReferences(model);
@@ -125,6 +148,7 @@ public class SpreadsheetController {
         private SpreadsheetFormDto toForm(sa.datamine.invoice.entity.Spreadsheet spreadsheet) {
                 SpreadsheetFormDto form = new SpreadsheetFormDto();
                 form.setIdSpreadsheet(spreadsheet.getIdSpreadsheet());
+                form.setDateAdd(spreadsheet.getDateAdd());
                 form.setClientId(spreadsheet.getClient().getIdClient());
                 form.setDescription(spreadsheet.getDescription());
                 form.setInvoiceId(spreadsheet.getInvoiceId());

@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.UUID;
+import java.time.LocalDateTime;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +49,23 @@ public class SpreadsheetService {
 
     public List<Spreadsheet> findAll() {
         return spreadsheetRepository.findAll();
+    }
+
+    public List<Spreadsheet> search(String clientName,
+                                    String statusCode, java.math.BigDecimal minAmount,
+                                    java.math.BigDecimal maxAmount,
+                                    LocalDateTime dateFrom, LocalDateTime dateTo) {
+        return spreadsheetRepository.search(
+                clientName == null || clientName.isBlank() ? null : clientName.trim(),
+                statusCode == null || statusCode.isBlank() ? null : statusCode,
+                minAmount,
+                maxAmount,
+                dateFrom,
+                dateTo);
+    }
+
+    public List<SpreadsheetStatus> findStatuses() {
+        return statusRepository.findAll();
     }
 
     public Spreadsheet findById(Integer id) {
@@ -96,6 +114,9 @@ public class SpreadsheetService {
         if (creating && (form.getAttachment() == null || form.getAttachment().isEmpty())) {
             throw new IllegalArgumentException("An attachment is required when creating an invoice");
         }
+        if (form.getDateAdd() == null) {
+            throw new IllegalArgumentException("Creation date is required");
+        }
 
         Spreadsheet spreadsheet = creating
                 ? new Spreadsheet()
@@ -103,8 +124,8 @@ public class SpreadsheetService {
 
         spreadsheet.setClient(clientRepository.findById(form.getClientId())
             .orElseThrow(() -> new RuntimeException("Client not found")));
-        spreadsheet.setInvoiceCurrency(currencyRepository.findById(form.getInvoiceCurrencyId())
-            .orElseThrow(() -> new RuntimeException("Invoice currency not found")));
+        spreadsheet.setInvoiceCurrency(currencyRepository.findByCode("USD")
+            .orElseThrow(() -> new RuntimeException("USD currency not found")));
         spreadsheet.setReceivedCurrency(form.getReceivedCurrencyId() == null
             ? null
             : currencyRepository.findById(form.getReceivedCurrencyId())
@@ -113,6 +134,7 @@ public class SpreadsheetService {
         spreadsheet.setInvoiceId(form.getInvoiceId());
         spreadsheet.setInvoiceAmount(form.getInvoiceAmount());
         spreadsheet.setReceivedAmount(form.getReceivedAmount());
+        spreadsheet.setDateAdd(form.getDateAdd());
 
         if ((form.getReceivedAmount() == null) != (form.getReceivedCurrencyId() == null)) {
             throw new IllegalArgumentException("Received amount and currency must be supplied together");
