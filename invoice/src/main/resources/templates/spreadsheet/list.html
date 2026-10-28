@@ -1,56 +1,701 @@
-<table>
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
 
-    <a th:href="@{/spreadsheets/new}">New spreadsheet</a>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <thead>
-    <tr>
-        <th>Invoice</th>
-        <th>Client</th>
-        <th>Invoice Amount</th>
-        <th>Received</th>
-        <th>Description</th>
-        <th>Actions</th>
-    </tr>
-    </thead>
+    <title>Gestion des factures</title>
 
-    <tbody>
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
 
-    <tr th:each="s : ${spreadsheets}">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"
+          rel="stylesheet">
 
-        <td th:text="${s.invoiceId}"></td>
+    <style>
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #eef2ff, #f8fafc);
+            font-family: Arial, sans-serif;
+            color: #1e293b;
+        }
 
-        <td th:text="${s.client.name}"></td>
+        .navbar-custom {
+            background: #172554;
+            padding: 16px 0;
+            box-shadow: 0 4px 15px rgba(15, 23, 42, 0.12);
+        }
 
-        <td>
-            <span th:text="${s.invoiceAmount}"></span>
-            <span th:text="${s.invoiceCurrency.code}"></span>
-        </td>
+        .navbar-brand {
+            color: white;
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
 
-        <td>
-            <span th:text="${s.receivedAmount}"></span>
-            <span th:if="${s.receivedCurrency != null}" th:text="${s.receivedCurrency.code}"></span>
-        </td>
+        .navbar-brand:hover {
+            color: #c7d2fe;
+        }
 
-        <td th:text="${s.description}"></td>
+        .page-container {
+            max-width: 1350px;
+            margin: 45px auto;
+            padding: 0 20px;
+        }
 
-        <td>
+        .breadcrumb-custom {
+            color: #64748b;
+            font-size: 0.9rem;
+            margin-bottom: 24px;
+        }
 
-            <a th:href="@{/spreadsheets/view/{id}(id=${s.idSpreadsheet})}">
-                View
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-bottom: 28px;
+        }
+
+        .page-title {
+            font-size: 1.9rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .page-description {
+            color: #64748b;
+            margin-bottom: 0;
+        }
+
+        .title-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 48px;
+            height: 48px;
+            background: #e0e7ff;
+            color: #4338ca;
+            border-radius: 13px;
+            margin-right: 12px;
+            font-size: 1.4rem;
+            vertical-align: middle;
+        }
+
+        .btn {
+            padding: 10px 17px;
+            border-radius: 9px;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: #4f46e5;
+            border-color: #4f46e5;
+        }
+
+        .btn-primary:hover {
+            background: #4338ca;
+            border-color: #4338ca;
+        }
+
+        .content-card {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 12px 35px rgba(15, 23, 42, 0.06);
+        }
+
+        .card-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 16px;
+            padding: 22px 24px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .card-toolbar h2 {
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin: 0;
+        }
+
+        .record-count {
+            display: inline-block;
+            margin-left: 8px;
+            padding: 5px 10px;
+            background: #eef2ff;
+            color: #4338ca;
+            font-size: 0.8rem;
+            font-weight: 700;
+            border-radius: 20px;
+        }
+
+        .search-box {
+            position: relative;
+            width: 100%;
+            max-width: 320px;
+        }
+
+        .search-box i {
+            position: absolute;
+            left: 13px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #94a3b8;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 10px 12px 10px 38px;
+            border: 1px solid #cbd5e1;
+            border-radius: 9px;
+            outline: none;
+        }
+
+        .search-input:focus {
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+        }
+
+        .table {
+            margin-bottom: 0;
+            vertical-align: middle;
+        }
+
+        .table thead th {
+            background: #f8fafc;
+            color: #64748b;
+            font-size: 0.77rem;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            font-weight: 700;
+            padding: 17px 18px;
+            border-bottom: 1px solid #e2e8f0;
+            white-space: nowrap;
+        }
+
+        .table tbody td {
+            padding: 18px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .table tbody tr:hover {
+            background: #f8faff;
+        }
+
+        .invoice-number {
+            color: #4338ca;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .client-name {
+            color: #1e293b;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .amount {
+            font-weight: 700;
+            color: #1e293b;
+            white-space: nowrap;
+        }
+
+        .currency-badge {
+            display: inline-block;
+            padding: 4px 7px;
+            margin-left: 4px;
+            background: #f1f5f9;
+            color: #475569;
+            border-radius: 5px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .received-amount {
+            color: #047857;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .description-cell {
+            color: #64748b;
+            min-width: 180px;
+            max-width: 280px;
+        }
+
+        .description-text {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 250px;
+        }
+
+        .no-description {
+            color: #94a3b8;
+            font-style: italic;
+        }
+
+        .action-buttons {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            white-space: nowrap;
+        }
+
+        .btn-action {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 0.82rem;
+            font-weight: 600;
+            border: 1px solid transparent;
+            transition: 0.2s;
+        }
+
+        .btn-view {
+            background: #eff6ff;
+            color: #2563eb;
+        }
+
+        .btn-view:hover {
+            background: #dbeafe;
+            color: #1d4ed8;
+        }
+
+        .btn-edit {
+            background: #f5f3ff;
+            color: #7c3aed;
+        }
+
+        .btn-edit:hover {
+            background: #ede9fe;
+            color: #6d28d9;
+        }
+
+        .btn-delete {
+            background: #fef2f2;
+            color: #dc2626;
+        }
+
+        .btn-delete:hover {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px !important;
+        }
+
+        .empty-icon {
+            font-size: 3rem;
+            color: #cbd5e1;
+            margin-bottom: 16px;
+        }
+
+        .empty-state h3 {
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+
+        .empty-state p {
+            color: #64748b;
+            margin-bottom: 20px;
+        }
+
+        .table-footer {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 16px 24px;
+            background: #f8fafc;
+            border-top: 1px solid #e2e8f0;
+            color: #64748b;
+            font-size: 0.85rem;
+        }
+
+        @media (max-width: 768px) {
+            .page-container {
+                margin: 30px auto;
+                padding: 0 12px;
+            }
+
+            .page-title {
+                font-size: 1.5rem;
+            }
+
+            .page-header .btn {
+                width: 100%;
+            }
+
+            .card-toolbar {
+                align-items: stretch;
+                padding: 18px;
+            }
+
+            .search-box {
+                max-width: none;
+            }
+
+            .table thead th,
+            .table tbody td {
+                padding: 14px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Navigation -->
+    <nav class="navbar navbar-custom">
+        <div class="container-fluid px-4">
+            <a class="navbar-brand text-decoration-none"
+               th:href="@{/spreadsheets}">
+                <i class="bi bi-grid-1x2-fill me-2"></i>
+                Invoice Manager
+            </a>
+        </div>
+    </nav>
+
+    <!-- Main content -->
+    <main class="page-container">
+
+        <!-- Breadcrumb -->
+        <div class="breadcrumb-custom">
+            <i class="bi bi-house-door me-1"></i>
+            Accueil
+            <i class="bi bi-chevron-right mx-2"></i>
+            <span class="text-dark fw-semibold">Factures</span>
+        </div>
+
+        <!-- Page header -->
+        <div class="page-header">
+
+            <div>
+                <h1 class="page-title">
+                    <span class="title-icon">
+                        <i class="bi bi-receipt-cutoff"></i>
+                    </span>
+                    Gestion des factures
+                </h1>
+
+                <p class="page-description">
+                    Consultez et gérez les factures et les paiements de vos clients.
+                </p>
+            </div>
+
+            <a th:href="@{/spreadsheets/new}" class="btn btn-primary">
+                <i class="bi bi-plus-lg me-2"></i>
+                Nouvelle facture
             </a>
 
-            <a th:href="@{/spreadsheets/edit/{id}(id=${s.idSpreadsheet})}">
-                Edit
-            </a>
+        </div>
 
-            <a th:href="@{/spreadsheets/delete/{id}(id=${s.idSpreadsheet})}">
-                Delete
-            </a>
+        <!-- Spreadsheet list -->
+        <section class="content-card">
 
-        </td>
+            <!-- Toolbar -->
+            <div class="card-toolbar">
 
-    </tr>
+                <h2>
+                    Liste des factures
+                    <span class="record-count"
+                          th:text="${#lists.size(spreadsheets)}">0</span>
+                </h2>
 
-    </tbody>
+                <div class="search-box">
+                    <i class="bi bi-search"></i>
 
-</table>
+                    <input type="search"
+                           id="spreadsheetSearch"
+                           class="search-input"
+                           placeholder="Rechercher une facture..."
+                           aria-label="Rechercher une facture">
+                </div>
+
+            </div>
+
+            <!-- Table -->
+            <div class="table-responsive">
+
+                <table class="table" id="spreadsheetsTable">
+
+                    <thead>
+                    <tr>
+                        <th>Facture</th>
+                        <th>Client</th>
+                        <th>Montant facturé</th>
+                        <th>Montant reçu</th>
+                        <th>Description</th>
+                        <th>Actions</th>
+                    </tr>
+                    </thead>
+
+                    <tbody>
+
+                    <tr th:each="s : ${spreadsheets}"
+                        class="spreadsheet-row">
+
+                        <!-- Invoice -->
+                        <td>
+                            <span class="invoice-number"
+                                  th:text="${s.invoiceId}">
+                                INV-001
+                            </span>
+                        </td>
+
+                        <!-- Client -->
+                        <td>
+                            <span class="client-name"
+                                  th:text="${s.client != null}
+                                           ? ${s.client.name}
+                                           : 'Non renseigné'">
+                                Nom du client
+                            </span>
+                        </td>
+
+                        <!-- Invoice amount -->
+                        <td>
+                            <span class="amount"
+                                  th:text="${s.invoiceAmount}">
+                                1500.00
+                            </span>
+
+                            <span class="currency-badge"
+                                  th:text="${s.invoiceCurrency != null}
+                                           ? ${s.invoiceCurrency.code}
+                                           : ''">
+                                USD
+                            </span>
+                        </td>
+
+                        <!-- Received amount -->
+                        <td>
+                            <th:block th:if="${s.receivedAmount != null}">
+                                <span class="received-amount"
+                                      th:text="${s.receivedAmount}">
+                                    1000.00
+                                </span>
+
+                                <span th:if="${s.receivedCurrency != null}"
+                                      class="currency-badge"
+                                      th:text="${s.receivedCurrency.code}">
+                                    USD
+                                </span>
+                            </th:block>
+
+                            <span th:if="${s.receivedAmount == null}"
+                                  class="text-secondary">
+                                Non renseigné
+                            </span>
+                        </td>
+
+                        <!-- Description -->
+                        <td class="description-cell">
+                            <span th:if="${s.description != null
+                                          and !#strings.isEmpty(s.description)}"
+                                  class="description-text"
+                                  th:text="${s.description}"
+                                  th:title="${s.description}">
+                                Description de la facture
+                            </span>
+
+                            <span th:if="${s.description == null
+                                          or #strings.isEmpty(s.description)}"
+                                  class="no-description">
+                                Aucune description
+                            </span>
+                        </td>
+
+                        <!-- Actions -->
+                        <td>
+                            <div class="action-buttons">
+
+                                <a th:href="@{/spreadsheets/view/{id}(id=${s.idSpreadsheet})}"
+                                   class="btn-action btn-view"
+                                   title="Voir la facture">
+                                    <i class="bi bi-eye"></i>
+                                    Voir
+                                </a>
+
+                                <a th:href="@{/spreadsheets/edit/{id}(id=${s.idSpreadsheet})}"
+                                   class="btn-action btn-edit"
+                                   title="Modifier la facture">
+                                    <i class="bi bi-pencil-square"></i>
+                                    Modifier
+                                </a>
+
+                                <a th:href="@{/spreadsheets/delete/{id}(id=${s.idSpreadsheet})}"
+                                   class="btn-action btn-delete delete-link"
+                                   title="Supprimer la facture"
+                                   th:attr="data-invoice-id=${s.invoiceId}">
+                                    <i class="bi bi-trash3"></i>
+                                </a>
+
+                            </div>
+                        </td>
+
+                    </tr>
+
+                    <!-- Empty list -->
+                    <tr th:if="${#lists.isEmpty(spreadsheets)}">
+                        <td colspan="6" class="empty-state">
+
+                            <div class="empty-icon">
+                                <i class="bi bi-receipt"></i>
+                            </div>
+
+                            <h3>Aucune facture enregistrée</h3>
+
+                            <p>
+                                Commencez par créer votre première facture.
+                            </p>
+
+                            <a th:href="@{/spreadsheets/new}"
+                               class="btn btn-primary">
+                                <i class="bi bi-plus-lg me-2"></i>
+                                Créer une facture
+                            </a>
+
+                        </td>
+                    </tr>
+
+                    <!-- No search results -->
+                    <tr id="searchEmpty" style="display: none;">
+                        <td colspan="6" class="empty-state">
+                            <div class="empty-icon">
+                                <i class="bi bi-search"></i>
+                            </div>
+
+                            <h3>Aucun résultat</h3>
+
+                            <p>
+                                Aucune facture ne correspond à votre recherche.
+                            </p>
+                        </td>
+                    </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            <!-- Footer -->
+            <div class="table-footer">
+                <span>
+                    <i class="bi bi-info-circle me-1"></i>
+                    <span id="visibleCount"
+                          th:text="${#lists.size(spreadsheets)}
+                                   + ' facture(s) affichée(s)'">
+                        0 facture(s) affichée(s)
+                    </span>
+                </span>
+
+                <span>
+                    <i class="bi bi-file-earmark-text me-1"></i>
+                    Suivi des factures et des paiements
+                </span>
+            </div>
+
+        </section>
+
+        <p class="text-center text-secondary small mt-4">
+            Invoice Manager &copy; 2026
+        </p>
+
+    </main>
+
+    <!-- JavaScript -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+
+            const searchInput =
+                document.getElementById("spreadsheetSearch");
+
+            const table =
+                document.getElementById("spreadsheetsTable");
+
+            const rows =
+                table.querySelectorAll(".spreadsheet-row");
+
+            const searchEmpty =
+                document.getElementById("searchEmpty");
+
+            const visibleCount =
+                document.getElementById("visibleCount");
+
+            function filterSpreadsheets() {
+                const searchValue =
+                    searchInput.value.trim().toLowerCase();
+
+                let count = 0;
+
+                rows.forEach(function (row) {
+                    const rowText = row.textContent.toLowerCase();
+                    const matches = rowText.includes(searchValue);
+
+                    row.style.display = matches ? "" : "none";
+
+                    if (matches) {
+                        count++;
+                    }
+                });
+
+                searchEmpty.style.display =
+                    count === 0 && rows.length > 0 ? "" : "none";
+
+                visibleCount.textContent =
+                    count + (count > 1
+                        ? " factures affichées"
+                        : " facture affichée");
+            }
+
+            searchInput.addEventListener(
+                "input",
+                filterSpreadsheets
+            );
+
+            // Confirmation avant suppression
+            document.querySelectorAll(".delete-link").forEach(
+                function (link) {
+                    link.addEventListener("click", function (event) {
+
+                        const invoiceId =
+                            this.dataset.invoiceId || "cette facture";
+
+                        const confirmed = confirm(
+                            "Voulez-vous vraiment supprimer la facture « "
+                            + invoiceId + " » ?"
+                        );
+
+                        if (!confirmed) {
+                            event.preventDefault();
+                        }
+                    });
+                }
+            );
+
+        });
+    </script>
+
+</body>
+</html>
