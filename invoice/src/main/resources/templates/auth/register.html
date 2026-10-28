@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Register')}"></head>
+<body>
+<main >
+    <h1>Create an account</h1>
+    <form th:action="@{/register}" th:object="${registerRequest}" method="post" novalidate>
+
+        <label for="name">Name</label>
+        <input type="text" id="name" th:field="*{name}" autocomplete="name">
+        <p class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+
+        <label for="email">Email</label>
+        <input type="email" id="email" th:field="*{email}" autocomplete="username">
+        <p class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
+
+        <label for="password">Password</label>
+        <input type="password" id="password" th:field="*{password}" autocomplete="new-password">
+        <p class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></p>
+
+        <label for="confirmPassword">Confirm password</label>
+        <input type="password" id="confirmPassword" th:field="*{confirmPassword}" autocomplete="new-password">
+        <p class="field-error" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}"></p>
+
+        <button type="submit" class="btn">Register</button>
+    </form>
+
+    <p class="muted">Already Register ? <a th:href="@{/login}">Log In</a></p>
+</main>
+</body>
+</html>

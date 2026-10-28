@@ -14,9 +14,9 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
 /**
- * Table SQL "user" (mot réservé SQL Server) : le nom est quoté, Hibernate
+ * Table SQL "user"(mot réservé SQL Server) : le nom est quoté, Hibernate
  * génère [user]. La classe s'appelle AppUser pour éviter les conflits
- * (java.security.Principal, Spring Security User, etc.).
+ *(va.security.Principal, Spring Security User, etc.).
  */
 @Entity
 @Table(name = "app_user",
@@ -37,7 +37,7 @@ public class AppUser {
     @Column(name = "name", nullable = false, length = 150)
     private String name;
 
-    /** Hash du mot de passe (BCrypt, Argon2...), jamais en clair. */
+    /** Hash du mot de passe(Crypt, Argon2...), jamais en clair. */
     @Column(name = "password", nullable = false, length = 255)
     private String password;
 

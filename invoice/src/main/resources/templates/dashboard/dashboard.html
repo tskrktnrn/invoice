@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Dashboard')}"></head>
+<body>
+
+<nav th:fragment="navbar" >
+    <a th:href="@{/dashboard}">Spreadsheet</a>
+
+    <ul>
+        <li sec:authorize="isAuthenticated()">
+            <a th:href="@{/dashboard}">Dashboard</a>
+        </li>
+    </ul>
+
+    <div sec:authorize="isAuthenticated()">
+        <span sec:authentication="principal.displayName">Name</span>
+        <form th:action="@{/logout}" method="post">
+            <button type="submit">Log Out</button>
+        </form>
+    </div>
+
+    <div sec:authorize="isAnonymous()">
+        <a th:href="@{/login}">Log In</a>
+        <a th:href="@{/register}">Register</a>
+    </div>
+</nav>
+
+<main>
+    <h1>Hello <span th:text="${currentUser.displayName}">Name</span></h1>
+
+    <section class="card">
+        <h2>My account</h2>
+        <dl>
+            <dt>Name</dt>
+            <dd th:text="${currentUser.displayName}">Name</dd>
+            <dt>Email</dt>
+            <dd th:text="${currentUser.email}">email@example.com</dd>
+        </dl>
+    </section>
+</main>
+</body>
+</html>
