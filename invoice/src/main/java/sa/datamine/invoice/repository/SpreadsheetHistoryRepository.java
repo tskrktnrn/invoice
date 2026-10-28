@@ -24,4 +24,10 @@ public interface SpreadsheetHistoryRepository extends JpaRepository<SpreadsheetH
     List<SpreadsheetHistory> findByUser_IdUser(Integer idUser);
 
     List<SpreadsheetHistory> findBySpreadsheetDetails_IdSpreadsheetDetails(Integer idSpreadsheetDetails);
+
+    void deleteBySpreadsheetDetails_IdSpreadsheetDetails(Integer idSpreadsheetDetails);
+
+    @EntityGraph(attributePaths = {"spreadsheetStatus", "user", "spreadsheetDetails"})
+    List<SpreadsheetHistory> findBySpreadsheet_IdSpreadsheetOrderByDateAddDescIdSpreadsheetHistoryDesc(
+            Integer idSpreadsheet);
 }
