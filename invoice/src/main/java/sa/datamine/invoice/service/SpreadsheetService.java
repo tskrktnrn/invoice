@@ -124,8 +124,8 @@ public class SpreadsheetService {
 
         spreadsheet.setClient(clientRepository.findById(form.getClientId())
             .orElseThrow(() -> new RuntimeException("Client not found")));
-        spreadsheet.setInvoiceCurrency(currencyRepository.findById(form.getInvoiceCurrencyId())
-            .orElseThrow(() -> new RuntimeException("Invoice currency not found")));
+        spreadsheet.setInvoiceCurrency(currencyRepository.findByCode("USD")
+            .orElseThrow(() -> new RuntimeException("USD currency not found")));
         spreadsheet.setReceivedCurrency(form.getReceivedCurrencyId() == null
             ? null
             : currencyRepository.findById(form.getReceivedCurrencyId())

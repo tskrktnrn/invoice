@@ -426,25 +426,16 @@
                                     <i class="bi bi-currency-exchange"></i>
                                 </span>
 
-                                <select id="invoiceCurrencyId"
-                                        th:field="*{invoiceCurrencyId}"
-                                        class="form-select"
-                                        required>
-
-                                    <option value="">
-                                        Select a currency
-                                    </option>
-
-                                    <option th:each="currency : ${currencies}"
-                                            th:value="${currency.idCurrency}"
-                                            th:text="${currency.code}">
-                                    </option>
-
-                                </select>
+                                <input type="hidden" th:field="*{invoiceCurrencyId}">
+                                <input id="invoiceCurrencyCode"
+                                       type="text"
+                                       class="form-control"
+                                       value="USD - US Dollar"
+                                       readonly>
                             </div>
 
                             <div class="form-text">
-                                Currency in which the invoice was issued.
+                                Invoice currency is fixed to US Dollars.
                             </div>
                         </div>
 

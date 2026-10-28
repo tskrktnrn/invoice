@@ -12,6 +12,10 @@ CREATE TABLE dbo.currency (
     CONSTRAINT UQ_currency_code UNIQUE (code)
 );
 GO
+
+INSERT INTO dbo.currency (code, value)
+VALUES ('USD', 'US Dollar');
+GO
  
 CREATE TABLE dbo.spreadsheet_status (
     id_spreadsheet_status INT IDENTITY(1,1) NOT NULL,

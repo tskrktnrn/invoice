@@ -98,9 +98,12 @@ public class SpreadsheetController {
     @GetMapping("/new")
     public String create(Model model) {
 
+        SpreadsheetFormDto form = new SpreadsheetFormDto();
+        form.setInvoiceCurrencyId(currencyService.findUsd().getIdCurrency());
+
         model.addAttribute(
                 "spreadsheet",
-                new SpreadsheetFormDto()
+                form
         );
 
         loadReferences(model);
