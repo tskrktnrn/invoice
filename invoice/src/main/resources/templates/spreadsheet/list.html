@@ -1,0 +1,56 @@
+<table>
+
+    <a th:href="@{/spreadsheets/new}">New spreadsheet</a>
+
+    <thead>
+    <tr>
+        <th>Invoice</th>
+        <th>Client</th>
+        <th>Invoice Amount</th>
+        <th>Received</th>
+        <th>Description</th>
+        <th>Actions</th>
+    </tr>
+    </thead>
+
+    <tbody>
+
+    <tr th:each="s : ${spreadsheets}">
+
+        <td th:text="${s.invoiceId}"></td>
+
+        <td th:text="${s.client.name}"></td>
+
+        <td>
+            <span th:text="${s.invoiceAmount}"></span>
+            <span th:text="${s.invoiceCurrency.code}"></span>
+        </td>
+
+        <td>
+            <span th:text="${s.receivedAmount}"></span>
+            <span th:if="${s.receivedCurrency != null}" th:text="${s.receivedCurrency.code}"></span>
+        </td>
+
+        <td th:text="${s.description}"></td>
+
+        <td>
+
+            <a th:href="@{/spreadsheets/view/{id}(id=${s.idSpreadsheet})}">
+                View
+            </a>
+
+            <a th:href="@{/spreadsheets/edit/{id}(id=${s.idSpreadsheet})}">
+                Edit
+            </a>
+
+            <a th:href="@{/spreadsheets/delete/{id}(id=${s.idSpreadsheet})}">
+                Delete
+            </a>
+
+        </td>
+
+    </tr>
+
+    </tbody>
+
+</table>

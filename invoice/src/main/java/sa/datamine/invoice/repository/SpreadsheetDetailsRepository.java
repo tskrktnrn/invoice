@@ -7,6 +7,8 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface SpreadsheetDetailsRepository extends JpaRepository<SpreadsheetDetails, Integer> {
+    
+    void deleteBySpreadsheet_IdSpreadsheet(Integer idSpreadsheet);
 
     List<SpreadsheetDetails> findBySpreadsheet_IdSpreadsheetOrderByDateAddAsc(Integer idSpreadsheet);
 

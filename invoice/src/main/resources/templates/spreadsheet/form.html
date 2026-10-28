@@ -1,0 +1,80 @@
+<form th:action="@{/spreadsheets/save}"
+      th:object="${spreadsheet}"
+      method="post">
+
+    <input type="hidden"
+           th:field="*{idSpreadsheet}" />
+
+    <div>
+        <label>Client</label>
+
+        <select th:field="*{clientId}" required>
+            <option value="">--Select client--</option>
+            <option th:each="c : ${clients}"
+                    th:value="${c.idClient}"
+                    th:text="${c.name}">
+            </option>
+        </select>
+    </div>
+
+    <div>
+        <label>Description</label>
+
+        <textarea
+                th:field="*{description}">
+        </textarea>
+    </div>
+
+    <div>
+        <label>Invoice ID</label>
+
+        <input type="text"
+               th:field="*{invoiceId}" required maxlength="50">
+    </div>
+
+    <div>
+        <label>Invoice Amount</label>
+
+        <input type="number"
+               step="0.01"
+               th:field="*{invoiceAmount}" required min="0">
+    </div>
+
+    <div>
+        <label>Invoice Currency</label>
+
+        <select th:field="*{invoiceCurrencyId}" required>
+            <option value="">--Select currency--</option>
+            <option th:each="currency : ${currencies}"
+                    th:value="${currency.idCurrency}"
+                    th:text="${currency.code}">
+            </option>
+        </select>
+    </div>
+
+    <div>
+        <label>Received Amount</label>
+
+        <input type="number"
+               step="0.01"
+               th:field="*{receivedAmount}" min="0">
+    </div>
+
+    <div>
+        <label>Received Currency</label>
+
+        <select th:field="*{receivedCurrencyId}">
+            <option value="">--Optional--</option>
+
+            <option th:each="currency : ${currencies}"
+                    th:value="${currency.idCurrency}"
+                    th:text="${currency.code}">
+            </option>
+        </select>
+    </div>
+
+    <button type="submit">
+        Save
+    </button>
+
+</form>

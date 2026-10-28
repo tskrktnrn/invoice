@@ -1,0 +1,25 @@
+<h1 th:text="${spreadsheet.invoiceId}"></h1>
+
+<dl>
+    <dt>Client</dt>
+    <dd th:text="${spreadsheet.client.name}"></dd>
+
+    <dt>Description</dt>
+    <dd th:text="${spreadsheet.description}"></dd>
+
+    <dt>Invoice amount</dt>
+    <dd>
+        <span th:text="${spreadsheet.invoiceAmount}"></span>
+        <span th:text="${spreadsheet.invoiceCurrency.code}"></span>
+    </dd>
+
+    <dt>Received amount</dt>
+    <dd>
+        <span th:text="${spreadsheet.receivedAmount}"></span>
+        <span th:if="${spreadsheet.receivedCurrency != null}"
+              th:text="${spreadsheet.receivedCurrency.code}"></span>
+    </dd>
+</dl>
+
+<a th:href="@{/spreadsheets/edit/{id}(id=${spreadsheet.idSpreadsheet})}">Edit</a>
+<a th:href="@{/spreadsheets}">Back to spreadsheets</a>
