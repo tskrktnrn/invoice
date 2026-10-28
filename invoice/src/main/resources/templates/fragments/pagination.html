@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  Table footer with the range shown and Previous / Next links.
+  page   : the Spring Data Page
+  base   : link prefix ending with "?" or "&" (it already carries the filters to keep)
+  pageParam : name of the page parameter (not "param": reserved in Thymeleaf)
+  anchor : optional "#id" to stay on the table after the click (empty string for none)
+-->
+<div th:fragment="pager(page, base, pageParam, anchor)" class="table-footer" th:if="${page.totalElements > 0}">
+    <span th:text="|Showing ${page.number * page.size + 1}-${page.number * page.size + page.numberOfElements} of ${page.totalElements}|">
+        Showing 1-10 of 42
+    </span>
+    <span class="pager">
+        <a class="btn-action btn-pager"
+           th:classappend="${!page.hasPrevious()} ? 'disabled'"
+           th:href="@{${base + pageParam + '=' + (page.hasPrevious() ? page.number - 1 : 0) + anchor}}">
+            <i class="bi bi-chevron-left"></i>Previous
+        </a>
+        <span th:text="|Page ${page.number + 1} of ${page.totalPages}|">Page 1 of 3</span>
+        <a class="btn-action btn-pager"
+           th:classappend="${!page.hasNext()} ? 'disabled'"
+           th:href="@{${base + pageParam + '=' + (page.hasNext() ? page.number + 1 : page.number) + anchor}}">
+            Next<i class="bi bi-chevron-right"></i>
+        </a>
+    </span>
+</div>
+
+</body>
+</html>

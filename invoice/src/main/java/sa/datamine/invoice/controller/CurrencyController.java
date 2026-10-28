@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.entity.Currency;
@@ -20,8 +21,12 @@ public class CurrencyController {
     private final CurrencyService currencyService;
 
     @GetMapping
-    public String list(Model model) {
-        model.addAttribute("currencies", currencyService.findAll());
+    public String list(@RequestParam(defaultValue = "0") int page, Model model) {
+        var result = currencyService.findPage(page);
+
+        model.addAttribute("page", result);
+        model.addAttribute("currencies", result.getContent());
+        model.addAttribute("pageBase", "/currencies?");
         return "currency/list";
     }
 

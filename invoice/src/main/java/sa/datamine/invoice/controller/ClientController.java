@@ -1,5 +1,7 @@
 package sa.datamine.invoice.controller;
 
+import java.util.Optional;
+
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -8,6 +10,8 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.entity.Client;
@@ -21,8 +25,21 @@ public class ClientController {
     private final ClientService clientService;
 
     @GetMapping
-    public String list(Model model) {
-        model.addAttribute("clients",clientService.findAll());
+    public String list(
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page,
+            Model model) {
+        var result = clientService.findPage(q, page);
+
+        model.addAttribute("page", result);
+        model.addAttribute("clients", result.getContent());
+        model.addAttribute("q", q);
+
+        // Pager links keep the search text.
+        String base = UriComponentsBuilder.fromPath("/clients")
+                .queryParamIfPresent("q", Optional.ofNullable(q).filter(text -> !text.isBlank()))
+                .build().encode().toUriString();
+        model.addAttribute("pageBase", base + (base.contains("?") ? "&" : "?"));
         return "client/list";
     }
 

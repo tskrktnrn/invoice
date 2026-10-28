@@ -1,5 +1,6 @@
 package sa.datamine.invoice.service;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
@@ -13,6 +14,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 import java.time.LocalDateTime;
 
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,6 +23,7 @@ import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.entity.Spreadsheet;
 import sa.datamine.invoice.entity.SpreadsheetAttachments;
 import sa.datamine.invoice.entity.SpreadsheetHistory;
+import sa.datamine.invoice.entity.SpreadsheetStatus;
 import sa.datamine.invoice.repository.ClientRepository;
 import sa.datamine.invoice.repository.CurrencyRepository;
 import sa.datamine.invoice.repository.SpreadsheetRepository;
@@ -28,11 +31,15 @@ import sa.datamine.invoice.dto.SpreadsheetFormDto;
 import sa.datamine.invoice.repository.SpreadsheetAttachmentsRepository;
 import sa.datamine.invoice.repository.SpreadsheetDetailsRepository;
 import sa.datamine.invoice.repository.SpreadsheetHistoryRepository;
+import sa.datamine.invoice.repository.SpreadsheetStatusRepository;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class SpreadsheetService {
+
+    /** Rows per page of the spreadsheet list. */
+    public static final int LIST_PAGE_SIZE = 10;
 
     private final SpreadsheetRepository spreadsheetRepository;
     private final ClientRepository clientRepository;
@@ -40,6 +47,7 @@ public class SpreadsheetService {
     private final SpreadsheetAttachmentsRepository attachmentsRepository;
     private final SpreadsheetDetailsRepository detailsRepository;
     private final SpreadsheetHistoryRepository historyRepository;
+    private final SpreadsheetStatusRepository statusRepository;
     private final SpreadsheetMatchingService matchingService;
 
     @Value("${invoice.upload-dir:uploads}")
@@ -49,17 +57,20 @@ public class SpreadsheetService {
         return spreadsheetRepository.findAll();
     }
 
-    public List<Spreadsheet> search(String clientName,
-                                    String statusCode, java.math.BigDecimal minAmount,
-                                    java.math.BigDecimal maxAmount,
-                                    LocalDateTime dateFrom, LocalDateTime dateTo) {
-        return spreadsheetRepository.search(
-                clientName == null || clientName.isBlank() ? null : clientName.trim(),
-                statusCode == null || statusCode.isBlank() ? null : statusCode,
-                minAmount,
-                maxAmount,
-                dateFrom,
-                dateTo);
+    /** One page of the spreadsheet list, filtered by the selected clients and countries (empty = all). */
+    @Transactional(readOnly = true)
+    public Page<Spreadsheet> search(List<Integer> clientIds, List<Integer> countryIds,
+                                    String statusCode, BigDecimal minAmount, BigDecimal maxAmount,
+                                    LocalDateTime dateFrom, LocalDateTime dateTo, int page) {
+        boolean filterClients = clientIds != null && !clientIds.isEmpty();
+        boolean filterCountries = countryIds != null && !countryIds.isEmpty();
+        List<Integer> clients = filterClients ? clientIds : List.of(-1);
+        List<Integer> countries = filterCountries ? countryIds : List.of(-1);
+        String status = statusCode == null || statusCode.isBlank() ? null : statusCode;
+
+        return PageSupport.query(page, LIST_PAGE_SIZE, pageable -> spreadsheetRepository.search(
+                filterClients, clients, filterCountries, countries,
+                status, minAmount, maxAmount, dateFrom, dateTo, pageable));
     }
 
     public List<SpreadsheetStatus> findStatuses() {
