@@ -298,6 +298,33 @@
             color: #b91c1c;
         }
 
+        .status-badge {
+            display: inline-block;
+            padding: 5px 9px;
+            border-radius: 999px;
+            background: #ecfdf5;
+            color: #047857;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .attachment-list {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 150px;
+        }
+
+        .attachment-link {
+            color: #2563eb;
+            font-size: 0.82rem;
+            text-decoration: none;
+        }
+
+        .attachment-link:hover {
+            text-decoration: underline;
+        }
+
         .empty-state {
             text-align: center;
             padding: 60px 20px !important;
@@ -445,6 +472,9 @@
                         <th>Montant facturé</th>
                         <th>Montant reçu</th>
                         <th>Description</th>
+                        <th>Status</th>
+                        <th>Attachments</th>
+                        <th>Details &amp; Notes</th>
                         <th>Actions</th>
                     </tr>
                     </thead>
@@ -525,16 +555,54 @@
                             </span>
                         </td>
 
+                        <!-- Status -->
+                        <td>
+                            <span th:if="${latestHistoryBySpreadsheet[s.idSpreadsheet] != null}"
+                                  class="status-badge"
+                                  th:text="${latestHistoryBySpreadsheet[s.idSpreadsheet].spreadsheetStatus.value}">
+                                Partial
+                            </span>
+                            <span th:if="${latestHistoryBySpreadsheet[s.idSpreadsheet] == null}"
+                                  class="text-secondary">
+                                Not available
+                            </span>
+                        </td>
+
+                        <!-- Attachments -->
+                        <td>
+                            <div class="attachment-list"
+                                 th:if="${attachmentsBySpreadsheet[s.idSpreadsheet] != null
+                                          and !#lists.isEmpty(attachmentsBySpreadsheet[s.idSpreadsheet])}">
+                                <a th:each="attachment : ${attachmentsBySpreadsheet[s.idSpreadsheet]}"
+                                   class="attachment-link"
+                                   target="_blank"
+                                   rel="noopener"
+                                   th:href="@{/spreadsheets/attachments/{id}(id=${attachment.idSpreadsheetAttachments})}"
+                                   th:title="${attachment.name}">
+                                    <i class="bi bi-paperclip me-1"></i>
+                                    <span th:text="${attachment.name}">invoice.pdf</span>
+                                </a>
+                            </div>
+                            <span th:if="${attachmentsBySpreadsheet[s.idSpreadsheet] == null
+                                          or #lists.isEmpty(attachmentsBySpreadsheet[s.idSpreadsheet])}"
+                                  class="text-secondary">
+                                None
+                            </span>
+                        </td>
+
+                        <!-- Details and notes -->
+                        <td>
+                            <a th:href="@{/spreadsheets/view/{id}(id=${s.idSpreadsheet})}"
+                               class="btn-action btn-view"
+                               title="View details and notes">
+                                <i class="bi bi-journal-text"></i>
+                                Details &amp; Notes
+                            </a>
+                        </td>
+
                         <!-- Actions -->
                         <td>
                             <div class="action-buttons">
-
-                                <a th:href="@{/spreadsheets/view/{id}(id=${s.idSpreadsheet})}"
-                                   class="btn-action btn-view"
-                                   title="Voir la facture">
-                                    <i class="bi bi-eye"></i>
-                                    Voir
-                                </a>
 
                                 <a th:href="@{/spreadsheets/edit/{id}(id=${s.idSpreadsheet})}"
                                    class="btn-action btn-edit"
@@ -557,7 +625,7 @@
 
                     <!-- Empty list -->
                     <tr th:if="${#lists.isEmpty(spreadsheets)}">
-                        <td colspan="6" class="empty-state">
+                        <td colspan="9" class="empty-state">
 
                             <div class="empty-icon">
                                 <i class="bi bi-receipt"></i>
@@ -580,7 +648,7 @@
 
                     <!-- No search results -->
                     <tr id="searchEmpty" style="display: none;">
-                        <td colspan="6" class="empty-state">
+                        <td colspan="9" class="empty-state">
                             <div class="empty-icon">
                                 <i class="bi bi-search"></i>
                             </div>

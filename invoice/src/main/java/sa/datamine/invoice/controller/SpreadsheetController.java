@@ -1,7 +1,16 @@
 package sa.datamine.invoice.controller;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,13 +35,45 @@ public class SpreadsheetController {
     @GetMapping
     public String list(Model model) {
 
+        var spreadsheets = spreadsheetService.findAll();
+
         model.addAttribute(
                 "spreadsheets",
-                spreadsheetService.findAll()
+                spreadsheets
         );
+        model.addAttribute("latestHistoryBySpreadsheet",
+                spreadsheetService.findLatestHistoryBySpreadsheet(spreadsheets));
+        model.addAttribute("attachmentsBySpreadsheet",
+                spreadsheetService.findAttachmentsBySpreadsheet(spreadsheets));
 
         return "spreadsheet/list";
     }
+
+        @GetMapping("/attachments/{id}")
+        public ResponseEntity<Resource> previewAttachment(@PathVariable Integer id) {
+                var attachment = spreadsheetService.findAttachment(id);
+                Path path = Paths.get(attachment.getPath()).toAbsolutePath().normalize();
+
+                try {
+                        Resource resource = new UrlResource(path.toUri());
+                        if (!resource.exists() || !resource.isReadable()) {
+                                return ResponseEntity.notFound().build();
+                        }
+
+                        String contentType = Files.probeContentType(path);
+                        MediaType mediaType = contentType == null
+                                        ? MediaType.APPLICATION_OCTET_STREAM
+                                        : MediaType.parseMediaType(contentType);
+
+                        return ResponseEntity.ok()
+                                        .contentType(mediaType)
+                                        .header(HttpHeaders.CONTENT_DISPOSITION,
+                                                        "inline; filename=\"" + attachment.getName() + "\"")
+                                        .body(resource);
+                } catch (Exception exception) {
+                        return ResponseEntity.internalServerError().build();
+                }
+        }
 
     @GetMapping("/new")
     public String create(Model model) {
@@ -66,6 +107,8 @@ public class SpreadsheetController {
         @GetMapping("/view/{id}")
         public String view(@PathVariable Integer id, Model model) {
                 model.addAttribute("spreadsheet", spreadsheetService.findById(id));
+                        model.addAttribute("history", spreadsheetService.findLatestHistory(id));
+                        model.addAttribute("attachments", spreadsheetService.findAttachments(id));
                 return "spreadsheet/view";
         }
 

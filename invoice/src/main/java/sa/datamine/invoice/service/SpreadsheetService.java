@@ -1,6 +1,8 @@
 package sa.datamine.invoice.service;
 
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -52,6 +54,41 @@ public class SpreadsheetService {
         return spreadsheetRepository.findByIdWithRelations(id)
                 .orElseThrow(() ->
                         new RuntimeException("Spreadsheet not found"));
+    }
+
+    public Map<Integer, SpreadsheetHistory> findLatestHistoryBySpreadsheet(List<Spreadsheet> spreadsheets) {
+        Map<Integer, SpreadsheetHistory> histories = new HashMap<>();
+        for (Spreadsheet spreadsheet : spreadsheets) {
+            historyRepository.findFirstBySpreadsheet_IdSpreadsheetOrderByDateAddDescIdSpreadsheetHistoryDesc(
+                    spreadsheet.getIdSpreadsheet())
+                    .ifPresent(history -> histories.put(spreadsheet.getIdSpreadsheet(), history));
+        }
+        return histories;
+    }
+
+    public SpreadsheetHistory findLatestHistory(Integer idSpreadsheet) {
+        return historyRepository
+                .findFirstBySpreadsheet_IdSpreadsheetOrderByDateAddDescIdSpreadsheetHistoryDesc(idSpreadsheet)
+                .orElse(null);
+    }
+
+    public List<SpreadsheetAttachments> findAttachments(Integer idSpreadsheet) {
+        return attachmentsRepository.findBySpreadsheet_IdSpreadsheetOrderByDateAddDesc(idSpreadsheet);
+    }
+
+    public Map<Integer, List<SpreadsheetAttachments>> findAttachmentsBySpreadsheet(List<Spreadsheet> spreadsheets) {
+        Map<Integer, List<SpreadsheetAttachments>> attachments = new HashMap<>();
+        for (Spreadsheet spreadsheet : spreadsheets) {
+            attachments.put(spreadsheet.getIdSpreadsheet(),
+                    attachmentsRepository.findBySpreadsheet_IdSpreadsheetOrderByDateAddDesc(
+                            spreadsheet.getIdSpreadsheet()));
+        }
+        return attachments;
+    }
+
+    public SpreadsheetAttachments findAttachment(Integer id) {
+        return attachmentsRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Attachment not found"));
     }
 
     public Spreadsheet save(SpreadsheetFormDto form) {
