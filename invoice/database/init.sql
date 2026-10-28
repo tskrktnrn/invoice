@@ -21,6 +21,12 @@ CREATE TABLE dbo.spreadsheet_status (
     CONSTRAINT UQ_spreadsheet_status_code UNIQUE (code)
 );
 GO
+
+INSERT INTO dbo.spreadsheet_status (code, value)
+VALUES
+    ('PARTIAL', 'Partial'),
+    ('COMPLETED', 'Completed');
+GO
  
 CREATE TABLE dbo.country (
     id_country INT IDENTITY(1,1) NOT NULL,

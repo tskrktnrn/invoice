@@ -285,7 +285,8 @@
             <!-- Form -->
             <form th:action="@{/spreadsheets/save}"
                   th:object="${spreadsheet}"
-                  method="post">
+                method="post"
+                enctype="multipart/form-data">
 
                 <input type="hidden" th:field="*{idSpreadsheet}">
 
@@ -431,6 +432,45 @@
                             <div class="form-text">
                                 Currency in which the invoice was issued.
                             </div>
+                        </div>
+
+                    </div>
+
+                    <hr class="section-divider">
+
+                    <!-- Attachment and history -->
+                    <div class="section-title">
+                        <i class="bi bi-paperclip"></i>
+                        Attachment and Note
+                    </div>
+
+                    <div class="row g-4">
+
+                        <div class="col-12">
+                            <label for="attachment" class="form-label">
+                                Attachment
+                                <span class="required" th:if="${spreadsheet.idSpreadsheet == null}">*</span>
+                                <span class="optional-label" th:if="${spreadsheet.idSpreadsheet != null}">Optional</span>
+                            </label>
+
+                            <input type="file"
+                                   id="attachment"
+                                   name="attachment"
+                                   class="form-control"
+                                   th:required="${spreadsheet.idSpreadsheet == null}">
+
+                            <div class="form-text">
+                                Upload the document associated with this invoice.
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <label for="note" class="form-label">History Note</label>
+                            <textarea id="note"
+                                      th:field="*{note}"
+                                      class="form-control"
+                                      rows="3"
+                                      placeholder="Add a note about this invoice..."></textarea>
                         </div>
 
                     </div>
