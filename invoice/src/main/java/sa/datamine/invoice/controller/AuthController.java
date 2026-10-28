@@ -1,6 +1,6 @@
 package sa.datamine.invoice.controller;
 
-import sa.datamine.invoice.dto.RegisterRequest;
+import sa.datamine.invoice.dto.RegisterRequestDto;
 import sa.datamine.invoice.entity.AppUser;
 import sa.datamine.invoice.exception.EmailAlreadyUsedException;
 import sa.datamine.invoice.security.CustomUserDetails;
@@ -32,12 +32,12 @@ public class AuthController {
         if(principal != null) {
             return "redirect:/dashboard";
         }
-        model.addAttribute("registerRequest", new RegisterRequest());
+        model.addAttribute("registerRequest", new RegisterRequestDto());
         return "auth/register";
     }
 
     @PostMapping("/register")
-    public String register(@Valid @ModelAttribute("registerRequest") RegisterRequest request, BindingResult result, RedirectAttributes redirectAttributes) {
+    public String register(@Valid @ModelAttribute("registerRequest") RegisterRequestDto request, BindingResult result, RedirectAttributes redirectAttributes) {
         if(!request.isPasswordConfirmed()) {
             result.rejectValue("confirmPassword", "mismatch", "Password mismatched");
         }

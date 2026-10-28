@@ -4,12 +4,16 @@
 <body>
 <nav>
     <div sec:authorize="isAuthenticated()">
+        <a th:href="@{/clients}">Client</a>
+        <a th:href="@{/spreadsheets}">Spreadsheet</a>
+
         <dl>
             <dt>Name</dt>
             <dd sec:authentication="principal.displayName">Name</dd>
             <dt>Email</dt>
             <dd sec:authentication="principal.email">email@example.com</dd>
         </dl>
+
         <form th:action="@{/logout}" method="post">
             <button type="submit">Log Out</button>
         </form>

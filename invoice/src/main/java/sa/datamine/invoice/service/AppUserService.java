@@ -1,6 +1,6 @@
 package sa.datamine.invoice.service;
 
-import sa.datamine.invoice.dto.RegisterRequest;
+import sa.datamine.invoice.dto.RegisterRequestDto;
 import sa.datamine.invoice.entity.AppUser;
 import sa.datamine.invoice.exception.EmailAlreadyUsedException;
 import sa.datamine.invoice.repository.AppUserRepository;
@@ -18,7 +18,7 @@ public class AppUserService {
     private final PasswordEncoder passwordEncoder;
 
     @Transactional 
-    public AppUser register(RegisterRequest request) {
+    public AppUser register(RegisterRequestDto request) {
         String email = request.getEmail().trim().toLowerCase();
         if(appUserRepository.existsByEmail(email)) {
             throw new EmailAlreadyUsedException(email);

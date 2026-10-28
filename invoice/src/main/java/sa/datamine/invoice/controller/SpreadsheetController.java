@@ -17,10 +17,19 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+
 import lombok.RequiredArgsConstructor;
+import sa.datamine.invoice.dto.SpreadsheetDetailsFormDto;
 import sa.datamine.invoice.dto.SpreadsheetFormDto;
+import sa.datamine.invoice.dto.SpreadsheetLinkFormDto;
+import sa.datamine.invoice.dto.SpreadsheetMatchingDto;
+import sa.datamine.invoice.entity.Spreadsheet;
+import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.ClientService;
 import sa.datamine.invoice.service.CurrencyService;
+import sa.datamine.invoice.service.SpreadsheetDetailsService;
+import sa.datamine.invoice.service.SpreadsheetMatchingService;
 import sa.datamine.invoice.service.SpreadsheetService;
 
 @Controller
@@ -31,6 +40,8 @@ public class SpreadsheetController {
     private final SpreadsheetService spreadsheetService;
     private final ClientService clientService;
     private final CurrencyService currencyService;
+    private final SpreadsheetMatchingService matchingService;
+    private final SpreadsheetDetailsService detailsService;
 
     @GetMapping
     public String list(Model model) {
@@ -106,18 +117,32 @@ public class SpreadsheetController {
 
         @GetMapping("/view/{id}")
         public String view(@PathVariable Integer id, Model model) {
-                model.addAttribute("spreadsheet", spreadsheetService.findById(id));
-                        model.addAttribute("history", spreadsheetService.findLatestHistory(id));
-                        model.addAttribute("attachments", spreadsheetService.findAttachments(id));
+                Spreadsheet spreadsheet = spreadsheetService.findById(id);
+                SpreadsheetMatchingDto matching = matchingService.loadGroup(id);
+
+                SpreadsheetDetailsFormDto detailsForm = new SpreadsheetDetailsFormDto();
+                if (spreadsheet.getReceivedCurrency() != null) {
+                        detailsForm.setCurrencyId(spreadsheet.getReceivedCurrency().getIdCurrency());
+                }
+
+                model.addAttribute("spreadsheet", spreadsheet);
+                model.addAttribute("matching", matching);
+                model.addAttribute("histories", matchingService.findHistory(id));
+                model.addAttribute("attachments", spreadsheetService.findAttachments(id));
+                model.addAttribute("linkCandidates", detailsService.findLinkCandidates(spreadsheet, matching));
+                model.addAttribute("currencies", currencyService.findAll());
+                model.addAttribute("detailsForm", detailsForm);
+                model.addAttribute("linkForm", new SpreadsheetLinkFormDto());
                 return "spreadsheet/view";
         }
 
     @PostMapping("/save")
     public String save(
-            @ModelAttribute SpreadsheetFormDto spreadsheet
+            @ModelAttribute SpreadsheetFormDto spreadsheet,
+            @AuthenticationPrincipal CustomUserDetails principal
     ) {
 
-        spreadsheetService.save(spreadsheet);
+        spreadsheetService.save(spreadsheet, principal.getId());
 
         return "redirect:/spreadsheets";
     }
@@ -139,10 +164,11 @@ public class SpreadsheetController {
 
     @GetMapping("/delete/{id}")
     public String delete(
-            @PathVariable Integer id
+            @PathVariable Integer id,
+            @AuthenticationPrincipal CustomUserDetails principal
     ) {
 
-        spreadsheetService.delete(id);
+        spreadsheetService.delete(id, principal.getId());
 
         return "redirect:/spreadsheets";
     }

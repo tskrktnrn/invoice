@@ -22,6 +22,8 @@ public interface SpreadsheetRepository extends JpaRepository<Spreadsheet, Intege
 
     List<Spreadsheet> findByReceivedCurrencyIsNull();
 
+    List<Spreadsheet> findByClient_IdClientAndReceivedAmountIsNotNullOrderByInvoiceIdAsc(Integer idClient);
+
     /** Charge client, pays et devises en une seule requête(évite le N+1). */
     @EntityGraph(attributePaths = {"client", "client.country", "invoiceCurrency", "receivedCurrency"})
     @Query("select s from Spreadsheet s where s.idSpreadsheet = :id")

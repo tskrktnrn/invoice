@@ -3,6 +3,8 @@ package sa.datamine.invoice.service;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,8 +20,6 @@ import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.entity.Spreadsheet;
 import sa.datamine.invoice.entity.SpreadsheetAttachments;
 import sa.datamine.invoice.entity.SpreadsheetHistory;
-import sa.datamine.invoice.entity.SpreadsheetStatus;
-import sa.datamine.invoice.repository.AppUserRepository;
 import sa.datamine.invoice.repository.ClientRepository;
 import sa.datamine.invoice.repository.CurrencyRepository;
 import sa.datamine.invoice.repository.SpreadsheetRepository;
@@ -27,7 +27,6 @@ import sa.datamine.invoice.dto.SpreadsheetFormDto;
 import sa.datamine.invoice.repository.SpreadsheetAttachmentsRepository;
 import sa.datamine.invoice.repository.SpreadsheetDetailsRepository;
 import sa.datamine.invoice.repository.SpreadsheetHistoryRepository;
-import sa.datamine.invoice.repository.SpreadsheetStatusRepository;
 
 @Service
 @RequiredArgsConstructor
@@ -40,8 +39,7 @@ public class SpreadsheetService {
     private final SpreadsheetAttachmentsRepository attachmentsRepository;
     private final SpreadsheetDetailsRepository detailsRepository;
     private final SpreadsheetHistoryRepository historyRepository;
-    private final SpreadsheetStatusRepository statusRepository;
-    private final AppUserRepository appUserRepository;
+    private final SpreadsheetMatchingService matchingService;
 
     @Value("${invoice.upload-dir:uploads}")
     private String uploadDirectory;
@@ -91,7 +89,7 @@ public class SpreadsheetService {
                 .orElseThrow(() -> new RuntimeException("Attachment not found"));
     }
 
-    public Spreadsheet save(SpreadsheetFormDto form) {
+    public Spreadsheet save(SpreadsheetFormDto form, Integer userId) {
         boolean creating = form.getIdSpreadsheet() == null;
         if (creating && (form.getAttachment() == null || form.getAttachment().isEmpty())) {
             throw new IllegalArgumentException("An attachment is required when creating an invoice");
@@ -132,15 +130,10 @@ public class SpreadsheetService {
                 attachmentsRepository.save(attachment);
             }
 
-            // Fix this to use the current user instead of the first user in the database
-            SpreadsheetStatus status = statusFor(savedSpreadsheet);
-            SpreadsheetHistory history = new SpreadsheetHistory();
-            history.setSpreadsheet(savedSpreadsheet);
-            history.setSpreadsheetStatus(status);
-            history.setUser(appUserRepository.findFirstByOrderByIdUserAsc()
-                    .orElseThrow(() -> new IllegalStateException("No application user is available")));
-            history.setNote(form.getNote());
-            historyRepository.save(history);
+            // New spreadsheet: no GP link yet, so NOT MATCHED. Edit: received amount may change the whole group.
+            Integer id = savedSpreadsheet.getIdSpreadsheet();
+            matchingService.recordHistory(matchingService.loadGroup(id).getSpreadsheetIds(), id, null, false,
+                    form.getNote(), userId);
 
             return savedSpreadsheet;
         } catch (IOException | RuntimeException exception) {
@@ -178,20 +171,19 @@ public class SpreadsheetService {
         return target;
     }
 
-    private SpreadsheetStatus statusFor(Spreadsheet spreadsheet) {
-        String code = spreadsheet.getReceivedAmount() != null
-                && spreadsheet.getReceivedAmount().compareTo(spreadsheet.getInvoiceAmount()) >= 0
-                ? "COMPLETED"
-                : "PARTIAL";
+    public void delete(Integer id, Integer userId) {
+        Set<Integer> linked = new HashSet<>(matchingService.loadGroup(id).getSpreadsheetIds());
+        linked.remove(id);
 
-        return statusRepository.findByCode(code)
-                .orElseThrow(() -> new IllegalStateException("Spreadsheet status not found: " + code));
-    }
-
-    public void delete(Integer id) {
         historyRepository.deleteBySpreadsheet_IdSpreadsheet(id);
         attachmentsRepository.deleteBySpreadsheet_IdSpreadsheet(id);
         detailsRepository.deleteBySpreadsheet_IdSpreadsheet(id);
         spreadsheetRepository.deleteById(id);
+        spreadsheetRepository.flush();
+
+        // Spreadsheets that were matched with the deleted one get their status recalculated.
+        if (!linked.isEmpty()) {
+            matchingService.recordHistory(linked, null, null, false, null, userId);
+        }
     }
 }

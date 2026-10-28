@@ -8,7 +8,7 @@ import lombok.Setter;
 
 @Getter
 @Setter
-public class RegisterRequest {
+public class RegisterRequestDto {
 
     @NotBlank(message = "Name is required")
     @Size(max = 150, message = "150 characters maximum")
