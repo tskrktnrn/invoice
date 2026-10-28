@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/header :: head('Dashboard')}"></head>
+<body>
+<nav th:replace="~{fragments/navbar}"></nav>
+
+<main>
+    <h1>Hello <span sec:authentication="principal.displayName">Name</span></h1>
+</main>
+</body>
+</html>
