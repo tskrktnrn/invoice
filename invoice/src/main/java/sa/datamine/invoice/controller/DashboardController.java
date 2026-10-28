@@ -15,8 +15,7 @@ public class DashboardController {
     }
 
     @GetMapping("/dashboard")
-    public String dashboard(@AuthenticationPrincipal CustomUserDetails principal, Model model) {
-        model.addAttribute("currentUser", principal);
-        return "dashboard";
+    public String dashboard() {
+        return "dashboard/dashboard";
     }
 }

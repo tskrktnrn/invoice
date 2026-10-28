@@ -27,7 +27,7 @@ public class SecurityConfig {
                 .usernameParameter("email")
                 .passwordParameter("password")
                 .defaultSuccessUrl("/dashboard", false)
-                .failureUrl("/error?error")
+                .failureUrl("/login?error")
                 .permitAll()
             )
             .logout(logout -> logout

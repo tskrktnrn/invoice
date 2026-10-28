@@ -1,9 +1,11 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Log In')}"></head>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/header :: head('Log In')}"></head>
 <body>
+<nav th:replace="~{fragments/navbar}"></nav>
     <main>
-        <h1>Connett to an account</h1>
+        <h1>Connect to an account</h1>
         <div th:if="${param.error}">
             Email or password incorrect.
         </div>
