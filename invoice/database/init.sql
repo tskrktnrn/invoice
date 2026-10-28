@@ -64,6 +64,8 @@ GO
  
 CREATE TABLE dbo.spreadsheet (
     id_spreadsheet       INT IDENTITY(1,1) NOT NULL,
+    date_add             DATETIME2(0)      NOT NULL
+        CONSTRAINT DF_spreadsheet_date_add DEFAULT (SYSDATETIME()),
     client_id            INT               NOT NULL,
     description          NVARCHAR(500)     NULL,
     invoice_id           NVARCHAR(50)      NOT NULL,  -- identifiant de facture (pas une FK)
