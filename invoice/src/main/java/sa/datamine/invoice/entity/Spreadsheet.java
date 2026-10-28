@@ -11,9 +11,11 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.CreationTimestamp;
 
 @Entity
 @Table(name = "spreadsheet")
@@ -26,6 +28,10 @@ public class Spreadsheet {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id_spreadsheet")
     private Integer idSpreadsheet;
+
+        @CreationTimestamp
+        @Column(name = "date_add", nullable = false, updatable = false)
+        private LocalDateTime dateAdd;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "client_id", nullable = false,
