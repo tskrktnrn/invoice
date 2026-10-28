@@ -301,6 +301,20 @@
                     <div class="row g-4">
 
                         <div class="col-12">
+                            <label for="dateAdd" class="form-label">
+                                Creation Date
+                            </label>
+                            <input id="dateAdd"
+                                   type="datetime-local"
+                                   th:field="*{dateAdd}"
+                                   class="form-control"
+                                   required>
+                            <div class="form-text">
+                                Enter the creation date for this invoice.
+                            </div>
+                        </div>
+
+                        <div class="col-12">
                             <label for="clientId" class="form-label">
                                 Client <span class="required">*</span>
                             </label>

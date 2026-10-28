@@ -15,7 +15,6 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.CreationTimestamp;
 
 @Entity
 @Table(name = "spreadsheet")
@@ -29,8 +28,7 @@ public class Spreadsheet {
     @Column(name = "id_spreadsheet")
     private Integer idSpreadsheet;
 
-        @CreationTimestamp
-        @Column(name = "date_add", nullable = false, updatable = false)
+        @Column(name = "date_add", nullable = false)
         private LocalDateTime dateAdd;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
