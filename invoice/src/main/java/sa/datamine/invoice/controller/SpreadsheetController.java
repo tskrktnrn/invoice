@@ -31,7 +31,6 @@ import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.ActiveFilterDto;
 import sa.datamine.invoice.dto.SpreadsheetDetailsFormDto;
 import sa.datamine.invoice.dto.SpreadsheetFormDto;
-import sa.datamine.invoice.dto.SpreadsheetLinkFormDto;
 import sa.datamine.invoice.dto.SpreadsheetMatchingDto;
 import sa.datamine.invoice.entity.Client;
 import sa.datamine.invoice.entity.Country;
@@ -40,7 +39,6 @@ import sa.datamine.invoice.entity.SpreadsheetStatus;
 import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.ClientService;
 import sa.datamine.invoice.service.CurrencyService;
-import sa.datamine.invoice.service.SpreadsheetDetailsService;
 import sa.datamine.invoice.service.SpreadsheetMatchingService;
 import sa.datamine.invoice.service.SpreadsheetService;
 
@@ -53,7 +51,6 @@ public class SpreadsheetController {
     private final ClientService clientService;
     private final CurrencyService currencyService;
     private final SpreadsheetMatchingService matchingService;
-    private final SpreadsheetDetailsService detailsService;
 
     @GetMapping
         public String list(
@@ -240,10 +237,8 @@ public class SpreadsheetController {
                 model.addAttribute("gpPageBase", "/spreadsheets/view/" + id + "?historyPage=" + histories.getNumber() + "&");
                 model.addAttribute("historyPageBase", "/spreadsheets/view/" + id + "?gpPage=" + gpLinks.getNumber() + "&");
                 model.addAttribute("attachments", spreadsheetService.findAttachments(id));
-                model.addAttribute("linkCandidates", detailsService.findLinkCandidates(spreadsheet, matching));
                 model.addAttribute("currencies", currencyService.findAll());
                 model.addAttribute("detailsForm", detailsForm);
-                model.addAttribute("linkForm", new SpreadsheetLinkFormDto());
                 return "spreadsheet/view";
         }
 

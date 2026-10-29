@@ -50,14 +50,14 @@
             </div>
         </th:block>
 
-        <div class="viz-tile" th:if="${matching.canAddSpreadsheet()}">
-            <div class="viz-tile-label">Remaining to cover</div>
+        <div class="viz-tile" th:if="${matching.overAllocated}">
+            <div class="viz-tile-label">Over-allocated by</div>
             <div class="viz-tile-value"
-                 th:text="${#numbers.formatDecimal(matching.remaining, 1, 'COMMA', 2, 'POINT')}">0.00</div>
+                 th:text="${#numbers.formatDecimal(matching.excess, 1, 'COMMA', 2, 'POINT')}">0.00</div>
         </div>
 
         <div class="viz-tile"
-             th:if="${matching.hasDetails() and !matching.canAddGp() and !matching.canAddSpreadsheet()}">
+             th:if="${matching.hasDetails() and !matching.canAddGp() and !matching.overAllocated}">
             <div class="viz-tile-label">Situation</div>
             <div class="viz-tile-value is-text">Fully matched</div>
         </div>

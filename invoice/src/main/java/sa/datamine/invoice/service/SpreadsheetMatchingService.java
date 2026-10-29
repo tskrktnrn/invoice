@@ -39,6 +39,7 @@ import sa.datamine.invoice.repository.SpreadsheetStatusRepository;
 public class SpreadsheetMatchingService {
 
     public static final String NOT_MATCHED = "NOT MATCHED";
+    public static final String NOT_RESOLVED = "NOT RESOLVED";
     public static final String PARTIAL = "PARTIAL";
     public static final String COMPLETED = "COMPLETED";
 
@@ -104,7 +105,7 @@ public class SpreadsheetMatchingService {
             code = NOT_MATCHED;
         } else {
             int comparison = gpTotal.compareTo(receivedTotal);
-            code = comparison < 0 ? PARTIAL : comparison == 0 ? COMPLETED : NOT_MATCHED;
+            code = comparison < 0 ? PARTIAL : comparison == 0 ? COMPLETED : NOT_RESOLVED;
         }
 
         return new SpreadsheetMatchingDto(spreadsheets, details, gpAmounts, receivedTotal, gpTotal,

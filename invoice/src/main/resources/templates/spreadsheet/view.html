@@ -37,6 +37,7 @@
 
     <div th:if="${error}" class="alert alert-danger">
         <i class="bi bi-exclamation-triangle me-2"></i><span th:text="${error}">Error</span>
+        <a th:if="${errorLinkUrl}" class="alert-link ms-2" th:href="@{${errorLinkUrl}}" th:text="${errorLinkLabel}">Open spreadsheet</a>
     </div>
     <div th:if="${success}" class="alert alert-success">
         <i class="bi bi-check-circle me-2"></i><span th:text="${success}">Success</span>
@@ -182,7 +183,15 @@
 
     <div th:if="${spreadsheet.receivedAmount == null}" class="alert alert-warning">
         <i class="bi bi-info-circle me-2"></i>
-        Set the received amount of this spreadsheet before linking GP invoices.
+        Set the received amount of this spreadsheet before adding GP invoices.
+    </div>
+
+    <div th:if="${matching.overAllocated}" class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle me-2"></i>
+        <strong>Not resolved.</strong>
+        The GP invoices exceed the received amount by
+        <strong th:text="${#numbers.formatDecimal(matching.excess, 1, 'COMMA', 2, 'POINT')}">0.00</strong>.
+        Adding is disabled: update or delete a GP invoice above to resolve it.
     </div>
 
     <!-- Add GP invoice -->
@@ -222,45 +231,6 @@
         </div>
     </details>
 
-    <!-- Link another spreadsheet -->
-    <details class="panel" th:if="${matching.canAddSpreadsheet()}">
-        <summary><i class="bi bi-link-45deg"></i>Link another spreadsheet</summary>
-        <div class="panel-body">
-            <p th:if="${#lists.isEmpty(linkCandidates)}" class="no-description mb-0">
-                No other spreadsheet with a received amount is available for this client.
-            </p>
-            <form th:unless="${#lists.isEmpty(linkCandidates)}"
-                  th:action="@{/spreadsheets/view/{id}/links(id=${spreadsheet.idSpreadsheet})}"
-                  th:object="${linkForm}"
-                  method="post">
-                <div class="panel-grid">
-                    <div>
-                        <label for="linkedSpreadsheetId" class="form-label">Spreadsheet</label>
-                        <select id="linkedSpreadsheetId" class="form-select" th:field="*{linkedSpreadsheetId}" required>
-                            <option th:each="candidate : ${linkCandidates}"
-                                    th:value="${candidate.idSpreadsheet}"
-                                    th:text="${candidate.invoiceId + ' - received ' + candidate.receivedAmount}">INV-002</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label for="linkGpId" class="form-label">GP invoice</label>
-                        <select id="linkGpId" class="form-select" th:field="*{gpId}" required>
-                            <option th:each="gp : ${matching.gpAmounts}"
-                                    th:value="${gp.key}"
-                                    th:text="${gp.key + ' - ' + gp.value}">S005</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="mb-3">
-                    <label for="linkNote" class="form-label">Note <span class="optional-label">Optional</span></label>
-                    <textarea id="linkNote" class="form-control" rows="2" th:field="*{note}"></textarea>
-                </div>
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-link-45deg me-2"></i>Link spreadsheet
-                </button>
-            </form>
-        </div>
-    </details>
 
     <!-- Add note -->
     <details class="panel">

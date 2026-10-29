@@ -12,16 +12,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import lombok.RequiredArgsConstructor;
-import sa.datamine.invoice.dto.GpImpactDto;
 import sa.datamine.invoice.dto.SpreadsheetDetailsFormDto;
-import sa.datamine.invoice.dto.SpreadsheetLinkFormDto;
 import sa.datamine.invoice.entity.SpreadsheetDetails;
+import sa.datamine.invoice.exception.GpAlreadyUsedException;
 import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.CurrencyService;
 import sa.datamine.invoice.service.SpreadsheetDetailsService;
 import sa.datamine.invoice.service.SpreadsheetService;
 
-/** Actions available from the spreadsheet view: GP links, linked spreadsheets and notes. */
+/** Actions available from the spreadsheet view: GP invoices (add, update, delete) and notes. */
 @Controller
 @RequestMapping("/spreadsheets/view/{spreadsheetId}")
 @RequiredArgsConstructor
@@ -36,37 +35,16 @@ public class SpreadsheetDetailsController {
             @PathVariable Integer spreadsheetId,
             @ModelAttribute("detailsForm") SpreadsheetDetailsFormDto form,
             @AuthenticationPrincipal CustomUserDetails principal,
-            Model model,
             RedirectAttributes redirectAttributes
     ) {
         try {
-            if (!form.isConfirmed()) {
-                GpImpactDto impact = detailsService.previewGpChange(spreadsheetId, form);
-                if (impact != null) {
-                    model.addAttribute("spreadsheet", spreadsheetService.findById(spreadsheetId));
-                    model.addAttribute("impact", impact);
-                    return "spreadsheet/gp-confirm";
-                }
-            }
             detailsService.addGp(spreadsheetId, form, principal.getId());
-            redirectAttributes.addFlashAttribute("success", "GP invoice " + form.getGpId().trim() + " linked");
-        } catch (IllegalArgumentException exception) {
+            redirectAttributes.addFlashAttribute("success", "GP invoice " + form.getGpId().trim() + " added");
+        } catch (GpAlreadyUsedException exception) {
+            // The GP invoice belongs to another spreadsheet: warn, with a link to that spreadsheet.
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
-        }
-        return redirectToView(spreadsheetId);
-    }
-
-    @PostMapping("/links")
-    public String linkSpreadsheet(
-            @PathVariable Integer spreadsheetId,
-            @ModelAttribute SpreadsheetLinkFormDto form,
-            @AuthenticationPrincipal CustomUserDetails principal,
-            RedirectAttributes redirectAttributes
-    ) {
-        try {
-            SpreadsheetDetails detail = detailsService.linkSpreadsheet(spreadsheetId, form, principal.getId());
-            redirectAttributes.addFlashAttribute("success",
-                    "Spreadsheet " + detail.getSpreadsheet().getInvoiceId() + " linked to GP invoice " + detail.getGpId());
+            redirectAttributes.addFlashAttribute("errorLinkUrl", "/spreadsheets/view/" + exception.getSpreadsheetId());
+            redirectAttributes.addFlashAttribute("errorLinkLabel", "Open " + exception.getInvoiceId());
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
         }
@@ -90,7 +68,6 @@ public class SpreadsheetDetailsController {
 
             model.addAttribute("spreadsheet", spreadsheetService.findById(spreadsheetId));
             model.addAttribute("detail", detail);
-            model.addAttribute("gpLinks", detailsService.findGpLinks(detail.getGpId()));
             model.addAttribute("currencies", currencyService.findAll());
             model.addAttribute("detailsForm", form);
             return "spreadsheet/gp-form";

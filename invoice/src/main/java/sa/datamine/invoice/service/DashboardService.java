@@ -26,6 +26,7 @@ public class DashboardService {
     private static final List<String> STATUS_ORDER = List.of(
             SpreadsheetMatchingService.NOT_MATCHED,
             SpreadsheetMatchingService.PARTIAL,
+            SpreadsheetMatchingService.NOT_RESOLVED,
             SpreadsheetMatchingService.COMPLETED);
 
     private final SpreadsheetService spreadsheetService;

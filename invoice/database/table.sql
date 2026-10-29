@@ -141,7 +141,8 @@ BEGIN
 
     CREATE NONCLUSTERED INDEX IX_spreadsheet_details_spreadsheet_id ON dbo.spreadsheet_details (spreadsheet_id, date_add);
     CREATE NONCLUSTERED INDEX IX_spreadsheet_details_currency_id    ON dbo.spreadsheet_details (currency_id);
-    CREATE NONCLUSTERED INDEX IX_spreadsheet_details_gp_id          ON dbo.spreadsheet_details (gp_id)
+    -- A GP invoice id belongs to ONE spreadsheet only (case-insensitive with the default collation).
+    CREATE UNIQUE NONCLUSTERED INDEX UX_spreadsheet_details_gp_id ON dbo.spreadsheet_details (gp_id)
         WHERE gp_id IS NOT NULL;
 END;
 GO

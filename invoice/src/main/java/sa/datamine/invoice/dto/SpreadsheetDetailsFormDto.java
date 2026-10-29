@@ -16,6 +16,4 @@ public class SpreadsheetDetailsFormDto {
 
     private String note;
 
-    /** Set once the user has accepted the impact warning on spreadsheets already linked to this GP. */
-    private boolean confirmed;
 }

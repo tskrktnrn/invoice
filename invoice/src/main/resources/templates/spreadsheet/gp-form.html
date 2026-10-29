@@ -21,43 +21,9 @@
             <h1 class="page-title">
                 Edit GP invoice <span th:text="${detail.gpId}">S005</span>
             </h1>
-            <p class="page-description">The new amount applies to every spreadsheet linked to this GP invoice.</p>
+            <p class="page-description">Update the amount of this GP invoice. The status of the spreadsheet is recalculated.</p>
         </div>
     </div>
-
-    <section class="content-card">
-        <div class="card-toolbar">
-            <h2>
-                Linked spreadsheets
-                <span class="record-count" th:text="${#lists.size(gpLinks)}">0</span>
-            </h2>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-compact">
-                <thead>
-                <tr>
-                    <th>Spreadsheet</th>
-                    <th>Received</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr th:each="link : ${gpLinks}">
-                    <td>
-                        <a class="invoice-number"
-                           th:href="@{/spreadsheets/view/{id}(id=${link.spreadsheet.idSpreadsheet})}"
-                           th:text="${link.spreadsheet.invoiceId}">INV-001</a>
-                    </td>
-                    <td>
-                        <span class="received-amount" th:text="${link.spreadsheet.receivedAmount}">1000.00</span>
-                        <span th:if="${link.spreadsheet.receivedCurrency != null}"
-                              class="currency-badge"
-                              th:text="${link.spreadsheet.receivedCurrency.code}">USD</span>
-                    </td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
 
     <section class="form-card">
         <form th:action="@{/spreadsheets/view/{id}/details/{detailId}/update(id=${spreadsheet.idSpreadsheet}, detailId=${detail.idSpreadsheetDetails})}"

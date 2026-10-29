@@ -52,8 +52,8 @@ public class SpreadsheetMatchingDto {
         return receivedTotal.subtract(gpTotal).max(BigDecimal.ZERO);
     }
 
-    /** GP amount not yet covered by received amounts (over-allocated, NOT MATCHED). */
-    public BigDecimal getRemaining() {
+    /** GP amount above the received amount (the spreadsheet is NOT RESOLVED). */
+    public BigDecimal getExcess() {
         return gpTotal.subtract(receivedTotal).max(BigDecimal.ZERO);
     }
 
@@ -61,7 +61,8 @@ public class SpreadsheetMatchingDto {
         return gpTotal.compareTo(receivedTotal) < 0;
     }
 
-    public boolean canAddSpreadsheet() {
+    /** GP total above the received amount: NOT RESOLVED, only update and delete of GP invoices are possible. */
+    public boolean isOverAllocated() {
         return gpTotal.compareTo(receivedTotal) > 0;
     }
 

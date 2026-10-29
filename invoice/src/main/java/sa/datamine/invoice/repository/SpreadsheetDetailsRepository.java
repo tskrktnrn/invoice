@@ -3,6 +3,7 @@ package sa.datamine.invoice.repository;
 import sa.datamine.invoice.entity.SpreadsheetDetails;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -24,5 +25,7 @@ public interface SpreadsheetDetailsRepository extends JpaRepository<SpreadsheetD
     @EntityGraph(attributePaths = {"spreadsheet", "currency"})
     List<SpreadsheetDetails> findByGpIdIn(Collection<String> gpIds);
 
-    boolean existsBySpreadsheet_IdSpreadsheetAndGpId(Integer idSpreadsheet, String gpId);
+    /** The spreadsheet that already uses this GP invoice id, whatever the case of the id. */
+    @EntityGraph(attributePaths = {"spreadsheet"})
+    Optional<SpreadsheetDetails> findFirstByGpIdIgnoreCase(String gpId);
 }

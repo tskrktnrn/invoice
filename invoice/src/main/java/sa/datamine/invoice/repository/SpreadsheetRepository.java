@@ -23,8 +23,6 @@ public interface SpreadsheetRepository extends JpaRepository<Spreadsheet, Intege
 
     List<Spreadsheet> findByReceivedCurrencyIsNull();
 
-    /** Spreadsheets of a client that can be matched: they must have a received amount. */
-    List<Spreadsheet> findByClient_IdClientAndReceivedAmountIsNotNullOrderByInvoiceIdAsc(Integer idClient);
 
     /**
      * Shared filter of the spreadsheet list. The client and country lists are only applied when their
