@@ -7,9 +7,15 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * Form of the user management screen, used to register a user and to edit one.
+ * When editing, a blank password means "keep the current password".
+ */
 @Getter
 @Setter
-public class RegisterRequestDto {
+public class UserFormDto {
+
+    private Integer idUser;
 
     @NotBlank(message = "Name is required")
     @Size(max = 150, message = "150 characters maximum")
@@ -21,17 +27,19 @@ public class RegisterRequestDto {
     private String email;
 
     @NotNull(message = "Role is required")
-    private Integer roleId;   
+    private Integer roleId;
 
-    // 72 = limite de BCrypt(octets)
-    @NotBlank(message = "Password is required")
-    @Size(min = 8, max = 72, message = "Between 8 and 72 characters")
+    /** Required when registering, optional when editing. Checked by the controller (8 to 72 characters). */
     private String password;
 
-    @NotBlank(message = "Please confirm your password")
     private String confirmPassword;
 
-    public boolean isPasswordConfirmed() {
-        return password != null && password.equals(confirmPassword);
+    /** True while registering a new user (no id yet). */
+    public boolean isCreation() {
+        return idUser == null;
+    }
+
+    public boolean hasPassword() {
+        return password != null && !password.isBlank();
     }
 }

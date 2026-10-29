@@ -12,6 +12,7 @@
             <a th:href="@{/spreadsheets}">Spreadsheets</a>
             <a th:href="@{/clients}">Clients</a>
             <a th:href="@{/currencies}">Currencies</a>
+            <a th:href="@{/users}" sec:authorize="hasRole('ADMINISTRATOR')">Users</a>
         </div>
 
         <div class="nav-user" sec:authorize="isAuthenticated()">
@@ -19,9 +20,6 @@
                 <i class="bi bi-person-circle me-1"></i>
                 <span sec:authentication="principal.displayName">Name</span>
             </span>
-            <a th:href="@{/register}" sec:authorize="hasRole('ADMINISTRATOR')">
-                <i class="bi bi-person-plus me-1"></i>Register
-            </a>
             <form th:action="@{/logout}" method="post">
                 <button type="submit">Log Out</button>
             </form>
