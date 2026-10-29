@@ -16,10 +16,17 @@ import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.DashboardDto;
 import sa.datamine.invoice.dto.SpreadsheetMatchingDto;
 import sa.datamine.invoice.entity.Spreadsheet;
+import sa.datamine.invoice.entity.SpreadsheetStatus;
 
 @Service
 @RequiredArgsConstructor
 public class DashboardService {
+
+    /** Display order of the statuses on the dashboard; any other status goes last. */
+    private static final List<String> STATUS_ORDER = List.of(
+            SpreadsheetMatchingService.NOT_MATCHED,
+            SpreadsheetMatchingService.PARTIAL,
+            SpreadsheetMatchingService.COMPLETED);
 
     private final SpreadsheetService spreadsheetService;
     private final ClientService clientService;
@@ -29,7 +36,7 @@ public class DashboardService {
     public DashboardDto load() {
         List<Spreadsheet> spreadsheets = spreadsheetService.findAll();
         Map<String, SpreadsheetMatchingDto> groups = new LinkedHashMap<>();
-        Map<String, ClientAccumulator> clients = new HashMap<>();
+        Map<Integer, ClientAccumulator> clients = new HashMap<>();
         BigDecimal invoicedTotal = BigDecimal.ZERO;
         BigDecimal receivedTotal = BigDecimal.ZERO;
 
@@ -38,7 +45,8 @@ public class DashboardService {
             receivedTotal = receivedTotal.add(valueOrZero(spreadsheet.getReceivedAmount()));
 
             ClientAccumulator client = clients.computeIfAbsent(
-                    spreadsheet.getClient().getName(), key -> new ClientAccumulator());
+                    spreadsheet.getClient().getIdClient(),
+                    key -> new ClientAccumulator(spreadsheet.getClient().getName()));
             client.invoiceCount++;
             client.invoicedTotal = client.invoicedTotal.add(valueOrZero(spreadsheet.getInvoiceAmount()));
 
@@ -46,24 +54,33 @@ public class DashboardService {
             groups.putIfAbsent(groupKey(group), group);
         }
 
-        Map<String, Long> statusCounts = new LinkedHashMap<>();
-        BigDecimal allocatedTotal = BigDecimal.ZERO;
+        Map<String, Long> countByStatus = new HashMap<>();
+        BigDecimal gpTotal = BigDecimal.ZERO;
+        long gpInvoiceCount = 0;
         BigDecimal unallocatedTotal = BigDecimal.ZERO;
         long unallocatedGroupCount = 0;
 
         for (SpreadsheetMatchingDto group : groups.values()) {
-            statusCounts.merge(group.getStatus().getCode(),
-                    (long) group.getSpreadsheets().size(), Long::sum);
-            allocatedTotal = allocatedTotal.add(group.getGpTotal());
+            // Every spreadsheet of a group shares the status of the group.
+            countByStatus.merge(group.getStatus().getCode(), (long) group.getSpreadsheets().size(), Long::sum);
+            gpTotal = gpTotal.add(group.getGpTotal());
+            gpInvoiceCount += group.getGpAmounts().size();
             unallocatedTotal = unallocatedTotal.add(group.getUnallocated());
             if (group.getUnallocated().signum() > 0) {
                 unallocatedGroupCount++;
             }
         }
 
+        List<DashboardDto.StatusCount> statusCounts = spreadsheetService.findStatuses().stream()
+                .sorted(Comparator.comparingInt(DashboardService::statusRank))
+                .map(status -> new DashboardDto.StatusCount(
+                        status.getCode(), status.getValue(), countByStatus.getOrDefault(status.getCode(), 0L)))
+                .toList();
+
         List<DashboardDto.ClientSummary> topClients = clients.entrySet().stream()
                 .map(entry -> new DashboardDto.ClientSummary(
-                        entry.getKey(), entry.getValue().invoiceCount, entry.getValue().invoicedTotal))
+                        entry.getKey(), entry.getValue().name,
+                        entry.getValue().invoiceCount, entry.getValue().invoicedTotal))
                 .sorted(Comparator.comparingLong(DashboardDto.ClientSummary::getInvoiceCount)
                         .reversed()
                         .thenComparing(DashboardDto.ClientSummary::getInvoicedTotal, Comparator.reverseOrder())
@@ -76,11 +93,17 @@ public class DashboardService {
                 clientService.findAll().size(),
                 invoicedTotal,
                 receivedTotal,
-                allocatedTotal,
+                gpTotal,
+                gpInvoiceCount,
                 unallocatedTotal,
                 unallocatedGroupCount,
                 statusCounts,
                 topClients);
+    }
+
+    private static int statusRank(SpreadsheetStatus status) {
+        int index = STATUS_ORDER.indexOf(status.getCode());
+        return index < 0 ? STATUS_ORDER.size() : index;
     }
 
     private String groupKey(SpreadsheetMatchingDto group) {
@@ -93,7 +116,12 @@ public class DashboardService {
     }
 
     private static class ClientAccumulator {
+        private final String name;
         private long invoiceCount;
         private BigDecimal invoicedTotal = BigDecimal.ZERO;
+
+        private ClientAccumulator(String name) {
+            this.name = name;
+        }
     }
 }
