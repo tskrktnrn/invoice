@@ -43,9 +43,11 @@ GO
 -- ---------- Client ----------
  
 CREATE TABLE dbo.client (
-    id_client  INT IDENTITY(1,1) NOT NULL,
-    name       NVARCHAR(150)     NOT NULL,
-    country_id INT               NOT NULL,
+    id_client       INT IDENTITY(1,1) NOT NULL,
+    name            NVARCHAR(150)     NOT NULL,
+    billing_address NVARCHAR(500)     NULL,
+    account_number  NVARCHAR(100)     NULL,
+    country_id      INT               NOT NULL,
     CONSTRAINT PK_client PRIMARY KEY CLUSTERED (id_client),
     CONSTRAINT FK_client_country FOREIGN KEY (country_id)
         REFERENCES dbo.country (id_country)

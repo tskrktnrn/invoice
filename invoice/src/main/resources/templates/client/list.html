@@ -47,23 +47,27 @@
                 <tr>
                     <th>ID</th>
                     <th>Client</th>
+                    <th>Billing Address</th>
+                    <th>Account Number</th>
                     <th>Country</th>
                     <th>Actions</th>
                 </tr>
                 </thead>
                 <tbody>
                 <tr th:each="client : ${clients}">
-                    <td><span class="client-id" th:text="'#' + ${client.idClient}">#1</span></td>
+                    <td><span class="client-id" th:text="|#${client.idClient}|">#1</span></td>
                     <td>
                         <div class="client-info">
                             <div class="client-avatar"
-                                 th:text="${#strings.isEmpty(client.name)} ? '?' : ${#strings.substring(client.name, 0, 1).toUpperCase()}">C</div>
+                                 th:text="${#strings.isEmpty(client.name) ? '?' : #strings.substring(client.name, 0, 1).toUpperCase()}">C</div>
                             <span class="client-name" th:text="${client.name}">Client name</span>
                         </div>
                     </td>
+                    <td th:text="${client.billingAddress}">Billing address</td>
+                    <td th:text="${client.accountNumber}">Account number</td>
                     <td>
                         <span class="country-badge"
-                              th:text="${client.country != null} ? ${client.country.name} : 'Not provided'">Madagascar</span>
+                              th:text="${client.country != null ? client.country.name : 'Not provided'}">Madagascar</span>
                     </td>
                     <td>
                         <div class="action-buttons">
@@ -81,7 +85,7 @@
                 </tr>
 
                 <tr th:if="${page.totalElements == 0 and q == null}">
-                    <td colspan="4" class="empty-state">
+                    <td colspan="6" class="empty-state">
                         <div class="empty-icon"><i class="bi bi-people"></i></div>
                         <h3>No clients registered</h3>
                         <p>Start by adding your first client.</p>
@@ -92,7 +96,7 @@
                 </tr>
 
                 <tr th:if="${page.totalElements == 0 and q != null}">
-                    <td colspan="4" class="empty-state">
+                    <td colspan="6" class="empty-state">
                         <div class="empty-icon"><i class="bi bi-search"></i></div>
                         <h3>No results</h3>
                         <p>No clients match your search.</p>

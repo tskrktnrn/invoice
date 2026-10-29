@@ -76,6 +76,32 @@
                         </div>
                     </div>
 
+                    <!-- Billing address -->
+                    <div class="mb-4">
+                        <label for="billingAddress" class="form-label">
+                            Billing Address
+                        </label>
+                        <textarea id="billingAddress"
+                                  th:field="*{billingAddress}"
+                                  class="form-control"
+                                  rows="3"
+                                  maxlength="500"
+                                  placeholder="Enter the billing address"></textarea>
+                    </div>
+
+                    <!-- Account number -->
+                    <div class="mb-4">
+                        <label for="accountNumber" class="form-label">
+                            Account Number
+                        </label>
+                        <input id="accountNumber"
+                               type="text"
+                               th:field="*{accountNumber}"
+                               class="form-control"
+                               maxlength="100"
+                               placeholder="Enter the account number">
+                    </div>
+
                     <!-- Country -->
                     <div class="mb-3">
                         <label for="country" class="form-label">
