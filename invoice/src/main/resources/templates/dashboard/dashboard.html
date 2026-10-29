@@ -64,9 +64,14 @@
         <section class="content-card">
             <div class="card-toolbar">
                 <h2><i class="bi bi-pie-chart"></i>Matching status</h2>
+                <button class="btn-action btn-view view-toggle" type="button"
+                        data-table-target="statusTableView" data-chart-target="statusChartView"
+                        aria-controls="statusTableView statusChartView" aria-pressed="false">
+                    <i class="bi bi-bar-chart-line"></i><span>Show chart</span>
+                </button>
             </div>
 
-            <div class="link-list">
+            <div id="statusTableView" class="link-list">
                 <a class="link-row" th:each="status : ${dashboard.statusCounts}"
                    th:href="@{/spreadsheets(statusCode=${status.code})}"
                    th:title="|Show ${status.label} spreadsheets|">
@@ -74,6 +79,12 @@
                     <span class="link-row-count" th:text="${status.count}">0</span>
                     <i class="bi bi-chevron-right"></i>
                 </a>
+            </div>
+
+            <div id="statusChartView" class="dashboard-view-hidden">
+                <div class="chart-wrap chart-wrap-doughnut">
+                    <canvas id="statusChart"></canvas>
+                </div>
             </div>
 
             <dl class="kv">
@@ -98,9 +109,14 @@
         <section class="content-card">
             <div class="card-toolbar">
                 <h2><i class="bi bi-people"></i>Top 10 clients</h2>
+                <button class="btn-action btn-view view-toggle" type="button"
+                        data-table-target="clientTableView" data-chart-target="clientChartView"
+                        aria-controls="clientTableView clientChartView" aria-pressed="false">
+                    <i class="bi bi-bar-chart-line"></i><span>Show chart</span>
+                </button>
             </div>
 
-            <div class="table-responsive">
+            <div id="clientTableView" class="table-responsive">
                 <table class="table table-compact">
                     <thead>
                     <tr>
@@ -133,6 +149,12 @@
                 </table>
             </div>
 
+            <div id="clientChartView" class="dashboard-view-hidden">
+                <div class="chart-wrap chart-wrap-clients">
+                    <canvas id="clientsChart"></canvas>
+                </div>
+            </div>
+
             <div class="table-footer">
                 <span>Ranked by number of spreadsheets.</span>
                 <a class="btn-action btn-view" th:href="@{/clients}">
@@ -142,6 +164,167 @@
         </section>
 
     </div>
+
+    <section class="chart-grid">
+        <article class="content-card chart-card">
+            <div class="card-toolbar">
+                <h2><i class="bi bi-bar-chart-line me-2"></i>Allocation overview</h2>
+            </div>
+            <div class="chart-wrap">
+                <canvas id="allocationChart"></canvas>
+            </div>
+        </article>
+
+    </section>
 </main>
+
+<style>
+    .chart-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        margin-top: 16px;
+    }
+
+    .chart-card {
+        min-width: 0;
+    }
+
+    .chart-card-wide {
+        grid-column: 1 / -1;
+    }
+
+    .dashboard-view-hidden {
+        display: none;
+    }
+
+    .view-toggle {
+        width: auto;
+        min-width: 116px;
+    }
+
+    .chart-wrap {
+        height: 280px;
+        padding: 18px 22px 24px;
+        position: relative;
+    }
+
+    .chart-wrap-doughnut {
+        max-width: 420px;
+        margin: 0 auto;
+    }
+
+    .chart-wrap-clients {
+        height: 360px;
+    }
+
+    @media (max-width: 800px) {
+        .chart-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .chart-card-wide {
+            grid-column: auto;
+        }
+    }
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script th:inline="javascript">
+    const statusData = /*[[${dashboard.statusCounts}]]*/ [];
+    const clientData = /*[[${dashboard.topClients}]]*/ [];
+    const statusLabels = statusData.map(status => status.label);
+    const statusValues = statusData.map(status => status.count);
+    const clientLabels = clientData.map(client => client.name);
+    const clientValues = clientData.map(client => client.invoiceCount);
+
+    const chartColors = ['#608BA6', '#313030', '#608BA6', '#313030', '#608BA6', '#313030'];
+
+    const statusChart = new Chart(document.getElementById('statusChart'), {
+        type: 'doughnut',
+        data: {
+            labels: statusLabels,
+            datasets: [{
+                data: statusValues,
+                backgroundColor: chartColors,
+                borderWidth: 3,
+                borderColor: '#FFFFFF'
+            }]
+        },
+        options: {
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom' } },
+            cutout: '66%'
+        }
+    });
+
+    new Chart(document.getElementById('allocationChart'), {
+        type: 'bar',
+        data: {
+            labels: ['Received', 'Allocated', 'Unallocated'],
+            datasets: [{
+                data: [
+                    /*[[${dashboard.receivedTotal}]]*/ 0,
+                    /*[[${dashboard.gpTotal}]]*/ 0,
+                    /*[[${dashboard.unallocatedTotal}]]*/ 0
+                ],
+                backgroundColor: ['#608BA6', '#313030', '#608BA6'],
+                borderRadius: 7,
+                borderSkipped: false
+            }]
+        },
+        options: {
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+    });
+
+    const clientsChart = new Chart(document.getElementById('clientsChart'), {
+        type: 'bar',
+        data: {
+            labels: clientLabels,
+            datasets: [{
+                label: 'Spreadsheets',
+                data: clientValues,
+                backgroundColor: '#608BA6',
+                borderRadius: 6,
+                barThickness: 18
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+    });
+
+    document.querySelectorAll('.view-toggle').forEach(toggle => {
+        toggle.addEventListener('click', () => {
+            const tableView = document.getElementById(toggle.dataset.tableTarget);
+            const chartView = document.getElementById(toggle.dataset.chartTarget);
+            const showingChart = chartView.classList.contains('dashboard-view-hidden');
+
+            tableView.classList.toggle('dashboard-view-hidden', showingChart);
+            chartView.classList.toggle('dashboard-view-hidden', !showingChart);
+            toggle.setAttribute('aria-pressed', String(showingChart));
+            toggle.querySelector('i').className = showingChart
+                ? 'bi bi-table'
+                : 'bi bi-bar-chart-line';
+            toggle.querySelector('span').textContent = showingChart
+                ? 'Show table'
+                : 'Show chart';
+
+            if (showingChart) {
+                if (toggle.dataset.chartTarget === 'statusChartView') {
+                    statusChart.resize();
+                } else {
+                    clientsChart.resize();
+                }
+            }
+        });
+    });
+</script>
 </body>
 </html>
