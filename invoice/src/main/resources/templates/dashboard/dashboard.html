@@ -1,49 +1,164 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org"
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:replace="~{fragments/header :: head('Dashboard')}"></head>
 <body>
 <nav th:replace="~{fragments/navbar :: nav}"></nav>
 
-<main class="page-container">
-    <header class="hero">
-        <div class="eyebrow">Dashboard</div>
-        <h1>Hello <span sec:authentication="principal.displayName">Name</span></h1>
-        <p>Pick up where you left off.</p>
+<main class="page-container dashboard-page">
+    <header class="dashboard-header">
+        <div>
+            <div class="eyebrow">Operations overview</div>
+            <h1>Good morning, <span sec:authentication="principal.displayName">there</span>.</h1>
+            <p>Track invoices, payments, matching progress, and the work that needs attention.</p>
+        </div>
+        <div class="header-actions">
+            <a class="btn btn-light" th:href="@{/clients}"><i class="bi bi-people me-2"></i>Clients</a>
+            <a class="btn btn-primary" th:href="@{/spreadsheets/new}"><i class="bi bi-plus-lg me-2"></i>New spreadsheet</a>
+        </div>
     </header>
 
-    <div class="row g-3">
-        <div class="col-12 col-md-6 col-lg-4">
-            <a class="link-card" th:href="@{/spreadsheets}">
-                <span class="link-icon"><i class="bi bi-receipt-cutoff"></i></span>
-                <span>
-                    <h2>Spreadsheets</h2>
-                    <p>Bank payments and their matching with GP invoices.</p>
-                </span>
-                <i class="bi bi-arrow-up-right link-arrow"></i>
-            </a>
+    <section class="metric-grid">
+        <article class="metric-card metric-card-accent">
+            <div class="metric-icon"><i class="bi bi-receipt"></i></div>
+            <div class="metric-label">Spreadsheets</div>
+            <div class="metric-value" th:text="${dashboard.spreadsheetCount}">0</div>
+            <a th:href="@{/spreadsheets}">View all <i class="bi bi-arrow-up-right"></i></a>
+        </article>
+        <article class="metric-card">
+            <div class="metric-icon"><i class="bi bi-cash-stack"></i></div>
+            <div class="metric-label">Total invoiced</div>
+            <div class="metric-value" th:text="|$ ${dashboard.invoicedTotal}|">$ 0.00</div>
+            <span class="metric-caption">USD invoice value</span>
+        </article>
+        <article class="metric-card">
+            <div class="metric-icon"><i class="bi bi-wallet2"></i></div>
+            <div class="metric-label">Total received</div>
+            <div class="metric-value" th:text="|$ ${dashboard.receivedTotal}|">$ 0.00</div>
+            <span class="metric-caption">Bank payments recorded</span>
+        </article>
+        <article class="metric-card metric-card-warning">
+            <div class="metric-icon"><i class="bi bi-hourglass-split"></i></div>
+            <div class="metric-label">Unallocated</div>
+            <div class="metric-value" th:text="|$ ${dashboard.unallocatedTotal}|">$ 0.00</div>
+            <span class="metric-caption" th:text="|${dashboard.unallocatedGroupCount} group(s) need matching|">0 groups need matching</span>
+        </article>
+    </section>
+
+    <section class="dashboard-grid">
+        <article class="dashboard-panel status-panel">
+            <div class="panel-heading">
+                <div>
+                    <h2>Spreadsheet status</h2>
+                    <p>Current status across matching groups.</p>
+                </div>
+                <i class="bi bi-pie-chart panel-heading-icon"></i>
+            </div>
+            <div class="status-list">
+                <div class="status-row" th:each="entry : ${dashboard.spreadsheetsByStatus}">
+                    <span class="status-name" th:text="${entry.key}">NOT MATCHED</span>
+                    <span class="status-count" th:text="${entry.value}">0</span>
+                </div>
+                <div class="empty-panel" th:if="${#maps.isEmpty(dashboard.spreadsheetsByStatus)}">
+                    No spreadsheet status data yet.
+                </div>
+            </div>
+            <a class="panel-link" th:href="@{/spreadsheets}">Open spreadsheet list <i class="bi bi-arrow-right"></i></a>
+        </article>
+
+        <article class="dashboard-panel allocation-panel">
+            <div class="panel-heading">
+                <div>
+                    <h2>Allocation health</h2>
+                    <p>Received money matched to GP invoices.</p>
+                </div>
+                <i class="bi bi-diagram-3 panel-heading-icon"></i>
+            </div>
+            <div class="allocation-stat">
+                <span>Allocated</span>
+                <strong th:text="|$ ${dashboard.allocatedTotal}|">$ 0.00</strong>
+            </div>
+            <div class="allocation-stat allocation-stat-warning">
+                <span>Still unallocated</span>
+                <strong th:text="|$ ${dashboard.unallocatedTotal}|">$ 0.00</strong>
+            </div>
+            <p class="allocation-note">A group is complete when its received total matches its distinct GP invoice total.</p>
+        </article>
+    </section>
+
+    <section class="dashboard-panel clients-panel">
+        <div class="panel-heading">
+            <div>
+                <h2>Top 10 clients</h2>
+                <p>Clients ranked by number of invoice spreadsheets.</p>
+            </div>
+            <a class="panel-link" th:href="@{/clients}">View clients <i class="bi bi-arrow-right"></i></a>
         </div>
-        <div class="col-12 col-md-6 col-lg-4">
-            <a class="link-card" th:href="@{/clients}">
-                <span class="link-icon"><i class="bi bi-people"></i></span>
-                <span>
-                    <h2>Clients</h2>
-                    <p>Browse and manage your client list.</p>
-                </span>
-                <i class="bi bi-arrow-up-right link-arrow"></i>
-            </a>
+        <div class="table-responsive">
+            <table class="dashboard-table">
+                <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Client</th>
+                    <th>Invoices</th>
+                    <th class="text-end">Invoiced total</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="client, stat : ${dashboard.topClients}">
+                    <td class="rank" th:text="${stat.count}">1</td>
+                    <td class="client-cell" th:text="${client.name}">Client name</td>
+                    <td th:text="${client.invoiceCount}">0</td>
+                    <td class="text-end amount-cell" th:text="|$ ${client.invoicedTotal}|">$ 0.00</td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(dashboard.topClients)}">
+                    <td colspan="4" class="empty-panel">No client activity yet.</td>
+                </tr>
+                </tbody>
+            </table>
         </div>
-        <div class="col-12 col-md-6 col-lg-4">
-            <a class="link-card" th:href="@{/currencies}">
-                <span class="link-icon"><i class="bi bi-currency-dollar"></i></span>
-                <span>
-                    <h2>Currencies</h2>
-                    <p>Currencies used on invoices.</p>
-                </span>
-                <i class="bi bi-arrow-up-right link-arrow"></i>
-            </a>
-        </div>
-    </div>
+    </section>
 </main>
-</body>
-</html>
+
+<style>
+    .dashboard-page { max-width: 1360px; }
+    .dashboard-header { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 30px; }
+    .dashboard-header h1 { color: #172554; font-size: clamp(2rem, 4vw, 3.25rem); font-weight: 800; letter-spacing: -0.04em; margin: 10px 0; }
+    .dashboard-header p, .panel-heading p { color: #64748b; margin: 0; }
+    .header-actions { display: flex; gap: 10px; white-space: nowrap; }
+    .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .metric-card, .dashboard-panel { background: white; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 12px 35px rgba(15, 23, 42, .05); }
+    .metric-card { padding: 22px; min-height: 180px; }
+    .metric-card-accent { border-top: 4px solid #4f46e5; }
+    .metric-card-warning { border-top: 4px solid #f59e0b; }
+    .metric-icon { color: #4f46e5; font-size: 1.35rem; margin-bottom: 18px; }
+    .metric-card-warning .metric-icon { color: #d97706; }
+    .metric-label { color: #64748b; font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    .metric-value { color: #172554; font-size: 1.75rem; font-weight: 800; margin: 6px 0 10px; overflow-wrap: anywhere; }
+    .metric-card a, .panel-link { color: #4f46e5; font-size: .88rem; font-weight: 700; text-decoration: none; }
+    .metric-caption { color: #94a3b8; font-size: .82rem; }
+    .dashboard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .dashboard-panel { padding: 24px; }
+    .panel-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; margin-bottom: 22px; }
+    .panel-heading h2 { color: #172554; font-size: 1.1rem; font-weight: 800; margin: 0 0 6px; }
+    .panel-heading-icon { color: #6366f1; font-size: 1.4rem; }
+    .status-list { display: grid; gap: 10px; }
+    .status-row, .allocation-stat { display: flex; justify-content: space-between; align-items: center; padding: 13px 15px; background: #f8fafc; border-radius: 9px; }
+    .status-name { color: #475569; font-size: .82rem; font-weight: 700; }
+    .status-count { color: #172554; font-weight: 800; }
+    .panel-link { display: inline-block; margin-top: 20px; }
+    .allocation-stat { margin-bottom: 10px; color: #475569; }
+    .allocation-stat strong { color: #047857; }
+    .allocation-stat-warning strong { color: #d97706; }
+    .allocation-note { color: #94a3b8; font-size: .82rem; line-height: 1.5; margin: 18px 0 0; }
+    .dashboard-table { width: 100%; border-collapse: collapse; }
+    .dashboard-table th { color: #64748b; font-size: .75rem; letter-spacing: .06em; padding: 12px 10px; text-align: left; text-transform: uppercase; }
+    .dashboard-table td { border-top: 1px solid #f1f5f9; color: #475569; padding: 14px 10px; }
+    .dashboard-table .rank { color: #94a3b8; font-weight: 800; width: 40px; }
+    .dashboard-table .client-cell, .amount-cell { color: #172554; font-weight: 700; }
+    .empty-panel { color: #94a3b8; padding: 20px 0; text-align: center; }
+    @media (max-width: 900px) { .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dashboard-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) { .dashboard-header { align-items: stretch; flex-direction: column; } .header-actions { flex-wrap: wrap; } .metric-grid { grid-template-columns: 1fr; } .metric-card { min-height: 0; } }
++</style>
++</body>
++</html>
