@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head th:replace="~{fragments/header :: head('Client')}"></head>
+
+<body>
+
+    <!-- Navigation -->
+    <nav th:replace="~{fragments/navbar :: nav}"></nav>
+
+    <!-- Main content -->
+    <main class="page-container">
+
+        <div class="breadcrumb-custom">
+            <i class="bi bi-house-door me-1"></i>
+            <a th:href="@{/}">Home</a>
+            <i class="bi bi-chevron-right mx-2"></i>
+            <a th:href="@{/clients}">Clients</a>
+            <i class="bi bi-chevron-right mx-2"></i>
+            <span class="text-dark fw-semibold">Form</span>
+        </div>
+
+        <section class="form-card">
+
+            <!-- Form header -->
+            <div class="form-header">
+                <div class="header-icon">
+                    <i class="bi bi-person-vcard"></i>
+                </div>
+
+                <h1 th:text="${client.idClient == null}
+                                ? 'New Client'
+                                : 'Edit Client'">
+                            New Client
+                </h1>
+
+                <p>
+                    Enter the information below to save the client details.
+                </p>
+            </div>
+
+            <!-- Form -->
+            <form th:action="@{/clients/save}"
+                  th:object="${client}"
+                  method="post">
+
+                <input type="hidden" th:field="*{idClient}">
+
+                <div class="form-body">
+
+                    <!-- Name -->
+                    <div class="mb-4">
+                        <label for="name" class="form-label">
+                            Client Name
+                            <span class="required">*</span>
+                        </label>
+
+                        <div class="input-group">
+                            <span class="input-group-text bg-white">
+                                <i class="bi bi-person text-secondary"></i>
+                            </span>
+
+                            <input type="text"
+                                   id="name"
+                                   th:field="*{name}"
+                                   class="form-control"
+                                   placeholder="e.g. John Smith"
+                                   required
+                                   maxlength="100"
+                                   autocomplete="name">
+                        </div>
+
+                        <div class="form-text mt-2">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Enter the client's full name.
+                        </div>
+                    </div>
+
+                    <!-- Billing address -->
+                    <div class="mb-4">
+                        <label for="billingAddress" class="form-label">
+                            Billing Address
+                        </label>
+                        <textarea id="billingAddress"
+                                  th:field="*{billingAddress}"
+                                  class="form-control"
+                                  rows="3"
+                                  maxlength="500"
+                                  placeholder="Enter the billing address"></textarea>
+                    </div>
+
+                    <!-- Account number -->
+                    <div class="mb-4">
+                        <label for="accountNumber" class="form-label">
+                            Account Number
+                        </label>
+                        <input id="accountNumber"
+                               type="text"
+                               th:field="*{accountNumber}"
+                               class="form-control"
+                               maxlength="100"
+                               placeholder="Enter the account number">
+                    </div>
+
+                    <!-- Country -->
+                    <div class="mb-3">
+                        <label for="country" class="form-label">
+                            Country
+                            <span class="required">*</span>
+                        </label>
+
+                        <div class="input-group">
+                            <span class="input-group-text bg-white">
+                                <i class="bi bi-globe text-secondary"></i>
+                            </span>
+
+                            <select id="country"
+                                    th:field="*{country}"
+                                    class="form-select"
+                                    required>
+
+                                <option value="">
+                                    Select a country
+                                </option>
+
+                                <option th:each="country : ${countries}"
+                                        th:value="${country.idCountry}"
+                                        th:text="${country.name}">
+                                </option>
+
+                            </select>
+                        </div>
+
+                        <div class="form-text mt-2">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Select the client's country of residence.
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Form actions -->
+                <div class="form-footer">
+
+                    <a th:href="@{/clients}"
+                       class="btn btn-light text-decoration-none">
+                        <i class="bi bi-x-circle me-2"></i>
+                        Cancel
+                    </a>
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-circle me-2"></i>
+                        Save
+                    </button>
+
+                </div>
+
+            </form>
+
+        </section>
+
+        <p class="text-center text-secondary small mt-4">
+            <i class="bi bi-shield-check me-1"></i>
+            Review the information before saving.
+        </p>
+
+    </main>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js">
+    </script>
+
+</body>
+</html>

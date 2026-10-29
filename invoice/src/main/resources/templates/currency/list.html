@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('Currencies')}"></head>
+<body>
+<nav th:replace="~{fragments/navbar :: nav}"></nav>
+
+<main class="page-container">
+
+    <div class="breadcrumb-custom">
+        <i class="bi bi-house-door me-1"></i>
+        <a th:href="@{/}">Home</a>
+        <i class="bi bi-chevron-right mx-2"></i>
+        <span class="text-dark fw-semibold">Currencies</span>
+    </div>
+
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">
+                <span class="title-icon"><i class="bi bi-currency-dollar"></i></span>
+                Currency Management
+            </h1>
+            <p class="page-description">Currencies available for invoices and payments.</p>
+        </div>
+        <a class="btn btn-new" th:href="@{/currencies/new}">
+            <i class="bi bi-plus-lg me-2"></i>New currency
+        </a>
+    </div>
+
+    <section class="content-card">
+        <div class="card-toolbar">
+            <h2>
+                Currency list
+                <span class="record-count" th:text="${page.totalElements}">0</span>
+            </h2>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="currency : ${currencies}">
+                    <td><span class="invoice-number" th:text="${currency.code}">USD</span></td>
+                    <td th:text="${currency.value}">US Dollar</td>
+                    <td>
+                        <div class="action-buttons">
+                            <a class="btn-action btn-edit"
+                               th:href="@{/currencies/edit/{id}(id=${currency.idCurrency})}">
+                                <i class="bi bi-pencil-square"></i>Edit
+                            </a>
+                            <a class="btn-action btn-delete"
+                               th:href="@{/currencies/delete/{id}(id=${currency.idCurrency})}"
+                               th:attr="data-confirm=|Delete currency ${currency.code}?|">
+                                <i class="bi bi-trash3"></i>Delete
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(currencies)}">
+                    <td colspan="3" class="empty-state">
+                        <div class="empty-icon"><i class="bi bi-currency-dollar"></i></div>
+                        No currencies found.
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div th:replace="~{fragments/pagination :: pager(${page}, ${pageBase}, 'page', '')}"></div>
+    </section>
+</main>
+
+</body>
+</html>

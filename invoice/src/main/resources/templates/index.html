@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head th:replace="~{fragments/header :: head('Invoice Manager')}"></head>
+
+<body>
+    <nav th:replace="~{fragments/navbar :: nav}"></nav>
+
+<main class="page-container">
+    <header class="hero">
+        <div class="eyebrow">Invoice Manager</div>
+        <h1>Your management workspace.</h1>
+        <p>Quickly access your clients and spreadsheets from one place.</p>
+    </header>
+
+    <div class="section-label">Navigation</div>
+    <section class="row g-4">
+        <div class="col-12 col-md-6">
+            <a class="link-card" th:href="@{/clients}">
+                <span class="link-icon"><i class="bi bi-people"></i></span>
+                <span>
+                    <h2>Clients</h2>
+                    <p>Browse and manage your client list.</p>
+                </span>
+                <i class="bi bi-arrow-up-right link-arrow"></i>
+            </a>
+        </div>
+        <div class="col-12 col-md-6">
+            <a class="link-card" th:href="@{/clients/new}">
+                <span class="link-icon"><i class="bi bi-person-plus"></i></span>
+                <span>
+                    <h2>New client</h2>
+                    <p>Add a client and enter their country.</p>
+                </span>
+                <i class="bi bi-arrow-up-right link-arrow"></i>
+            </a>
+        </div>
+        <div class="col-12 col-md-6">
+            <a class="link-card" th:href="@{/spreadsheets}">
+                <span class="link-icon"><i class="bi bi-receipt-cutoff"></i></span>
+                <span>
+                    <h2>Spreadsheets</h2>
+                    <p>Browse, search, and manage your bank spreadsheets.</p>
+                </span>
+                <i class="bi bi-arrow-up-right link-arrow"></i>
+            </a>
+        </div>
+        <div class="col-12 col-md-6">
+            <a class="link-card" th:href="@{/spreadsheets/new}">
+                <span class="link-icon"><i class="bi bi-file-earmark-plus"></i></span>
+                <span>
+                    <h2>New spreadsheet</h2>
+                    <p>Record a bank payment and its details.</p>
+                </span>
+                <i class="bi bi-arrow-up-right link-arrow"></i>
+            </a>
+        </div>
+        <div class="col-12 col-md-6">
+            <a class="link-card" th:href="@{/currencies}">
+                <span class="link-icon"><i class="bi bi-currency-dollar"></i></span>
+                <span>
+                    <h2>Currencies</h2>
+                    <p>Create and manage invoice currencies.</p>
+                </span>
+                <i class="bi bi-arrow-up-right link-arrow"></i>
+            </a>
+        </div>
+    </section>
+</main>
+</body>
+
+</html>

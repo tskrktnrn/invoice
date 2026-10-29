@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/header :: head('Dashboard')}"></head>
+<body>
+<nav th:replace="~{fragments/navbar :: nav}"></nav>
+
+<main class="page-container">
+
+    <!-- Header: title on the left, the one main action on the right -->
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">
+                <span class="title-icon"><i class="bi bi-speedometer2"></i></span>
+                Dashboard
+            </h1>
+            <p class="page-description">
+                Welcome back, <span sec:authentication="principal.displayName">there</span>.
+                Here is where your invoices and payments stand.
+            </p>
+        </div>
+
+        <div class="header-actions">
+            <a class="btn btn-new" th:href="@{/spreadsheets/new}">
+                <i class="bi bi-plus-lg me-2"></i>New spreadsheet
+            </a>
+        </div>
+    </div>
+
+    <!-- Row 1: four tiles, information only (label, value, caption) -->
+    <section class="kpi-grid">
+        <article class="kpi-tile">
+            <div class="kpi-label"><i class="bi bi-receipt-cutoff"></i>Spreadsheets</div>
+            <div class="kpi-value" th:text="${dashboard.spreadsheetCount}">0</div>
+            <div class="kpi-caption" th:text="|${dashboard.clientCount} clients|">0 clients</div>
+        </article>
+
+        <article class="kpi-tile">
+            <div class="kpi-label"><i class="bi bi-cash-stack"></i>Total invoiced</div>
+            <div class="kpi-value"
+                 th:text="${#numbers.formatDecimal(dashboard.invoicedTotal, 1, 'COMMA', 2, 'POINT')}">0.00</div>
+            <div class="kpi-caption">Invoice amounts, USD</div>
+        </article>
+
+        <article class="kpi-tile">
+            <div class="kpi-label"><i class="bi bi-wallet2"></i>Total received</div>
+            <div class="kpi-value"
+                 th:text="${#numbers.formatDecimal(dashboard.receivedTotal, 1, 'COMMA', 2, 'POINT')}">0.00</div>
+            <div class="kpi-caption">Bank payments recorded</div>
+        </article>
+
+        <article class="kpi-tile">
+            <div class="kpi-label"><i class="bi bi-diagram-3"></i>Total GP amount</div>
+            <div class="kpi-value"
+                 th:text="${#numbers.formatDecimal(dashboard.gpTotal, 1, 'COMMA', 2, 'POINT')}">0.00</div>
+            <div class="kpi-caption"
+                 th:text="|${dashboard.gpInvoiceCount} GP invoices linked|">0 GP invoices linked</div>
+        </article>
+    </section>
+
+    <!-- Row 2: two panels of the same size; every row opens the matching filtered list -->
+    <div class="top-grid">
+
+        <section class="content-card">
+            <div class="card-toolbar">
+                <h2><i class="bi bi-pie-chart"></i>Matching status</h2>
+            </div>
+
+            <div class="link-list">
+                <a class="link-row" th:each="status : ${dashboard.statusCounts}"
+                   th:href="@{/spreadsheets(statusCode=${status.code})}"
+                   th:title="|Show ${status.label} spreadsheets|">
+                    <span class="status-badge" th:text="${status.label}">Not matched</span>
+                    <span class="link-row-count" th:text="${status.count}">0</span>
+                    <i class="bi bi-chevron-right"></i>
+                </a>
+            </div>
+
+            <dl class="kv">
+                <div>
+                    <dt>Unallocated received amount</dt>
+                    <dd th:text="${#numbers.formatDecimal(dashboard.unallocatedTotal, 1, 'COMMA', 2, 'POINT')}">0.00</dd>
+                </div>
+                <div>
+                    <dt>Groups with money to allocate</dt>
+                    <dd th:text="${dashboard.unallocatedGroupCount}">0</dd>
+                </div>
+            </dl>
+
+            <div class="table-footer">
+                <span>A group is complete when its received total equals its GP total.</span>
+                <a class="btn-action btn-view" th:href="@{/spreadsheets}">
+                    <i class="bi bi-list-ul"></i>Open list
+                </a>
+            </div>
+        </section>
+
+        <section class="content-card">
+            <div class="card-toolbar">
+                <h2><i class="bi bi-people"></i>Top 10 clients</h2>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-compact">
+                    <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Client</th>
+                        <th class="num">Spreadsheets</th>
+                        <th class="num">Invoiced total</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="client, stat : ${dashboard.topClients}">
+                        <td class="client-id" th:text="${stat.count}">1</td>
+                        <td>
+                            <a class="invoice-number"
+                               th:href="@{/spreadsheets(clientIds=${client.id})}"
+                               th:title="|Show the spreadsheets of ${client.name}|"
+                               th:text="${client.name}">Client name</a>
+                        </td>
+                        <td class="num" th:text="${client.invoiceCount}">0</td>
+                        <td class="num">
+                            <span class="amount"
+                                  th:text="${#numbers.formatDecimal(client.invoicedTotal, 1, 'COMMA', 2, 'POINT')}">0.00</span>
+                            <span class="currency-badge">USD</span>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(dashboard.topClients)}">
+                        <td colspan="4" class="empty-state">No client activity yet.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="table-footer">
+                <span>Ranked by number of spreadsheets.</span>
+                <a class="btn-action btn-view" th:href="@{/clients}">
+                    <i class="bi bi-people"></i>View clients
+                </a>
+            </div>
+        </section>
+
+    </div>
+</main>
+</body>
+</html>

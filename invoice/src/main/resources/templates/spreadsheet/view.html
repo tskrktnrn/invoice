@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('Spreadsheet')}"></head>
+<body>
+<nav th:replace="~{fragments/navbar :: nav}"></nav>
+
+<main class="page-container">
+
+    <!-- Breadcrumb -->
+    <div class="breadcrumb-custom">
+        <i class="bi bi-house-door me-1"></i>
+        <a th:href="@{/}">Home</a>
+        <i class="bi bi-chevron-right mx-2"></i>
+        <a th:href="@{/spreadsheets}">Spreadsheets</a>
+        <i class="bi bi-chevron-right mx-2"></i>
+        <span class="text-dark fw-semibold" th:text="${spreadsheet.invoiceId}">INV-001</span>
+    </div>
+
+    <!-- Page header -->
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">
+                <span th:text="${spreadsheet.invoiceId}">INV-001</span>
+            </h1>
+            <p class="page-description">Match this bank payment with internal GP invoices.</p>
+        </div>
+
+        <div class="header-actions">
+            <a th:href="@{/spreadsheets/edit/{id}(id=${spreadsheet.idSpreadsheet})}" class="btn btn-light">
+                <i class="bi bi-pencil-square me-2"></i>Edit spreadsheet
+            </a>
+            <a th:href="@{/spreadsheets}" class="btn btn-light">
+                <i class="bi bi-arrow-left me-2"></i>Back
+            </a>
+        </div>
+    </div>
+
+    <div th:if="${error}" class="alert alert-danger">
+        <i class="bi bi-exclamation-triangle me-2"></i><span th:text="${error}">Error</span>
+        <a th:if="${errorLinkUrl}" class="alert-link ms-2" th:href="@{${errorLinkUrl}}" th:text="${errorLinkLabel}">Open spreadsheet</a>
+    </div>
+    <div th:if="${success}" class="alert alert-success">
+        <i class="bi bi-check-circle me-2"></i><span th:text="${success}">Success</span>
+    </div>
+
+    <!-- Top row: spreadsheet record and matching summary -->
+    <div class="top-grid">
+
+        <section class="content-card">
+            <div class="card-toolbar">
+                <h2><i class="bi bi-receipt-cutoff"></i>Spreadsheet</h2>
+            </div>
+            <dl class="kv">
+                <div>
+                    <dt>Client</dt>
+                    <dd th:text="${spreadsheet.client.name}">Client</dd>
+                </div>
+                <div>
+                    <dt>Invoice amount</dt>
+                    <dd>
+                        <span class="amount" th:text="${spreadsheet.invoiceAmount}">1500.00</span>
+                        <span class="currency-badge" th:text="${spreadsheet.invoiceCurrency.code}">USD</span>
+                    </dd>
+                </div>
+                <div>
+                    <dt>Received amount</dt>
+                    <dd>
+                        <th:block th:if="${spreadsheet.receivedAmount != null}">
+                            <span class="received-amount" th:text="${spreadsheet.receivedAmount}">1000.00</span>
+                            <span th:if="${spreadsheet.receivedCurrency != null}"
+                                  class="currency-badge"
+                                  th:text="${spreadsheet.receivedCurrency.code}">USD</span>
+                        </th:block>
+                        <span th:if="${spreadsheet.receivedAmount == null}" class="no-description">Not provided</span>
+                    </dd>
+                </div>
+                <div>
+                    <dt>Description</dt>
+                    <dd>
+                        <span th:if="${spreadsheet.description != null and !#strings.isEmpty(spreadsheet.description)}"
+                              class="description-text"
+                              th:text="${#strings.abbreviate(spreadsheet.description, 40)}"
+                              th:title="${spreadsheet.description}">Description</span>
+                        <span th:if="${spreadsheet.description == null or #strings.isEmpty(spreadsheet.description)}"
+                              class="no-description">None</span>
+                    </dd>
+                </div>
+                <div>
+                    <dt>Attachments</dt>
+                    <dd>
+                        <div class="attachment-list" th:if="${!#lists.isEmpty(attachments)}">
+                            <a th:each="attachment : ${attachments}"
+                               class="attachment-link"
+                               target="_blank"
+                               rel="noopener"
+                               th:href="@{/spreadsheets/attachments/{id}(id=${attachment.idSpreadsheetAttachments})}">
+                                <i class="bi bi-paperclip me-1"></i><span th:text="${attachment.name}">invoice.pdf</span>
+                            </a>
+                        </div>
+                        <span th:if="${#lists.isEmpty(attachments)}" class="no-description">None</span>
+                    </dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="content-card">
+            <div class="card-toolbar">
+                <h2><i class="bi bi-diagram-2"></i>Matching</h2>
+            </div>
+            <dl th:replace="~{fragments/matching :: summary(${matching})}"></dl>
+        </section>
+
+    </div>
+
+    <!-- GP invoice links (5 per page) -->
+    <section class="content-card" id="gp-links">
+        <div class="card-toolbar">
+            <h2>
+                GP invoice links
+                <span class="record-count" th:text="${gpLinks.totalElements}">0</span>
+            </h2>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-compact">
+                <thead>
+                <tr>
+                    <th>Spreadsheet</th>
+                    <th>GP ID</th>
+                    <th class="num">GP amount</th>
+                    <th>Date added</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="detail : ${gpLinks.content}">
+                    <td>
+                        <a class="invoice-number"
+                           th:href="@{/spreadsheets/view/{id}(id=${detail.spreadsheet.idSpreadsheet})}"
+                           th:title="${'Received: ' + (detail.spreadsheet.receivedAmount != null
+                                      ? #numbers.formatDecimal(detail.spreadsheet.receivedAmount, 1, 'COMMA', 2, 'POINT')
+                                        + (detail.spreadsheet.receivedCurrency != null ? ' ' + detail.spreadsheet.receivedCurrency.code : '')
+                                      : 'not provided')}"
+                           th:text="${detail.spreadsheet.invoiceId}">INV-001</a>
+                    </td>
+                    <td>
+                        <span th:replace="~{fragments/matching :: gpChip(${detail.gpId}, ${matching.colorClass(detail.gpId)})}"></span>
+                    </td>
+                    <td class="num">
+                        <span class="amount"
+                              th:text="${#numbers.formatDecimal(detail.amount, 1, 'COMMA', 2, 'POINT')}">1,000.00</span>
+                        <span class="currency-badge" th:text="${detail.currency.code}">USD</span>
+                    </td>
+                    <td th:text="${#temporals.format(detail.dateAdd, 'yyyy-MM-dd HH:mm')}">2026-01-01 00:00</td>
+                    <td>
+                        <div class="action-buttons">
+                            <a class="btn-action btn-edit"
+                               th:href="@{/spreadsheets/view/{id}/details/{detailId}/edit(id=${spreadsheet.idSpreadsheet}, detailId=${detail.idSpreadsheetDetails})}">
+                                <i class="bi bi-pencil-square"></i>Edit
+                            </a>
+                            <form th:action="@{/spreadsheets/view/{id}/details/{detailId}/delete(id=${spreadsheet.idSpreadsheet}, detailId=${detail.idSpreadsheetDetails})}"
+                                  method="post"
+                                  th:attr="data-confirm=|Delete the link between ${detail.spreadsheet.invoiceId} and GP invoice ${detail.gpId}?|">
+                                <button type="submit" class="btn-action btn-delete" title="Delete this link">
+                                    <i class="bi bi-trash3"></i>Delete
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                <tr th:if="${gpLinks.totalElements == 0}">
+                    <td colspan="5" class="empty-state">
+                        <div class="empty-icon"><i class="bi bi-link-45deg"></i></div>
+                        No GP invoice linked yet
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div th:replace="~{fragments/pagination :: pager(${gpLinks}, ${gpPageBase}, 'gpPage', '#gp-links')}"></div>
+    </section>
+
+    <div th:if="${spreadsheet.receivedAmount == null}" class="alert alert-warning">
+        <i class="bi bi-info-circle me-2"></i>
+        Set the received amount of this spreadsheet before adding GP invoices.
+    </div>
+
+    <div th:if="${matching.overAllocated}" class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle me-2"></i>
+        <strong>Not resolved.</strong>
+        The GP invoices exceed the received amount by
+        <strong th:text="${#numbers.formatDecimal(matching.excess, 1, 'COMMA', 2, 'POINT')}">0.00</strong>.
+        Adding is disabled: update or delete a GP invoice above to resolve it.
+    </div>
+
+    <!-- Add GP invoice -->
+    <details class="panel" th:if="${matching.canAddGp()}">
+        <summary><i class="bi bi-plus-circle"></i>Add GP invoice</summary>
+        <div class="panel-body">
+            <form th:action="@{/spreadsheets/view/{id}/details(id=${spreadsheet.idSpreadsheet})}"
+                  th:object="${detailsForm}"
+                  method="post">
+                <div class="form-grid">
+                    <div>
+                        <label for="gpId" class="form-label">GP ID</label>
+                        <input type="text" id="gpId" class="form-control" th:field="*{gpId}" maxlength="50" required>
+                    </div>
+                    <div>
+                        <label for="amount" class="form-label">Amount</label>
+                        <input type="number" id="amount" class="form-control" th:field="*{amount}"
+                               step="0.01" min="0.01" required>
+                    </div>
+                    <div>
+                        <label for="currencyId" class="form-label">Currency</label>
+                        <select id="currencyId" class="form-select" th:field="*{currencyId}" required>
+                            <option th:each="currency : ${currencies}"
+                                    th:value="${currency.idCurrency}"
+                                    th:text="${currency.code}">USD</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label for="gpNote" class="form-label">Note <span class="optional-label">Optional</span></label>
+                    <textarea id="gpNote" class="form-control" rows="2" th:field="*{note}"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-plus-lg me-2"></i>Add GP invoice
+                </button>
+            </form>
+        </div>
+    </details>
+
+
+    <!-- Add note -->
+    <details class="panel">
+        <summary><i class="bi bi-journal-plus"></i>Add note</summary>
+        <div class="panel-body">
+            <form th:action="@{/spreadsheets/view/{id}/notes(id=${spreadsheet.idSpreadsheet})}" method="post">
+                <div class="mb-3">
+                    <label for="note" class="form-label">Note</label>
+                    <textarea id="note" name="note" class="form-control" rows="2" required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-plus-lg me-2"></i>Add note
+                </button>
+            </form>
+        </div>
+    </details>
+
+    <!-- History (5 per page) -->
+    <section class="content-card mt-3" id="history">
+        <div class="card-toolbar">
+            <h2>
+                History
+                <span class="record-count" th:text="${histories.totalElements}">0</span>
+            </h2>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-compact">
+                <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Spreadsheet</th>
+                    <th>Status</th>
+                    <th>GP ID</th>
+                    <th>Note</th>
+                    <th>User</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="history : ${histories.content}">
+                    <td th:text="${#temporals.format(history.dateAdd, 'yyyy-MM-dd HH:mm')}">2026-01-01 00:00</td>
+                    <td>
+                        <a class="invoice-number"
+                           th:href="@{/spreadsheets/view/{id}(id=${history.spreadsheet.idSpreadsheet})}"
+                           th:text="${history.spreadsheet.invoiceId}">INV-001</a>
+                    </td>
+                    <td><span th:replace="~{fragments/matching :: statusBadge(${history.spreadsheetStatus})}"></span></td>
+                    <td>
+                        <th:block th:if="${history.spreadsheetDetails != null}">
+                            <span th:replace="~{fragments/matching :: gpChip(${history.spreadsheetDetails.gpId}, ${matching.colorClass(history.spreadsheetDetails.gpId)})}"></span>
+                        </th:block>
+                    </td>
+                    <td>
+                        <span th:if="${history.note != null}" th:text="${history.note}">Note</span>
+                        <span th:if="${history.note == null}" class="no-description">No note</span>
+                    </td>
+                    <td class="client-name" th:text="${history.user.name}">User</td>
+                </tr>
+                <tr th:if="${histories.totalElements == 0}">
+                    <td colspan="6" class="empty-state">No history</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div th:replace="~{fragments/pagination :: pager(${histories}, ${historyPageBase}, 'historyPage', '#history')}"></div>
+    </section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+
+<head th:replace="~{fragments/header :: head('Spreadsheets')}"></head>
+
+<body>
+
+    <!-- Navigation -->
+    <nav th:replace="~{fragments/navbar :: nav}"></nav>
+
+    <!-- Main content -->
+    <main class="page-container">
+
+        <!-- Breadcrumb -->
+        <div class="breadcrumb-custom">
+            <i class="bi bi-house-door me-1"></i>
+            <a th:href="@{/}">Home</a>
+            <i class="bi bi-chevron-right mx-2"></i>
+            <span class="text-dark fw-semibold">Spreadsheets</span>
+        </div>
+
+        <!-- Page header -->
+        <div class="page-header">
+
+            <div>
+                <h1 class="page-title">
+                    <span class="title-icon">
+                        <i class="bi bi-receipt-cutoff"></i>
+                    </span>
+                    Spreadsheet List
+                </h1>
+
+                <p class="page-description">
+                    View and manage the bank payments received for your customers' invoices.
+                </p>
+            </div>
+
+            <a th:href="@{/spreadsheets/new}" class="btn btn-new">
+                <i class="bi bi-plus-lg me-2"></i>
+                New Spreadsheet
+            </a>
+
+        </div>
+
+        <!-- Spreadsheet list -->
+        <section class="content-card">
+
+            <!-- Toolbar -->
+            <div class="card-toolbar">
+
+                <h2>
+                    Spreadsheet List
+                    <span class="record-count"
+                          th:text="${page.totalElements}">0</span>
+                </h2>
+
+            </div>
+
+            <form class="filter-form" method="get" th:action="@{/spreadsheets}">
+
+                <!-- Row 1: Clients | Countries | Status -->
+                <div class="filter-row">
+                    <div>
+                        <label for="clientIds">Clients</label>
+                        <input type="search" class="select-search" data-select-search="clientIds"
+                               placeholder="Search clients..." aria-label="Search clients">
+                        <select id="clientIds" name="clientIds" multiple size="4">
+                            <option th:each="c : ${clients}"
+                                    th:value="${c.idClient}"
+                                    th:text="${c.name}"
+                                    th:selected="${#lists.contains(selectedClientIds, c.idClient)}">
+                            </option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="countryIds">Countries</label>
+                        <input type="search" class="select-search" data-select-search="countryIds"
+                               placeholder="Search countries..." aria-label="Search countries">
+                        <select id="countryIds" name="countryIds" multiple size="4">
+                            <option th:each="co : ${countries}"
+                                    th:value="${co.idCountry}"
+                                    th:text="${co.name}"
+                                    th:selected="${#lists.contains(selectedCountryIds, co.idCountry)}">
+                            </option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="statusCode">Status</label>
+                        <select id="statusCode" name="statusCode">
+                            <option value="">All statuses</option>
+                            <option th:each="status : ${statuses}"
+                                    th:value="${status.code}"
+                                    th:text="${status.value}"
+                                    th:selected="${status.code == statusCode}">
+                            </option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Row 2: Date min (under Clients) | Date max (under Countries) | buttons (under Status) -->
+                <div class="filter-row filter-row-end">
+                    <div>
+                        <label for="dateFrom">Date min</label>
+                        <input id="dateFrom" name="dateFrom" type="date"
+                               th:value="${dateFrom}">
+                    </div>
+
+                    <div>
+                        <label for="dateTo">Date max</label>
+                        <input id="dateTo" name="dateTo" type="date"
+                               th:value="${dateTo}">
+                    </div>
+
+                    <div class="filter-actions">
+                        <button class="filter-button" type="submit">
+                            <i class="bi bi-funnel me-1"></i>
+                            Filter
+                        </button>
+                        <a class="reset-button" th:href="@{/spreadsheets}">
+                            Reset
+                        </a>
+                    </div>
+                </div>
+            </form>
+
+            <!-- Result count and active filters: click a chip to remove that filter -->
+            <div class="filter-summary">
+                <span class="filter-count">
+                    <strong th:text="${page.totalElements}">0</strong>
+                    <span th:text="${page.totalElements == 1} ? 'result' : 'results'">results</span>
+                </span>
+
+                <a class="filter-chip" th:each="filter : ${activeFilters}"
+                   th:href="@{${filter.removeUrl}}"
+                   th:title="|Remove filter ${filter.label}|">
+                    <span th:text="${filter.label}">Client: Acme</span>
+                    <i class="bi bi-x-lg"></i>
+                </a>
+
+                <a class="filter-clear" th:if="${#lists.size(activeFilters) > 1}" th:href="@{/spreadsheets}">
+                    Clear all
+                </a>
+            </div>
+
+            <!-- Table -->
+            <div class="table-responsive">
+
+                <table class="table" id="spreadsheetsTable">
+
+                    <thead>
+                    <tr>
+                        <th>Invoice</th>
+                        <th>Created</th>
+                        <th>Client</th>
+                        <th>Country</th>
+                        <th class="num">Invoiced Amount</th>
+                        <th class="num">Amount Received</th>
+                        <th>Description</th>
+                        <th>Status</th>
+                        <th>Attachments</th>
+                        <th>Actions</th>
+                    </tr>
+                    </thead>
+
+                    <tbody>
+
+                    <tr th:each="s : ${spreadsheets}"
+                        class="spreadsheet-row">
+
+                        <!-- Invoice -->
+                        <td>
+                            <a class="invoice-number"
+                               th:href="@{/spreadsheets/view/{id}(id=${s.idSpreadsheet})}"
+                               title="View details and notes"
+                                  th:text="${s.invoiceId}">
+                                INV-001
+                            </a>
+                        </td>
+
+                        <!-- Creation date -->
+                        <td>
+                            <span th:text="${#temporals.format(s.dateAdd, 'yyyy-MM-dd HH:mm')}">
+                                2026-01-01 10:00
+                            </span>
+                        </td>
+
+                        <!-- Client -->
+                        <td>
+                            <span class="client-name"
+                                    th:text="${s.client != null ? s.client.name : 'Not provided'}">
+                                Customer name
+                            </span>
+                        </td>
+
+                        <!-- Client country -->
+                        <td>
+                            <span class="country-badge"
+                                    th:text="${s.client != null and s.client.country != null ? s.client.country.name : 'Not provided'}">
+                                Country
+                            </span>
+                        </td>
+
+                        <!-- Invoice amount -->
+                        <td class="num">
+                            <span class="amount"
+                                  th:text="${s.invoiceAmount}">
+                                1500.00
+                            </span>
+
+                            <span class="currency-badge"
+                                    th:text="${s.invoiceCurrency != null ? s.invoiceCurrency.code : ''}">
+                                USD
+                            </span>
+                        </td>
+
+                        <!-- Received amount -->
+                        <td class="num">
+                            <th:block th:if="${s.receivedAmount != null}">
+                                <span class="received-amount"
+                                      th:text="${s.receivedAmount}">
+                                    1000.00
+                                </span>
+
+                                <span th:if="${s.receivedCurrency != null}"
+                                      class="currency-badge"
+                                      th:text="${s.receivedCurrency.code}">
+                                    USD
+                                </span>
+                            </th:block>
+
+                            <span th:if="${s.receivedAmount == null}"
+                                  class="text-secondary">
+                                Not provided
+                            </span>
+                        </td>
+
+                        <!-- Description -->
+                        <td class="description-cell">
+                            <span th:if="${s.description != null
+                                          and !#strings.isEmpty(s.description)}"
+                                  class="description-text"
+                                  th:text="${#strings.abbreviate(s.description, 40)}"
+                                  th:title="${s.description}">
+                                Spreadsheet description
+                            </span>
+
+                            <span th:if="${s.description == null
+                                          or #strings.isEmpty(s.description)}"
+                                  class="no-description">
+                                No description
+                            </span>
+                        </td>
+
+                        <!-- Status -->
+                        <td>
+                            <span th:if="${latestHistoryBySpreadsheet[s.idSpreadsheet] != null}"
+                                  class="status-badge"
+                                  th:text="${latestHistoryBySpreadsheet[s.idSpreadsheet].spreadsheetStatus.value}">
+                                Partial
+                            </span>
+                            <span th:if="${latestHistoryBySpreadsheet[s.idSpreadsheet] == null}"
+                                  class="text-secondary">
+                                Not available
+                            </span>
+                        </td>
+
+                        <!-- Attachments -->
+                        <td>
+                            <div class="attachment-list"
+                                 th:if="${attachmentsBySpreadsheet[s.idSpreadsheet] != null
+                                          and !#lists.isEmpty(attachmentsBySpreadsheet[s.idSpreadsheet])}">
+                                <a th:each="attachment : ${attachmentsBySpreadsheet[s.idSpreadsheet]}"
+                                   class="attachment-link"
+                                   target="_blank"
+                                   rel="noopener"
+                                   th:href="@{/spreadsheets/attachments/{id}(id=${attachment.idSpreadsheetAttachments})}"
+                                   th:title="${attachment.name}">
+                                    <i class="bi bi-paperclip me-1"></i>
+                                    <span th:text="${attachment.name}">invoice.pdf</span>
+                                </a>
+                            </div>
+                            <span th:if="${attachmentsBySpreadsheet[s.idSpreadsheet] == null
+                                          or #lists.isEmpty(attachmentsBySpreadsheet[s.idSpreadsheet])}"
+                                  class="text-secondary">
+                                None
+                            </span>
+                        </td>
+
+
+                        <!-- Actions -->
+                        <td>
+                            <div class="action-buttons">
+
+                                <a th:href="@{/spreadsheets/edit/{id}(id=${s.idSpreadsheet})}"
+                                   class="btn-action btn-edit"
+                                   title="Edit spreadsheet">
+                                    <i class="bi bi-pencil-square"></i>
+                                    Edit
+                                </a>
+
+                                <a th:href="@{/spreadsheets/delete/{id}(id=${s.idSpreadsheet})}"
+                                   class="btn-action btn-delete"
+                                   title="Delete spreadsheet"
+                                   th:attr="data-confirm=|Delete spreadsheet ${s.invoiceId}? Its GP links, history and attachments are deleted too.|">
+                                    <i class="bi bi-trash3"></i>
+                                    Delete
+                                </a>
+
+                            </div>
+                        </td>
+
+                    </tr>
+
+                    <!-- Empty list -->
+                    <tr th:if="${#lists.isEmpty(spreadsheets)}">
+                        <td colspan="10" class="empty-state">
+
+                            <div class="empty-icon">
+                                <i class="bi bi-receipt"></i>
+                            </div>
+
+                            <h3>No spreadsheets recorded</h3>
+
+                            <p>
+                                Start by creating your first spreadsheet.
+                            </p>
+
+                            <a th:href="@{/spreadsheets/new}"
+                               class="btn btn-new">
+                                <i class="bi bi-plus-lg me-2"></i>
+                                New Spreadsheet
+                            </a>
+
+                        </td>
+                    </tr>
+
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            <!-- Footer -->
+            <div th:replace="~{fragments/pagination :: pager(${page}, ${pageBase}, 'page', '')}"></div>
+
+        </section>
+
+        <p class="text-center text-secondary small mt-4">
+            Invoice Manager &copy; 2026
+        </p>
+
+    </main>
+
+</body>
+</html>
