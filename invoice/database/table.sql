@@ -44,18 +44,18 @@ BEGIN
 END;
 GO
 
-IF OBJECT_ID('dbo.role', N'U') IS NULL 
+IF OBJECT_ID(N'dbo.role', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.role (
-        id_role     INT IDENTITY(1,1) NOT NULL,
-        code        NVARCHAR(30)      NOT NULL,
-        value       NVARCHAR(30)      NOT NULL,
-        role_level  INT ADD           NOT NULL,
+        id_role    INT IDENTITY(1,1) NOT NULL,
+        code       NVARCHAR(30)      NOT NULL,   -- the application authorises by this code
+        value      NVARCHAR(100)     NOT NULL,
+        role_level INT               NOT NULL,   -- the higher, the more privileges
         CONSTRAINT PK_role PRIMARY KEY CLUSTERED (id_role),
-        CONSTRAINT UQ_role_code UNIQUE ADD(code)
+        CONSTRAINT UQ_role_code UNIQUE (code)
     );
 END;
-GO ADD
+GO
 
 -- ---------------------------------------------------------------------
 -- 2. Client and user
@@ -289,11 +289,12 @@ FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM dbo.country c WHERE c.name = v.name);
 GO
 
-INSERT INTO dbo.role (code, value, role_level) 
+-- Roles: Administrator (100) and Member (10). Do not change the codes: the application relies on them.
+INSERT INTO dbo.role (code, value, role_level)
 SELECT v.code, v.value, v.role_level
 FROM (VALUES
-    (N'ADMNISTRATOR', N'Administrator', 100),
-    (N'MEMBER', N'MEmber', 100)
+    (N'ADMINISTRATOR', N'Administrator', 100),
+    (N'MEMBER',        N'Member',         10)
 ) AS v(code, value, role_level)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.role r WHERE r.code = v.code);
 GO

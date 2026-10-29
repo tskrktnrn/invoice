@@ -15,7 +15,7 @@
 --     it never creates or drops tables (the application only validates the schema).
 --
 -- Run it ONCE as a server administrator (for example "sa"), connected to the server.
--- Then run table.sql to create the tables and the data.
+-- Then run table.sql (new database) or the numbered migrations 001 to 007 (existing database).
 -- Safe to run again: nothing is created twice and an existing password is never changed.
 --
 -- Requirements: the server must accept SQL Server authentication ("SQL Server and Windows
