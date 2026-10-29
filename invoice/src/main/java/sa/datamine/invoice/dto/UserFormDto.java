@@ -29,6 +29,14 @@ public class UserFormDto {
     @NotNull(message = "Role is required")
     private Integer roleId;
 
+    /** Active (default) or Inactive. Only an active user can log in. */
+    @NotNull(message = "Status is required")
+    private Integer statusId;
+
+    /** Saved in the history of the user together with a change of status. */
+    @Size(max = 1000, message = "1000 characters maximum")
+    private String note;
+
     /** Required when registering, optional when editing. Checked by the controller (8 to 72 characters). */
     private String password;
 

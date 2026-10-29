@@ -77,6 +77,45 @@
                     <p class="field-error" th:if="${#fields.hasErrors('roleId')}" th:errors="*{roleId}"></p>
                 </div>
 
+                <!-- Status: only an active user can log in. Locked on your own account. -->
+                <div class="mb-4">
+                    <label for="statusId" class="form-label">Status <span class="required">*</span></label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white"><i class="bi bi-toggle-on text-secondary"></i></span>
+
+                        <select th:unless="${ownAccount}" id="statusId" th:field="*{statusId}" class="form-select" required>
+                            <option th:each="status : ${statuses}"
+                                    th:value="${status.idUserStatus}"
+                                    th:text="${status.value}">Active</option>
+                        </select>
+
+                        <select th:if="${ownAccount}" id="statusLocked" class="form-select" disabled>
+                            <option th:each="status : ${statuses}"
+                                    th:value="${status.idUserStatus}"
+                                    th:text="${status.value}"
+                                    th:selected="${status.idUserStatus == userForm.statusId}">Active</option>
+                        </select>
+                    </div>
+                    <input th:if="${ownAccount}" type="hidden" th:field="*{statusId}">
+                    <div class="form-text mt-2" th:if="${ownAccount}">
+                        <i class="bi bi-info-circle me-1"></i>You cannot change your own status.
+                    </div>
+                    <div class="form-text mt-2" th:unless="${ownAccount}">
+                        <i class="bi bi-info-circle me-1"></i>An inactive user cannot log in.
+                    </div>
+                    <p class="field-error" th:if="${#fields.hasErrors('statusId')}" th:errors="*{statusId}"></p>
+                </div>
+
+                <!-- Note: written to the history of the user when the status changes -->
+                <div class="mb-4" th:unless="${ownAccount}">
+                    <label for="note" class="form-label">Note <span class="optional-label">Optional</span></label>
+                    <textarea id="note" th:field="*{note}" class="form-control" rows="2" maxlength="1000"></textarea>
+                    <div class="form-text mt-2">
+                        <i class="bi bi-info-circle me-1"></i>Saved in the history of the user with a change of status.
+                    </div>
+                    <p class="field-error" th:if="${#fields.hasErrors('note')}" th:errors="*{note}"></p>
+                </div>
+
                 <hr class="section-divider">
 
                 <!-- Password -->
@@ -121,6 +160,46 @@
             </div>
 
         </form>
+    </section>
+
+    <!-- History of the status of this user (existing users only), 5 per page -->
+    <section class="content-card" id="history" th:if="${history != null}">
+        <div class="card-toolbar">
+            <h2>
+                Status history
+                <span class="record-count" th:text="${history.totalElements}">0</span>
+            </h2>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-compact">
+                <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Status</th>
+                    <th>Changed by</th>
+                    <th>Note</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="entry : ${history.content}">
+                    <td th:text="${#temporals.format(entry.dateAdd, 'yyyy-MM-dd HH:mm')}">2026-01-01 00:00</td>
+                    <td><span class="status-badge" th:text="${entry.userStatus.value}">Active</span></td>
+                    <td>
+                        <span th:if="${entry.changedBy != null}" th:text="${entry.changedBy.name}">Admin</span>
+                        <span th:if="${entry.changedBy == null}" class="no-description">System</span>
+                    </td>
+                    <td>
+                        <span th:if="${entry.note != null}" th:text="${entry.note}">Note</span>
+                        <span th:if="${entry.note == null}" class="no-description">No note</span>
+                    </td>
+                </tr>
+                <tr th:if="${history.totalElements == 0}">
+                    <td colspan="4" class="empty-state">No history</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div th:replace="~{fragments/pagination :: pager(${history}, ${historyBase}, 'historyPage', '#history')}"></div>
     </section>
 </main>
 </body>

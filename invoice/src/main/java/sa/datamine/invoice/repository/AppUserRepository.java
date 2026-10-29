@@ -12,7 +12,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface AppUserRepository extends JpaRepository<AppUser, Integer> {
 
-    @EntityGraph(attributePaths = "role")
+    @EntityGraph(attributePaths = {"role", "userStatus"})
     Optional<AppUser> findByEmail(String email);
 
     Optional<AppUser> findFirstByOrderByIdUserAsc();
@@ -23,11 +23,11 @@ public interface AppUserRepository extends JpaRepository<AppUser, Integer> {
     boolean existsByEmailAndIdUserNot(String email, Integer idUser);
 
     /** A user with the role loaded in the same query, for the edit form. */
-    @EntityGraph(attributePaths = "role")
+    @EntityGraph(attributePaths = {"role", "userStatus"})
     Optional<AppUser> findWithRoleByIdUser(Integer idUser);
 
     /** One page of users whose name or email contains the text, alphabetical, role loaded in the same query. */
-    @EntityGraph(attributePaths = "role")
+    @EntityGraph(attributePaths = {"role", "userStatus"})
     Page<AppUser> findByNameContainingIgnoreCaseOrEmailContainingIgnoreCaseOrderByNameAsc(
             String name, String email, Pageable pageable);
 }

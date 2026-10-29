@@ -1,6 +1,7 @@
 package sa.datamine.invoice.security;
 
 import sa.datamine.invoice.entity.AppUser;
+import sa.datamine.invoice.entity.UserStatus;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.security.core.GrantedAuthority;
@@ -14,6 +15,7 @@ public class CustomUserDetails implements UserDetails{
     private final String passwordHash;
     private final String roleCode;
     private final String roleLabel;
+    private final String statusCode;
 
     public CustomUserDetails(AppUser user) {
         this.id = user.getIdUser();
@@ -22,6 +24,7 @@ public class CustomUserDetails implements UserDetails{
         this.passwordHash = user.getPassword();
         this.roleCode = user.getRole().getCode();
         this.roleLabel = user.getRole().getValue();
+        this.statusCode = user.getUserStatus().getCode();
     }
 
     @Override 
@@ -56,7 +59,8 @@ public class CustomUserDetails implements UserDetails{
 
     @Override
     public boolean isEnabled() {
-        return true;
+        // Spring Security refuses the login of a disabled account (it answers like a wrong password).
+        return UserStatus.ACTIVE.equals(statusCode);
     }
 
     public Integer getId() {

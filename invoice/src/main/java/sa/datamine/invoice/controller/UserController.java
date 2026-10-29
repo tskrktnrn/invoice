@@ -25,7 +25,7 @@ import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.AppUserService;
 
 /**
- * User management: list, register, edit and delete. Administrators only.
+ * User management: list, register, edit (role, status, password) and delete. Administrators only.
  * The same rule is set twice on purpose: on the URL (SecurityConfig) and on the class (here).
  */
 @Controller
@@ -64,17 +64,19 @@ public class UserController {
     @GetMapping("/new")
     public String registerForm(@AuthenticationPrincipal CustomUserDetails principal, Model model) {
         UserFormDto form = new UserFormDto();
-        form.setRoleId(appUserService.defaultRoleId());   // Member preselected
-        return formView(form, principal, model);
+        form.setRoleId(appUserService.defaultRoleId());       // Member preselected
+        form.setStatusId(appUserService.defaultStatusId());   // Active preselected
+        return formView(form, principal, model, 0);
     }
 
     @GetMapping("/edit/{id}")
     public String editForm(@PathVariable Integer id,
+                           @RequestParam(defaultValue = "0") int historyPage,
                            @AuthenticationPrincipal CustomUserDetails principal,
                            Model model,
                            RedirectAttributes redirectAttributes) {
         try {
-            return formView(appUserService.findForm(id), principal, model);
+            return formView(appUserService.findForm(id), principal, model, historyPage);
         } catch (NoSuchElementException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
             return "redirect:/users";
@@ -89,19 +91,20 @@ public class UserController {
                        RedirectAttributes redirectAttributes) {
         checkPassword(form, result);
         if (result.hasErrors()) {
-            return formView(form, principal, model);
+            return formView(form, principal, model, 0);
         }
         try {
             appUserService.save(form, principal.getId());
         } catch (EmailAlreadyUsedException e) {
             result.rejectValue("email", "duplicate", e.getMessage());
-            return formView(form, principal, model);
+            return formView(form, principal, model, 0);
         } catch (NoSuchElementException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
             return "redirect:/users";
         } catch (IllegalArgumentException e) {
-            result.rejectValue("roleId", "invalid", e.getMessage());
-            return formView(form, principal, model);
+            // "own role" and "unknown role" belong to the role field, the others to the status field.
+            result.rejectValue(e.getMessage().contains("status") ? "statusId" : "roleId", "invalid", e.getMessage());
+            return formView(form, principal, model, 0);
         }
         redirectAttributes.addFlashAttribute("success",
                 "User " + form.getEmail().trim().toLowerCase() + (form.isCreation() ? " registered" : " updated"));
@@ -136,11 +139,20 @@ public class UserController {
         }
     }
 
-    /** Every return to the form needs the roles; editing your own account locks the role select. */
-    private String formView(UserFormDto form, CustomUserDetails principal, Model model) {
+    /**
+     * Every return to the form needs the roles and the statuses; editing your own account locks both selects.
+     * An existing user also shows its history (5 per page).
+     */
+    private String formView(UserFormDto form, CustomUserDetails principal, Model model, int historyPage) {
         model.addAttribute("userForm", form);
         model.addAttribute("roles", appUserService.findRoles());
+        model.addAttribute("statuses", appUserService.findStatuses());
         model.addAttribute("ownAccount", !form.isCreation() && form.getIdUser().equals(principal.getId()));
+        if (!form.isCreation()) {
+            var history = appUserService.findHistoryPage(form.getIdUser(), historyPage);
+            model.addAttribute("history", history);
+            model.addAttribute("historyBase", "/users/edit/" + form.getIdUser() + "?");
+        }
         return "user/form";
     }
 }

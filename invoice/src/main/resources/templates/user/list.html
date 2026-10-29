@@ -56,6 +56,7 @@
                     <th>User</th>
                     <th>Email</th>
                     <th>Role</th>
+                    <th>Status</th>
                     <th>Created</th>
                     <th>Actions</th>
                 </tr>
@@ -73,6 +74,7 @@
                     </td>
                     <td th:text="${u.email}">user@example.com</td>
                     <td><span class="status-badge" th:text="${u.role.value}">Member</span></td>
+                    <td><span class="status-badge" th:text="${u.userStatus.value}">Active</span></td>
                     <td th:text="${#temporals.format(u.dateAdd, 'yyyy-MM-dd HH:mm')}">2026-01-01 00:00</td>
                     <td>
                         <div class="action-buttons">
@@ -99,7 +101,7 @@
                 </tr>
 
                 <tr th:if="${page.totalElements == 0 and q == null}">
-                    <td colspan="6" class="empty-state">
+                    <td colspan="7" class="empty-state">
                         <div class="empty-icon"><i class="bi bi-people"></i></div>
                         <h3>No users</h3>
                         <p>Register the first user.</p>
@@ -110,7 +112,7 @@
                 </tr>
 
                 <tr th:if="${page.totalElements == 0 and q != null}">
-                    <td colspan="6" class="empty-state">
+                    <td colspan="7" class="empty-state">
                         <div class="empty-icon"><i class="bi bi-search"></i></div>
                         <h3>No results</h3>
                         <p>No user matches your search.</p>

@@ -50,6 +50,12 @@ public class AppUser {
             foreignKey = @ForeignKey(name = "FK_user_role"))
     private Role role;
 
+    /** Only an ACTIVE user can log in. */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_status_id", nullable = false,
+            foreignKey = @ForeignKey(name = "FK_user_status"))
+    private UserStatus userStatus;
+
     @CreationTimestamp
     @Column(name = "date_add", nullable = false, updatable = false)
     private LocalDateTime dateAdd;
