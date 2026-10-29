@@ -1,7 +1,6 @@
 package sa.datamine.invoice.dto;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -81,57 +80,5 @@ public class SpreadsheetMatchingDto {
     public String colorClass(String gpId) {
         int slot = colorSlot(gpId);
         return slot < 0 ? "gp-other" : "gp-c" + slot;
-    }
-
-    /** One segment of the allocation bar (also one legend entry). Positions are percentages of the bar. */
-    public record BarSegment(String label, String colorClass, String x, String width, BigDecimal amount) {
-    }
-
-    /** Largest of the two totals: the bar is drawn from 0 to this value. */
-    public BigDecimal getBarScale() {
-        return receivedTotal.max(gpTotal);
-    }
-
-    /** GP invoice amounts laid end to end on a bar scaled to {@link #getBarScale()}; extra GP invoices fold into "Other". */
-    public List<BarSegment> getSegments() {
-        BigDecimal scale = getBarScale();
-        List<BarSegment> segments = new ArrayList<>();
-        if (scale.signum() <= 0) {
-            return segments;
-        }
-
-        BigDecimal cursor = BigDecimal.ZERO;
-        BigDecimal other = BigDecimal.ZERO;
-        for (Map.Entry<String, BigDecimal> entry : gpAmounts.entrySet()) {
-            if (colorSlot(entry.getKey()) < 0) {
-                other = other.add(entry.getValue());
-                continue;
-            }
-            segments.add(segment(entry.getKey(), colorClass(entry.getKey()), cursor, entry.getValue(), scale));
-            cursor = cursor.add(entry.getValue());
-        }
-        if (other.signum() > 0) {
-            segments.add(segment("Other", "gp-other", cursor, other, scale));
-        }
-        return segments;
-    }
-
-    /** Position of the received total on the bar, only when the GP invoices exceed it; null otherwise. */
-    public String getReceivedMarker() {
-        if (!canAddSpreadsheet() || receivedTotal.signum() <= 0) {
-            return null;
-        }
-        return percent(receivedTotal, getBarScale());
-    }
-
-    private BarSegment segment(String label, String colorClass, BigDecimal start, BigDecimal amount,
-            BigDecimal scale) {
-        return new BarSegment(label, colorClass, percent(start, scale), percent(amount, scale), amount);
-    }
-
-    private String percent(BigDecimal value, BigDecimal scale) {
-        return value.multiply(BigDecimal.valueOf(100))
-                .divide(scale, 3, RoundingMode.HALF_UP)
-                .toPlainString();
     }
 }

@@ -45,6 +45,26 @@ document.addEventListener("submit", function (event) {
         });
     }
 
+    // Remember the choices from the start, so every selection and deselection made before searching is kept.
+    document.querySelectorAll("input[data-select-search]").forEach(function (box) {
+        const select = document.getElementById(box.dataset.selectSearch);
+        if (select) {
+            setup(select);
+        }
+    });
+
+    // Multiple select: a click toggles the option (click again to deselect), no Ctrl needed.
+    document.addEventListener("mousedown", function (event) {
+        const option = event.target;
+        if (option.tagName !== "OPTION" || !option.parentElement.multiple) {
+            return;
+        }
+        event.preventDefault();
+        option.selected = !option.selected;
+        option.parentElement.focus();
+        option.parentElement.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
     document.addEventListener("input", function (event) {
         const box = event.target.closest("input[data-select-search]");
         if (!box) {

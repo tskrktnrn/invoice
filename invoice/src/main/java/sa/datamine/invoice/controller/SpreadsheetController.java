@@ -1,9 +1,9 @@
 package sa.datamine.invoice.controller;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,11 +28,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 import lombok.RequiredArgsConstructor;
+import sa.datamine.invoice.dto.ActiveFilterDto;
 import sa.datamine.invoice.dto.SpreadsheetDetailsFormDto;
 import sa.datamine.invoice.dto.SpreadsheetFormDto;
 import sa.datamine.invoice.dto.SpreadsheetLinkFormDto;
 import sa.datamine.invoice.dto.SpreadsheetMatchingDto;
+import sa.datamine.invoice.entity.Client;
+import sa.datamine.invoice.entity.Country;
 import sa.datamine.invoice.entity.Spreadsheet;
+import sa.datamine.invoice.entity.SpreadsheetStatus;
 import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.ClientService;
 import sa.datamine.invoice.service.CurrencyService;
@@ -56,15 +60,13 @@ public class SpreadsheetController {
                         @RequestParam(required = false) List<Integer> clientIds,
                         @RequestParam(required = false) List<Integer> countryIds,
                         @RequestParam(required = false) String statusCode,
-                        @RequestParam(required = false) BigDecimal minAmount,
-                        @RequestParam(required = false) BigDecimal maxAmount,
                         @RequestParam(required = false) LocalDate dateFrom,
                         @RequestParam(required = false) LocalDate dateTo,
                         @RequestParam(defaultValue = "0") int page,
                         Model model) {
 
                 Page<Spreadsheet> result = spreadsheetService.search(
-                                clientIds, countryIds, statusCode, minAmount, maxAmount,
+                                clientIds, countryIds, statusCode,
                                 dateFrom == null ? null : dateFrom.atStartOfDay(),
                                 dateTo == null ? null : dateTo.plusDays(1).atStartOfDay(),
                                 page);
@@ -79,18 +81,63 @@ public class SpreadsheetController {
                 spreadsheetService.findLatestHistoryBySpreadsheet(spreadsheets));
         model.addAttribute("attachmentsBySpreadsheet",
                 spreadsheetService.findAttachmentsBySpreadsheet(spreadsheets));
-        model.addAttribute("statuses", spreadsheetService.findStatuses());
-        model.addAttribute("clients", clientService.findAll());
-        model.addAttribute("countries", clientService.getCountries());
+        var statuses = spreadsheetService.findStatuses();
+        var clients = clientService.findAll();
+        var countries = clientService.getCountries();
+
+        model.addAttribute("statuses", statuses);
+        model.addAttribute("clients", clients);
+        model.addAttribute("countries", countries);
         model.addAttribute("selectedClientIds", clientIds == null ? List.of() : clientIds);
         model.addAttribute("selectedCountryIds", countryIds == null ? List.of() : countryIds);
         model.addAttribute("statusCode", statusCode);
-        model.addAttribute("minAmount", minAmount);
-        model.addAttribute("maxAmount", maxAmount);
         model.addAttribute("dateFrom", dateFrom);
         model.addAttribute("dateTo", dateTo);
 
         // Pager links keep the active filters: everything except the page number.
+        String base = listUrl(clientIds, countryIds, statusCode, dateFrom, dateTo);
+        model.addAttribute("pageBase", base + (base.contains("?") ? "&" : "?"));
+
+        // One removable chip per active filter.
+        List<ActiveFilterDto> activeFilters = new ArrayList<>();
+        for (Client client : clients) {
+            if (clientIds != null && clientIds.contains(client.getIdClient())) {
+                List<Integer> rest = new ArrayList<>(clientIds);
+                rest.remove(client.getIdClient());
+                activeFilters.add(new ActiveFilterDto("Client: " + client.getName(),
+                        listUrl(rest, countryIds, statusCode, dateFrom, dateTo)));
+            }
+        }
+        for (Country country : countries) {
+            if (countryIds != null && countryIds.contains(country.getIdCountry())) {
+                List<Integer> rest = new ArrayList<>(countryIds);
+                rest.remove(country.getIdCountry());
+                activeFilters.add(new ActiveFilterDto("Country: " + country.getName(),
+                        listUrl(clientIds, rest, statusCode, dateFrom, dateTo)));
+            }
+        }
+        for (SpreadsheetStatus status : statuses) {
+            if (status.getCode().equals(statusCode)) {
+                activeFilters.add(new ActiveFilterDto("Status: " + status.getValue(),
+                        listUrl(clientIds, countryIds, null, dateFrom, dateTo)));
+            }
+        }
+        if (dateFrom != null) {
+            activeFilters.add(new ActiveFilterDto("Date min: " + dateFrom,
+                    listUrl(clientIds, countryIds, statusCode, null, dateTo)));
+        }
+        if (dateTo != null) {
+            activeFilters.add(new ActiveFilterDto("Date max: " + dateTo,
+                    listUrl(clientIds, countryIds, statusCode, dateFrom, null)));
+        }
+        model.addAttribute("activeFilters", activeFilters);
+
+        return "spreadsheet/list";
+    }
+
+    /** URL of the spreadsheet list with the given filters (and no page number). */
+    private String listUrl(List<Integer> clientIds, List<Integer> countryIds, String statusCode,
+            LocalDate dateFrom, LocalDate dateTo) {
         UriComponentsBuilder uri = UriComponentsBuilder.fromPath("/spreadsheets");
         if (clientIds != null && !clientIds.isEmpty()) {
             uri.queryParam("clientIds", clientIds);
@@ -101,22 +148,13 @@ public class SpreadsheetController {
         if (statusCode != null && !statusCode.isBlank()) {
             uri.queryParam("statusCode", statusCode);
         }
-        if (minAmount != null) {
-            uri.queryParam("minAmount", minAmount.toPlainString());
-        }
-        if (maxAmount != null) {
-            uri.queryParam("maxAmount", maxAmount.toPlainString());
-        }
         if (dateFrom != null) {
             uri.queryParam("dateFrom", dateFrom);
         }
         if (dateTo != null) {
             uri.queryParam("dateTo", dateTo);
         }
-        String base = uri.build().encode().toUriString();
-        model.addAttribute("pageBase", base + (base.contains("?") ? "&" : "?"));
-
-        return "spreadsheet/list";
+        return uri.build().encode().toUriString();
     }
 
         @GetMapping("/attachments/{id}")

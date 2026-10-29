@@ -3,7 +3,6 @@ package sa.datamine.invoice.repository;
 import sa.datamine.invoice.entity.Spreadsheet;
 import java.util.List;
 import java.util.Optional;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -34,8 +33,6 @@ public interface SpreadsheetRepository extends JpaRepository<Spreadsheet, Intege
     String SEARCH_FILTER = """
             where (:filterClients = false or c.idClient in :clientIds)
               and (:filterCountries = false or co.idCountry in :countryIds)
-              and (:minAmount is null or s.invoiceAmount >= :minAmount)
-              and (:maxAmount is null or s.invoiceAmount <= :maxAmount)
               and (:dateFrom is null or s.dateAdd >= :dateFrom)
               and (:dateTo is null or s.dateAdd < :dateTo)
               and (:statusCode is null or exists (
@@ -67,8 +64,6 @@ public interface SpreadsheetRepository extends JpaRepository<Spreadsheet, Intege
             @Param("filterCountries") boolean filterCountries,
             @Param("countryIds") List<Integer> countryIds,
             @Param("statusCode") String statusCode,
-            @Param("minAmount") BigDecimal minAmount,
-            @Param("maxAmount") BigDecimal maxAmount,
             @Param("dateFrom") LocalDateTime dateFrom,
             @Param("dateTo") LocalDateTime dateTo,
             Pageable pageable);

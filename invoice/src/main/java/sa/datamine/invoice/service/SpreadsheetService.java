@@ -1,6 +1,5 @@
 package sa.datamine.invoice.service;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
@@ -60,7 +59,7 @@ public class SpreadsheetService {
     /** One page of the spreadsheet list, filtered by the selected clients and countries (empty = all). */
     @Transactional(readOnly = true)
     public Page<Spreadsheet> search(List<Integer> clientIds, List<Integer> countryIds,
-                                    String statusCode, BigDecimal minAmount, BigDecimal maxAmount,
+                                    String statusCode,
                                     LocalDateTime dateFrom, LocalDateTime dateTo, int page) {
         boolean filterClients = clientIds != null && !clientIds.isEmpty();
         boolean filterCountries = countryIds != null && !countryIds.isEmpty();
@@ -70,7 +69,7 @@ public class SpreadsheetService {
 
         return PageSupport.query(page, LIST_PAGE_SIZE, pageable -> spreadsheetRepository.search(
                 filterClients, clients, filterCountries, countries,
-                status, minAmount, maxAmount, dateFrom, dateTo, pageable));
+                status, dateFrom, dateTo, pageable));
     }
 
     public List<SpreadsheetStatus> findStatuses() {

@@ -336,13 +336,31 @@ a:hover {
 }
 
 .filter-form {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    display: flex;
+    flex-direction: column;
     gap: 12px;
-    align-items: end;
     padding: 14px 20px;
     background: var(--surface);
     border-bottom: 1px solid var(--border-soft);
+}
+
+/* Both rows share the same three equal columns, so every field sits exactly under the one above it. */
+.filter-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+}
+
+/* Second row: the buttons sit on the same line as the date inputs. */
+.filter-row-end {
+    align-items: end;
+}
+
+.filter-form input[type="date"],
+.filter-button,
+.reset-button {
+    height: 36px;
 }
 
 .filter-form label {
@@ -1075,8 +1093,11 @@ textarea.form-control {
         max-width: none;
     }
 
-    .filter-form {
+    .filter-row {
         grid-template-columns: 1fr;
+    }
+
+    .filter-form {
         padding: 14px;
     }
 
@@ -1228,71 +1249,6 @@ textarea.form-control {
     padding-top: 4px;
 }
 
-.viz-bar {
-    display: block;
-    width: 100%;
-    height: 18px;
-    border-radius: 4px;
-    overflow: hidden;
-}
-
-.viz-track {
-    fill: var(--border-soft);
-}
-
-/* A 2px surface-coloured gap separates touching segments. */
-.viz-seg {
-    fill: var(--gp);
-    stroke: var(--surface);
-    stroke-width: 2px;
-    vector-effect: non-scaling-stroke;
-}
-
-.viz-marker {
-    stroke: var(--ink);
-    stroke-width: 2px;
-    vector-effect: non-scaling-stroke;
-}
-
-.viz-scale {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 4px;
-    color: var(--muted);
-    font-size: 0.75rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.viz-legend {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 14px;
-    margin-top: 12px;
-    color: var(--muted);
-    font-size: 0.8rem;
-}
-
-.viz-legend-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    white-space: nowrap;
-}
-
-.viz-legend-marker {
-    display: inline-block;
-    width: 2px;
-    height: 14px;
-    background: var(--ink);
-}
-
-.viz-empty {
-    margin: 0;
-    color: var(--faint);
-    font-style: italic;
-}
-
 /* ---------- Searchable select (client / country pickers) ---------- */
 
 .select-search {
@@ -1303,4 +1259,62 @@ textarea.form-control {
     display: flex;
     align-items: center;
     gap: 8px;
+}
+
+/* ---------- Result count and active filter chips ---------- */
+
+.filter-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding: 10px 20px;
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--border-soft);
+    font-size: 0.82rem;
+}
+
+.filter-count {
+    margin-right: 6px;
+    color: var(--muted);
+}
+
+.filter-count strong {
+    color: var(--ink);
+}
+
+.filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-badge);
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 600;
+    line-height: 1.4;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.filter-chip i {
+    color: var(--faint);
+    font-size: 0.7rem;
+}
+
+.filter-chip:hover {
+    border-color: var(--faint);
+    color: var(--ink);
+}
+
+.filter-chip:hover i {
+    color: var(--ink);
+}
+
+.filter-clear {
+    margin-left: auto;
+    color: var(--muted);
+    text-decoration: underline;
+    white-space: nowrap;
 }

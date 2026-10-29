@@ -57,78 +57,92 @@
             </div>
 
             <form class="filter-form" method="get" th:action="@{/spreadsheets}">
-                <div>
-                    <label for="clientIds">Clients</label>
-                    <input type="search" class="select-search" data-select-search="clientIds"
-                           placeholder="Search clients..." aria-label="Search clients">
-                    <select id="clientIds" name="clientIds" multiple size="4">
-                        <option th:each="c : ${clients}"
-                                th:value="${c.idClient}"
-                                th:text="${c.name}"
-                                th:selected="${#lists.contains(selectedClientIds, c.idClient)}">
-                        </option>
-                    </select>
+
+                <!-- Row 1: Clients | Countries | Status -->
+                <div class="filter-row">
+                    <div>
+                        <label for="clientIds">Clients</label>
+                        <input type="search" class="select-search" data-select-search="clientIds"
+                               placeholder="Search clients..." aria-label="Search clients">
+                        <select id="clientIds" name="clientIds" multiple size="4">
+                            <option th:each="c : ${clients}"
+                                    th:value="${c.idClient}"
+                                    th:text="${c.name}"
+                                    th:selected="${#lists.contains(selectedClientIds, c.idClient)}">
+                            </option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="countryIds">Countries</label>
+                        <input type="search" class="select-search" data-select-search="countryIds"
+                               placeholder="Search countries..." aria-label="Search countries">
+                        <select id="countryIds" name="countryIds" multiple size="4">
+                            <option th:each="co : ${countries}"
+                                    th:value="${co.idCountry}"
+                                    th:text="${co.name}"
+                                    th:selected="${#lists.contains(selectedCountryIds, co.idCountry)}">
+                            </option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="statusCode">Status</label>
+                        <select id="statusCode" name="statusCode">
+                            <option value="">All statuses</option>
+                            <option th:each="status : ${statuses}"
+                                    th:value="${status.code}"
+                                    th:text="${status.value}"
+                                    th:selected="${status.code == statusCode}">
+                            </option>
+                        </select>
+                    </div>
                 </div>
 
-                <div>
-                    <label for="countryIds">Countries</label>
-                    <input type="search" class="select-search" data-select-search="countryIds"
-                           placeholder="Search countries..." aria-label="Search countries">
-                    <select id="countryIds" name="countryIds" multiple size="4">
-                        <option th:each="co : ${countries}"
-                                th:value="${co.idCountry}"
-                                th:text="${co.name}"
-                                th:selected="${#lists.contains(selectedCountryIds, co.idCountry)}">
-                        </option>
-                    </select>
-                </div>
+                <!-- Row 2: Date min (under Clients) | Date max (under Countries) | buttons (under Status) -->
+                <div class="filter-row filter-row-end">
+                    <div>
+                        <label for="dateFrom">Date min</label>
+                        <input id="dateFrom" name="dateFrom" type="date"
+                               th:value="${dateFrom}">
+                    </div>
 
-                <div>
-                    <label for="statusCode">Status</label>
-                    <select id="statusCode" name="statusCode">
-                        <option value="">All statuses</option>
-                        <option th:each="status : ${statuses}"
-                                th:value="${status.code}"
-                                th:text="${status.value}"
-                                th:selected="${status.code == statusCode}">
-                        </option>
-                    </select>
-                </div>
+                    <div>
+                        <label for="dateTo">Date max</label>
+                        <input id="dateTo" name="dateTo" type="date"
+                               th:value="${dateTo}">
+                    </div>
 
-                <div>
-                    <label for="minAmount">Amount min</label>
-                    <input id="minAmount" name="minAmount" type="number"
-                           min="0" step="0.01" th:value="${minAmount}">
-                </div>
-
-                <div>
-                    <label for="maxAmount">Amount max</label>
-                    <input id="maxAmount" name="maxAmount" type="number"
-                           min="0" step="0.01" th:value="${maxAmount}">
-                </div>
-
-                <div>
-                    <label for="dateFrom">Created from</label>
-                    <input id="dateFrom" name="dateFrom" type="date"
-                           th:value="${dateFrom}">
-                </div>
-
-                <div>
-                    <label for="dateTo">Created to</label>
-                    <input id="dateTo" name="dateTo" type="date"
-                           th:value="${dateTo}">
-                </div>
-
-                <div class="filter-actions">
-                    <button class="filter-button" type="submit">
-                        <i class="bi bi-funnel me-1"></i>
-                        Filter
-                    </button>
-                    <a class="reset-button" th:href="@{/spreadsheets}">
-                        Reset
-                    </a>
+                    <div class="filter-actions">
+                        <button class="filter-button" type="submit">
+                            <i class="bi bi-funnel me-1"></i>
+                            Filter
+                        </button>
+                        <a class="reset-button" th:href="@{/spreadsheets}">
+                            Reset
+                        </a>
+                    </div>
                 </div>
             </form>
+
+            <!-- Result count and active filters: click a chip to remove that filter -->
+            <div class="filter-summary">
+                <span class="filter-count">
+                    <strong th:text="${page.totalElements}">0</strong>
+                    <span th:text="${page.totalElements == 1} ? 'result' : 'results'">results</span>
+                </span>
+
+                <a class="filter-chip" th:each="filter : ${activeFilters}"
+                   th:href="@{${filter.removeUrl}}"
+                   th:title="|Remove filter ${filter.label}|">
+                    <span th:text="${filter.label}">Client: Acme</span>
+                    <i class="bi bi-x-lg"></i>
+                </a>
+
+                <a class="filter-clear" th:if="${#lists.size(activeFilters) > 1}" th:href="@{/spreadsheets}">
+                    Clear all
+                </a>
+            </div>
 
             <!-- Table -->
             <div class="table-responsive">
