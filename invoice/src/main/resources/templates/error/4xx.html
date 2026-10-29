@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('Request error')}"></head>
+<body>
+<nav th:replace="~{fragments/navbar :: nav}"></nav>
+
+<!-- Fallback for every client error (4xx) that has no page of its own. -->
+<main class="page-container narrow">
+    <section class="content-card">
+        <div class="empty-state">
+            <div class="empty-icon"><i class="bi bi-exclamation-circle"></i></div>
+            <h3 th:text="${status != null} ? |Error ${status}| : 'Request error'">Error 4xx</h3>
+            <p>The request could not be completed<span th:if="${error != null}" th:text="| (${error})|"></span>.
+               Check what you entered and try again.</p>
+            <a class="btn btn-new" th:href="@{/dashboard}">Back to the dashboard</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('File too large')}"></head>
+<body>
+<nav th:replace="~{fragments/navbar :: nav}"></nav>
+
+<main class="page-container narrow">
+    <section class="content-card">
+        <div class="empty-state">
+            <div class="empty-icon"><i class="bi bi-file-earmark-x"></i></div>
+            <h3>File too large</h3>
+            <p>The attachment is larger than the 20 MB limit. Choose a smaller file and try again.</p>
+            <a class="btn btn-new" th:href="@{/spreadsheets}">Back to the spreadsheets</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>
