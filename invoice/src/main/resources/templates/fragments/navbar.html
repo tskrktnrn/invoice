@@ -12,6 +12,7 @@
             <a th:href="@{/spreadsheets}">Spreadsheets</a>
             <a th:href="@{/clients}">Clients</a>
             <a th:href="@{/currencies}">Currencies</a>
+            <a th:href="@{/users}" sec:authorize="hasRole('ADMINISTRATOR')">Users</a>
         </div>
 
         <div class="nav-user" sec:authorize="isAuthenticated()">
@@ -26,7 +27,6 @@
 
         <div class="nav-user" sec:authorize="isAnonymous()">
             <a th:href="@{/login}">Log In</a>
-            <a th:href="@{/register}">Register</a>
         </div>
     </div>
 </nav>

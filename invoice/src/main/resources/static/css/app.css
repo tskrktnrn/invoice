@@ -1424,3 +1424,18 @@ textarea.form-control {
         grid-template-columns: 1fr;
     }
 }
+
+.auth-card select {
+    width: 100%;
+    min-height: 38px;
+    padding: 7px 11px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.auth-card select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(31, 78, 121, 0.12);
+}

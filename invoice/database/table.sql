@@ -1,4 +1,4 @@
-USE [invoice_db];
+USE [db_invoice];
 GO
 
 SET NOCOUNT ON;
@@ -44,6 +44,19 @@ BEGIN
 END;
 GO
 
+IF OBJECT_ID(N'dbo.role', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.role (
+        id_role    INT IDENTITY(1,1) NOT NULL,
+        code       NVARCHAR(30)      NOT NULL,   -- the application authorises by this code
+        value      NVARCHAR(100)     NOT NULL,
+        role_level INT               NOT NULL,   -- the higher, the more privileges
+        CONSTRAINT PK_role PRIMARY KEY CLUSTERED (id_role),
+        CONSTRAINT UQ_role_code UNIQUE (code)
+    );
+END;
+GO
+
 -- ---------------------------------------------------------------------
 -- 2. Client and user
 -- ---------------------------------------------------------------------
@@ -73,11 +86,15 @@ BEGIN
         email    NVARCHAR(255)     NOT NULL,  -- always lowercase: the login looks it up in lowercase
         name     NVARCHAR(150)     NOT NULL,
         password NVARCHAR(255)     NOT NULL,  -- BCrypt hash, never the clear password
+        role_id  INT               NOT NULL,
         date_add DATETIME2(0)      NOT NULL
             CONSTRAINT DF_user_date_add DEFAULT (SYSDATETIME()),
         CONSTRAINT PK_user PRIMARY KEY CLUSTERED (id_user),
-        CONSTRAINT UQ_user_email UNIQUE (email)
+        CONSTRAINT UQ_user_email UNIQUE (email),
+        CONSTRAINT FK_user_role FOREIGN KEY (role_id) 
+            REFERENCES dbo.role (id_role)
     );
+    CREATE NONCLUSTERED INDEX IX_app_user_role_id ON dbo.app_user (role_id);
 END;
 GO
 
@@ -272,6 +289,15 @@ FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM dbo.country c WHERE c.name = v.name);
 GO
 
+-- Roles: Administrator (100) and Member (10). Do not change the codes: the application relies on them.
+INSERT INTO dbo.role (code, value, role_level)
+SELECT v.code, v.value, v.role_level
+FROM (VALUES
+    (N'ADMINISTRATOR', N'Administrator', 100),
+    (N'MEMBER',        N'Member',         10)
+) AS v(code, value, role_level)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.role r WHERE r.code = v.code);
+GO
 -- ---------------------------------------------------------------------
 -- 5. Demo data
 -- ---------------------------------------------------------------------
@@ -294,3 +320,13 @@ FROM (VALUES
 JOIN dbo.country c ON c.name = v.country_name
 WHERE NOT EXISTS (SELECT 1 FROM dbo.client x WHERE x.name = v.name);
 GO
+
+INSERT INTO dbo.app_user (email, name, password, role_id)
+SELECT N'admin@dataminesoftware.com', N'admin',
+       N'$2a$10$YJyOE4l4ip2GJkL6GXmvTOL8mykSHOQJtJMyhRPLm6BKe/iuyg2E2',   -- BCrypt hash of: Datamine@2026
+       r.id_role
+FROM dbo.role r
+WHERE r.code = N'ADMINISTRATOR'
+  AND NOT EXISTS (SELECT 1 FROM dbo.app_user u WHERE u.email = N'admin@dataminesoftware.com');
+GO
+

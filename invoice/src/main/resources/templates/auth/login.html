@@ -15,9 +15,6 @@
         <div class="notice notice-ok" th:if="${param.logout}">
             You are disconnected.
         </div>
-        <div class="notice notice-ok" th:if="${registered}">
-            Account created. Please, log in.
-        </div>
 
         <form th:action="@{/login}" method="post">
             <label for="email">Email</label>
@@ -28,8 +25,6 @@
 
             <button type="submit" class="btn btn-primary">Log In</button>
         </form>
-
-        <p class="muted">Does not have an account ? <a th:href="@{/register}">Register</a></p>
     </div>
 </main>
 </body>
