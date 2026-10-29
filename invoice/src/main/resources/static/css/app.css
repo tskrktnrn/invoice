@@ -1,34 +1,34 @@
 /*
- * Invoice Manager - shared stylesheet (sober / corporate).
- * One neutral palette, one accent colour; status colours are the only other colours.
+ * Invoice Manager - shared stylesheet.
+ * Shared palette: #608BA6, #313030, #F3F3F3, and #FFFFFF.
  * Loaded after Bootstrap 5 by fragments/header.html.
  */
 
 :root {
-    --bg: #f4f5f7;
-    --surface: #ffffff;
-    --surface-alt: #f8f9fb;
-    --border: #d9dee5;
-    --border-soft: #e8ebf0;
-    --ink: #1b2430;
-    --muted: #5f6b7a;
-    --faint: #8a94a3;
-    --accent: #1f4e79;
-    --accent-hover: #173b5c;
-    --accent-soft: #e8eef5;
-    --nav-bg: #1b2430;
+    --bg: #F3F3F3;
+    --surface: #FFFFFF;
+    --surface-alt: #F3F3F3;
+    --border: #608BA6;
+    --border-soft: #F3F3F3;
+    --ink: #313030;
+    --muted: #608BA6;
+    --faint: #608BA6;
+    --accent: #608BA6;
+    --accent-hover: #313030;
+    --accent-soft: #F3F3F3;
+    --nav-bg: #313030;
 
-    --ok: #1e6b3a;
-    --ok-bg: #e7f3ea;
-    --warn: #8a5a00;
-    --warn-bg: #fbf0d9;
-    --bad: #9b2c2c;
-    --bad-bg: #f9e5e5;
+    --ok: #608BA6;
+    --ok-bg: #F3F3F3;
+    --warn: #313030;
+    --warn-bg: #F3F3F3;
+    --bad: #313030;
+    --bad-bg: #F3F3F3;
 
     --radius: 6px;
     --radius-badge: 4px;
     --btn-action-width: 128px;
-    --shadow: 0 1px 2px rgba(27, 36, 48, 0.06);
+    --shadow: 0 1px 2px rgba(49, 48, 48, 0.06);
 }
 
 /* ---------- Base ---------- */
@@ -37,7 +37,7 @@ body {
     min-height: 100vh;
     background: var(--bg);
     color: var(--ink);
-    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    font-family: "Inter", sans-serif;
     font-size: 0.93rem;
 }
 
@@ -67,11 +67,19 @@ a:hover {
 }
 
 .app-nav .brand {
+    display: inline-flex;
+    align-items: center;
     color: #fff;
-    font-weight: 700;
-    font-size: 1.05rem;
     text-decoration: none;
     white-space: nowrap;
+}
+
+.app-nav .brand-logo {
+    display: block;
+    width: 168px;
+    height: auto;
+    max-height: 42px;
+    object-fit: contain;
 }
 
 .app-nav .brand:hover {
@@ -86,7 +94,7 @@ a:hover {
 }
 
 .app-nav .nav-links a {
-    color: #c5ccd6;
+    color: var(--surface-alt);
     text-decoration: none;
     padding: 6px 12px;
     border-radius: var(--radius);
@@ -103,7 +111,7 @@ a:hover {
     display: flex;
     align-items: center;
     gap: 14px;
-    color: #c5ccd6;
+    color: var(--surface-alt);
     font-size: 0.85rem;
 }
 
@@ -166,7 +174,7 @@ a:hover {
 
 .page-title {
     font-size: 1.5rem;
-    font-weight: 700;
+    font-weight: 600;
     margin: 0 0 4px;
     display: flex;
     align-items: center;
@@ -247,7 +255,7 @@ a:hover {
 
 .btn-danger-soft {
     background: var(--bad-bg);
-    border: 1px solid #ecc4c4;
+    border: 1px solid var(--border);
     color: var(--bad);
 }
 
@@ -276,7 +284,7 @@ a:hover {
 
 .card-toolbar h2 {
     font-size: 0.95rem;
-    font-weight: 700;
+    font-weight: 600;
     margin: 0;
     display: flex;
     align-items: center;
@@ -295,7 +303,7 @@ a:hover {
 .country-badge {
     display: inline-block;
     padding: 2px 8px;
-    background: #eef0f3;
+    background: var(--surface-alt);
     border: 1px solid var(--border);
     color: var(--ink);
     font-size: 0.75rem;
@@ -332,7 +340,7 @@ a:hover {
 
 .search-input:focus {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(31, 78, 121, 0.12);
+    box-shadow: 0 0 0 3px rgba(96, 139, 166, 0.18);
 }
 
 .filter-form {
@@ -367,7 +375,7 @@ a:hover {
     display: block;
     color: var(--muted);
     font-size: 0.72rem;
-    font-weight: 700;
+    font-weight: 600;
     margin-bottom: 5px;
     text-transform: uppercase;
     letter-spacing: 0.3px;
@@ -437,7 +445,7 @@ a:hover {
     font-size: 0.72rem;
     text-transform: uppercase;
     letter-spacing: 0.4px;
-    font-weight: 700;
+    font-weight: 600;
     padding: 11px 16px;
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
@@ -463,7 +471,7 @@ a:hover {
 
 .invoice-number {
     color: var(--accent);
-    font-weight: 700;
+    font-weight: 600;
     white-space: nowrap;
     text-decoration: none;
 }
@@ -499,12 +507,12 @@ a:hover {
     border-radius: 50%;
     background: var(--accent-soft);
     color: var(--accent);
-    font-weight: 700;
+    font-weight: 600;
     font-size: 0.82rem;
 }
 
 .amount {
-    font-weight: 700;
+    font-weight: 600;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
@@ -514,7 +522,7 @@ a:hover {
 }
 
 .received-amount {
-    font-weight: 700;
+    font-weight: 600;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
@@ -582,7 +590,7 @@ a:hover {
 
 .btn-delete:hover {
     background: var(--bad-bg);
-    border-color: #ecc4c4;
+    border-color: var(--border);
     color: var(--bad);
 }
 
@@ -616,13 +624,13 @@ a:hover {
 
 .empty-icon {
     font-size: 2.2rem;
-    color: #c4cad3;
+    color: var(--faint);
     margin-bottom: 10px;
 }
 
 .empty-state h3 {
     font-size: 1rem;
-    font-weight: 700;
+    font-weight: 600;
     color: var(--ink);
 }
 
@@ -665,7 +673,7 @@ a:hover {
 
 .form-header h1 {
     font-size: 1.4rem;
-    font-weight: 700;
+    font-weight: 600;
     margin-bottom: 4px;
 }
 
@@ -683,7 +691,7 @@ a:hover {
     align-items: center;
     gap: 10px;
     font-size: 0.98rem;
-    font-weight: 700;
+    font-weight: 600;
     margin-bottom: 18px;
 }
 
@@ -729,7 +737,7 @@ a:hover {
 .form-control:focus,
 .form-select:focus {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(31, 78, 121, 0.12);
+    box-shadow: 0 0 0 3px rgba(96, 139, 166, 0.18);
 }
 
 textarea.form-control {
@@ -799,7 +807,7 @@ textarea.form-control {
 
 .auth-card h1 {
     font-size: 1.3rem;
-    font-weight: 700;
+    font-weight: 600;
     margin-bottom: 18px;
 }
 
@@ -821,7 +829,7 @@ textarea.form-control {
 .auth-card input:focus {
     outline: none;
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(31, 78, 121, 0.12);
+    box-shadow: 0 0 0 3px rgba(96, 139, 166, 0.18);
 }
 
 .auth-card .btn {
@@ -863,7 +871,7 @@ textarea.form-control {
 .eyebrow {
     color: var(--accent);
     font-size: 0.75rem;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 0.12em;
     text-transform: uppercase;
 }
@@ -875,7 +883,7 @@ textarea.form-control {
 
 .hero h1 {
     font-size: clamp(1.8rem, 4vw, 2.6rem);
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: -0.02em;
     margin: 8px 0 10px;
 }
@@ -889,7 +897,7 @@ textarea.form-control {
 .section-label {
     color: var(--muted);
     font-size: 0.75rem;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 0.1em;
     margin-bottom: 12px;
     text-transform: uppercase;
@@ -929,7 +937,7 @@ textarea.form-control {
 
 .link-card h2 {
     font-size: 1rem;
-    font-weight: 700;
+    font-weight: 600;
     margin: 1px 0 4px;
 }
 
@@ -1000,7 +1008,7 @@ textarea.form-control {
 .kv .kv-total dt,
 .kv .kv-total dd {
     color: var(--ink);
-    font-weight: 700;
+    font-weight: 600;
 }
 
 
@@ -1112,6 +1120,11 @@ textarea.form-control {
         padding: 8px 12px;
     }
 
+    .app-nav .brand-logo {
+        width: 148px;
+        max-height: 36px;
+    }
+
     .panel-grid {
         grid-template-columns: 1fr;
     }
@@ -1174,15 +1187,8 @@ textarea.form-control {
 
 /* ---------- GP invoice colours (categorical slots 1-8 of the reference palette, fixed order) ---------- */
 
-.gp-c0 { --gp: #2a78d6; }
-.gp-c1 { --gp: #eb6834; }
-.gp-c2 { --gp: #1baf7a; }
-.gp-c3 { --gp: #eda100; }
-.gp-c4 { --gp: #e87ba4; }
-.gp-c5 { --gp: #008300; }
-.gp-c6 { --gp: #6250d6; }
-.gp-c7 { --gp: #e34948; }
-.gp-other { --gp: #8a94a3; }
+.gp-c0, .gp-c2, .gp-c4, .gp-c6 { --gp: #608BA6; }
+.gp-c1, .gp-c3, .gp-c5, .gp-c7, .gp-other { --gp: #313030; }
 
 /* The colour sits on the mark; the text stays in the neutral ink. */
 .gp-chip {
@@ -1190,9 +1196,9 @@ textarea.form-control {
     align-items: center;
     gap: 6px;
     padding: 2px 8px;
-    border: 1px solid color-mix(in srgb, var(--gp, #8a94a3) 45%, var(--surface));
+    border: 1px solid var(--gp, #313030);
     border-radius: var(--radius-badge);
-    background: color-mix(in srgb, var(--gp, #8a94a3) 12%, var(--surface));
+    background: var(--surface-alt);
     color: var(--ink);
     font-size: 0.8rem;
     font-weight: 600;
@@ -1205,7 +1211,7 @@ textarea.form-control {
     width: 8px;
     height: 8px;
     border-radius: 2px;
-    background: var(--gp, #8a94a3);
+    background: var(--gp, #313030);
 }
 
 /* ---------- Matching visualisation: stat tiles + allocation bar ---------- */
@@ -1238,7 +1244,7 @@ textarea.form-control {
 
 .viz-tile-value {
     font-size: 1.3rem;
-    font-weight: 700;
+    font-weight: 600;
     line-height: 1.2;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
@@ -1354,7 +1360,7 @@ textarea.form-control {
 .kpi-value {
     margin: 6px 0 4px;
     font-size: 1.6rem;
-    font-weight: 700;
+    font-weight: 600;
     line-height: 1.2;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
@@ -1388,7 +1394,7 @@ textarea.form-control {
 
 .link-row-count {
     margin-left: auto;
-    font-weight: 700;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
 
