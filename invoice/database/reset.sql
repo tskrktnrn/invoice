@@ -13,7 +13,7 @@
 -- Run it only on a development database: the deletion cannot be undone.
 -- =====================================================================
 
-USE [invoice_db];
+USE [db_invoice];
 GO
 
 SET NOCOUNT ON;

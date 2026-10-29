@@ -1,12 +1,12 @@
 package sa.datamine.invoice.controller;
 
 import sa.datamine.invoice.dto.RegisterRequestDto;
-import sa.datamine.invoice.entity.AppUser;
 import sa.datamine.invoice.exception.EmailAlreadyUsedException;
 import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.AppUserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -27,30 +27,39 @@ public class AuthController {
         return principal != null ? "redirect:/dashboard" : "auth/login";
     }
 
-    @GetMapping("register")
-    public String registerForm(@AuthenticationPrincipal CustomUserDetails principal, Model model) {
-        if(principal != null) {
-            return "redirect:/dashboard";
-        }
-        model.addAttribute("registerRequest", new RegisterRequestDto());
+    private String registerView(Model model) {
+        model.addAttribute("roles", appUserService.findRoles());
         return "auth/register";
     }
 
+    @GetMapping("/register")
+    @PreAuthorize("hasRole('ADMINISTRATOR')")
+    public String registerForm(Model model) {
+        RegisterRequestDto form = new RegisterRequestDto();
+        form.setRoleId(appUserService.defaultRoleId());
+        model.addAttribute("registerRequest", form);
+        return registerView(model);
+    }
+
     @PostMapping("/register")
-    public String register(@Valid @ModelAttribute("registerRequest") RegisterRequestDto request, BindingResult result, RedirectAttributes redirectAttributes) {
+    @PreAuthorize("hasRole('ADMINISTRATOR')")
+    public String register(@Valid @ModelAttribute("registerRequest") RegisterRequestDto request, BindingResult result, RedirectAttributes redirectAttributes, Model model) {
         if(!request.isPasswordConfirmed()) {
             result.rejectValue("confirmPassword", "mismatch", "Password mismatched");
         }
         if(result.hasErrors()) {
-            return "auth/register";
+            return registerView(model);
         }
         try {
             appUserService.register(request);
         } catch (EmailAlreadyUsedException e) {
             result.rejectValue("email", "duplicate", e.getMessage());
-            return "auth/register";
+            return registerView(model);
+        } catch (IllegalArgumentException e) {
+            result.rejectValue("roleID", "invalid", e.getMessage());
+            return registerView(model);
         }
-        redirectAttributes.addFlashAttribute("registered", true);
-        return "redirect:/login";
+        redirectAttributes.addFlashAttribute("success", "Account created for " + request.getEmail().trim());
+        return "redirect:/register";
     }
 }

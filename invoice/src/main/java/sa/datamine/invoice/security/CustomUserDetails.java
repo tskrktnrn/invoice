@@ -4,6 +4,7 @@ import sa.datamine.invoice.entity.AppUser;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 public class CustomUserDetails implements UserDetails{
@@ -11,17 +12,21 @@ public class CustomUserDetails implements UserDetails{
     private final String email;
     private final String displayName;
     private final String passwordHash;
+    private final String roleCode;
+    private final String roleLabel;
 
     public CustomUserDetails(AppUser user) {
         this.id = user.getIdUser();
         this.email = user.getEmail();
         this.displayName = user.getName();
         this.passwordHash = user.getPassword();
+        this.roleCode = user.getRole().getCode();
+        this.roleLabel = user.getRole().getValue();
     }
 
     @Override 
     public Collection<? extends GrantedAuthority> getAuthorities(){
-        return List.of();
+        return List.of(new SimpleGrantedAuthority("ROLE_" + roleCode));
     }
 
     @Override
@@ -64,5 +69,13 @@ public class CustomUserDetails implements UserDetails{
 
     public String getDisplayName() {
         return displayName;
+    }
+
+    public String getRoleCode() {
+        return roleCode;
+    }
+
+    public String getRoleLabel() {
+        return roleLabel;
     }
 }
