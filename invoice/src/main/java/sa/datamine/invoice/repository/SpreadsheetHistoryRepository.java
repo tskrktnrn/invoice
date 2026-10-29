@@ -2,6 +2,8 @@ package sa.datamine.invoice.repository;
 
 import sa.datamine.invoice.entity.SpreadsheetHistory;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -24,6 +26,10 @@ public interface SpreadsheetHistoryRepository extends JpaRepository<SpreadsheetH
     List<SpreadsheetHistory> findByUser_IdUser(Integer idUser);
 
     List<SpreadsheetHistory> findBySpreadsheetDetails_IdSpreadsheetDetails(Integer idSpreadsheetDetails);
+
+    @EntityGraph(attributePaths = {"spreadsheetStatus", "user", "spreadsheetDetails"})
+    Page<SpreadsheetHistory> findBySpreadsheet_IdSpreadsheetOrderByDateAddDescIdSpreadsheetHistoryDesc(
+            Integer idSpreadsheet, Pageable pageable);
 
     void deleteBySpreadsheetDetails_IdSpreadsheetDetails(Integer idSpreadsheetDetails);
 

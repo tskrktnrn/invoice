@@ -29,6 +29,12 @@ public class Client {
     @Column(name = "name", nullable = false, length = 150)
     private String name;
 
+    @Column(name = "billing_address", length = 500)
+    private String billingAddress;
+
+    @Column(name = "account_number", length = 100)
+    private String accountNumber;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "country_id", nullable = false,
             foreignKey = @ForeignKey(name = "FK_client_country"))

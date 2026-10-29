@@ -3,7 +3,6 @@ package sa.datamine.invoice.repository;
 import sa.datamine.invoice.entity.Spreadsheet;
 import java.util.List;
 import java.util.Optional;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,15 +23,16 @@ public interface SpreadsheetRepository extends JpaRepository<Spreadsheet, Intege
 
     List<Spreadsheet> findByReceivedCurrencyIsNull();
 
-        @Query("""
-            select distinct s from Spreadsheet s
-            join fetch s.client c
-            join fetch c.country
-            join fetch s.invoiceCurrency
-            left join fetch s.receivedCurrency
-            where (:clientName is null or lower(c.name) like lower(concat('%', :clientName, '%')))
-              and (:minAmount is null or s.invoiceAmount >= :minAmount)
-              and (:maxAmount is null or s.invoiceAmount <= :maxAmount)
+    /** Spreadsheets of a client that can be matched: they must have a received amount. */
+    List<Spreadsheet> findByClient_IdClientAndReceivedAmountIsNotNullOrderByInvoiceIdAsc(Integer idClient);
+
+    /**
+     * Shared filter of the spreadsheet list. The client and country lists are only applied when their
+     * flag is true (an empty IN list is not valid SQL, so callers pass a dummy id when the flag is false).
+     */
+    String SEARCH_FILTER = """
+            where (:filterClients = false or c.idClient in :clientIds)
+              and (:filterCountries = false or co.idCountry in :countryIds)
               and (:dateFrom is null or s.dateAdd >= :dateFrom)
               and (:dateTo is null or s.dateAdd < :dateTo)
               and (:statusCode is null or exists (
@@ -44,15 +44,29 @@ public interface SpreadsheetRepository extends JpaRepository<Spreadsheet, Intege
                     where latest.spreadsheet = s
                   )
               ))
-            order by s.dateAdd desc
-            """)
-        List<Spreadsheet> search(
-            @Param("clientName") String clientName,
+            """;
+
+    @Query(value = """
+            select s from Spreadsheet s
+            join fetch s.client c
+            join fetch c.country co
+            join fetch s.invoiceCurrency
+            left join fetch s.receivedCurrency
+            """ + SEARCH_FILTER + " order by s.dateAdd desc, s.idSpreadsheet desc",
+           countQuery = """
+            select count(s) from Spreadsheet s
+            join s.client c
+            join c.country co
+            """ + SEARCH_FILTER)
+    Page<Spreadsheet> search(
+            @Param("filterClients") boolean filterClients,
+            @Param("clientIds") List<Integer> clientIds,
+            @Param("filterCountries") boolean filterCountries,
+            @Param("countryIds") List<Integer> countryIds,
             @Param("statusCode") String statusCode,
-            @Param("minAmount") BigDecimal minAmount,
-            @Param("maxAmount") BigDecimal maxAmount,
             @Param("dateFrom") LocalDateTime dateFrom,
-            @Param("dateTo") LocalDateTime dateTo);
+            @Param("dateTo") LocalDateTime dateTo,
+            Pageable pageable);
 
     /** Charge client, pays et devises en une seule requête(évite le N+1). */
     @EntityGraph(attributePaths = {"client", "client.country", "invoiceCurrency", "receivedCurrency"})

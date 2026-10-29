@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/spreadsheet-layout :: head('Edit GP invoice')}"></head>
+<head th:replace="~{fragments/header :: head('Edit GP invoice')}"></head>
 <body>
-<nav th:replace="~{fragments/spreadsheet-layout :: navbar}"></nav>
+<nav th:replace="~{fragments/navbar :: nav}"></nav>
 
-<main class="page-container">
+<main class="page-container narrow">
 
     <div class="breadcrumb-custom">
         <i class="bi bi-house-door me-1"></i>
@@ -19,7 +19,6 @@
     <div class="page-header">
         <div>
             <h1 class="page-title">
-                <span class="title-icon"><i class="bi bi-pencil-square"></i></span>
                 Edit GP invoice <span th:text="${detail.gpId}">S005</span>
             </h1>
             <p class="page-description">The new amount applies to every spreadsheet linked to this GP invoice.</p>
@@ -34,7 +33,7 @@
             </h2>
         </div>
         <div class="table-responsive">
-            <table class="table">
+            <table class="table table-compact">
                 <thead>
                 <tr>
                     <th>Spreadsheet</th>
@@ -60,14 +59,11 @@
         </div>
     </section>
 
-    <section class="content-card">
-        <div class="card-toolbar">
-            <h2>GP invoice</h2>
-        </div>
-        <div class="card-body-custom">
-            <form th:action="@{/spreadsheets/view/{id}/details/{detailId}/update(id=${spreadsheet.idSpreadsheet}, detailId=${detail.idSpreadsheetDetails})}"
-                  th:object="${detailsForm}"
-                  method="post">
+    <section class="form-card">
+        <form th:action="@{/spreadsheets/view/{id}/details/{detailId}/update(id=${spreadsheet.idSpreadsheet}, detailId=${detail.idSpreadsheetDetails})}"
+              th:object="${detailsForm}"
+              method="post">
+            <div class="form-body">
                 <div class="form-grid">
                     <div>
                         <label for="amount" class="form-label">Amount</label>
@@ -83,19 +79,19 @@
                         </select>
                     </div>
                 </div>
-                <div class="mb-3">
-                    <label for="note" class="form-label">Note</label>
+                <div>
+                    <label for="note" class="form-label">Note <span class="optional-label">Optional</span></label>
                     <textarea id="note" class="form-control" rows="2" th:field="*{note}"></textarea>
                 </div>
-                <div class="footer-links">
-                    <button type="submit" class="btn btn-primary">
-                        <i class="bi bi-check-lg me-2"></i>Save
-                    </button>
-                    <a th:href="@{/spreadsheets/view/{id}(id=${spreadsheet.idSpreadsheet})}"
-                       class="btn btn-outline-secondary">Cancel</a>
-                </div>
-            </form>
-        </div>
+            </div>
+
+            <div class="form-footer">
+                <a th:href="@{/spreadsheets/view/{id}(id=${spreadsheet.idSpreadsheet})}" class="btn btn-light">Cancel</a>
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-check-lg me-2"></i>Save
+                </button>
+            </div>
+        </form>
     </section>
 </main>
 </body>

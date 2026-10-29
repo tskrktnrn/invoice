@@ -1,6 +1,7 @@
 package sa.datamine.invoice.dto;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -62,5 +63,22 @@ public class SpreadsheetMatchingDto {
 
     public boolean canAddSpreadsheet() {
         return gpTotal.compareTo(receivedTotal) > 0;
+    }
+
+    /** Number of categorical colours available; GP invoices beyond it share the neutral "other" colour. */
+    public static final int PALETTE_SIZE = 8;
+
+    /**
+     * Colour slot of a GP invoice: its position in creation order, so the colour follows the invoice
+     * and adding another GP invoice never repaints the existing ones. -1 means "other".
+     */
+    public int colorSlot(String gpId) {
+        int index = new ArrayList<>(gpAmounts.keySet()).indexOf(gpId);
+        return index >= 0 && index < PALETTE_SIZE ? index : -1;
+    }
+
+    public String colorClass(String gpId) {
+        int slot = colorSlot(gpId);
+        return slot < 0 ? "gp-other" : "gp-c" + slot;
     }
 }

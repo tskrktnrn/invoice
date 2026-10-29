@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/spreadsheet-layout :: head('Confirm GP change')}"></head>
+<head th:replace="~{fragments/header :: head('Confirm GP change')}"></head>
 <body>
-<nav th:replace="~{fragments/spreadsheet-layout :: navbar}"></nav>
+<nav th:replace="~{fragments/navbar :: nav}"></nav>
 
-<main class="page-container">
+<main class="page-container narrow">
 
     <div class="breadcrumb-custom">
         <i class="bi bi-house-door me-1"></i>
@@ -16,20 +16,13 @@
         <span class="text-dark fw-semibold">Confirm GP change</span>
     </div>
 
-    <div class="page-header">
-        <div>
-            <h1 class="page-title">
-                <span class="title-icon"><i class="bi bi-exclamation-triangle"></i></span>
-                GP invoice <span th:text="${impact.gpId}">S005</span> already exists
-            </h1>
-            <p class="page-description">
-                Linking it to <strong th:text="${spreadsheet.invoiceId}">INV-002</strong>
-                changes its amount from
-                <strong th:text="${#numbers.formatDecimal(impact.currentAmount, 1, 'COMMA', 2, 'POINT')}">1,000.00</strong>
-                to
-                <strong th:text="${#numbers.formatDecimal(impact.newAmount, 1, 'COMMA', 2, 'POINT')}">1,200.00</strong>.
-            </p>
-        </div>
+    <div class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle me-2"></i>
+        GP invoice <strong th:text="${impact.gpId}">S005</strong> already exists. Linking it to
+        <strong th:text="${spreadsheet.invoiceId}">INV-002</strong> changes its amount from
+        <strong th:text="${#numbers.formatDecimal(impact.currentAmount, 1, 'COMMA', 2, 'POINT')}">1,000.00</strong>
+        to
+        <strong th:text="${#numbers.formatDecimal(impact.newAmount, 1, 'COMMA', 2, 'POINT')}">1,200.00</strong>.
     </div>
 
     <section class="content-card">
@@ -40,7 +33,7 @@
             </h2>
         </div>
         <div class="table-responsive">
-            <table class="table">
+            <table class="table table-compact">
                 <thead>
                 <tr>
                     <th>Spreadsheet</th>
@@ -70,28 +63,25 @@
         </div>
     </section>
 
-    <section class="content-card">
-        <div class="card-toolbar">
-            <h2>Current situation</h2>
+    <div class="row g-3">
+        <div class="col-12 col-md-6">
+            <section class="content-card">
+                <div class="card-toolbar"><h2>Current situation</h2></div>
+                <dl th:replace="~{fragments/matching :: summary(${impact.before})}"></dl>
+            </section>
         </div>
-        <div class="card-body-custom">
-            <dl th:replace="~{fragments/matching :: summary(${impact.before})}"></dl>
+        <div class="col-12 col-md-6">
+            <section class="content-card">
+                <div class="card-toolbar"><h2>After the change</h2></div>
+                <dl th:replace="~{fragments/matching :: summary(${impact.after})}"></dl>
+            </section>
         </div>
-    </section>
-
-    <section class="content-card">
-        <div class="card-toolbar">
-            <h2>Situation after the change</h2>
-        </div>
-        <div class="card-body-custom">
-            <dl th:replace="~{fragments/matching :: summary(${impact.after})}"></dl>
-        </div>
-    </section>
+    </div>
 
     <form th:action="@{/spreadsheets/view/{id}/details(id=${spreadsheet.idSpreadsheet})}"
           th:object="${detailsForm}"
           method="post"
-          class="footer-links">
+          class="header-actions">
         <input type="hidden" th:field="*{gpId}">
         <input type="hidden" th:field="*{amount}">
         <input type="hidden" th:field="*{currencyId}">
@@ -100,8 +90,7 @@
         <button type="submit" class="btn btn-primary">
             <i class="bi bi-check-lg me-2"></i>Confirm
         </button>
-        <a th:href="@{/spreadsheets/view/{id}(id=${spreadsheet.idSpreadsheet})}"
-           class="btn btn-outline-secondary">Cancel</a>
+        <a th:href="@{/spreadsheets/view/{id}(id=${spreadsheet.idSpreadsheet})}" class="btn btn-light">Cancel</a>
     </form>
 </main>
 </body>

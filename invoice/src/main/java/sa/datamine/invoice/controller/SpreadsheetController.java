@@ -1,12 +1,17 @@
 package sa.datamine.invoice.controller;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Controller;
+import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.ui.Model;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
@@ -23,11 +28,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 import lombok.RequiredArgsConstructor;
+import sa.datamine.invoice.dto.ActiveFilterDto;
 import sa.datamine.invoice.dto.SpreadsheetDetailsFormDto;
 import sa.datamine.invoice.dto.SpreadsheetFormDto;
 import sa.datamine.invoice.dto.SpreadsheetLinkFormDto;
 import sa.datamine.invoice.dto.SpreadsheetMatchingDto;
+import sa.datamine.invoice.entity.Client;
+import sa.datamine.invoice.entity.Country;
 import sa.datamine.invoice.entity.Spreadsheet;
+import sa.datamine.invoice.entity.SpreadsheetStatus;
 import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.ClientService;
 import sa.datamine.invoice.service.CurrencyService;
@@ -48,19 +57,22 @@ public class SpreadsheetController {
 
     @GetMapping
         public String list(
-                        @RequestParam(required = false) String clientName,
+                        @RequestParam(required = false) List<Integer> clientIds,
+                        @RequestParam(required = false) List<Integer> countryIds,
                         @RequestParam(required = false) String statusCode,
-                        @RequestParam(required = false) BigDecimal minAmount,
-                        @RequestParam(required = false) BigDecimal maxAmount,
                         @RequestParam(required = false) LocalDate dateFrom,
                         @RequestParam(required = false) LocalDate dateTo,
+                        @RequestParam(defaultValue = "0") int page,
                         Model model) {
 
-                var spreadsheets = spreadsheetService.search(
-                                clientName, statusCode, minAmount, maxAmount,
+                Page<Spreadsheet> result = spreadsheetService.search(
+                                clientIds, countryIds, statusCode,
                                 dateFrom == null ? null : dateFrom.atStartOfDay(),
-                                dateTo == null ? null : dateTo.plusDays(1).atStartOfDay());
+                                dateTo == null ? null : dateTo.plusDays(1).atStartOfDay(),
+                                page);
+                var spreadsheets = result.getContent();
 
+        model.addAttribute("page", result);
         model.addAttribute(
                 "spreadsheets",
                 spreadsheets
@@ -69,15 +81,80 @@ public class SpreadsheetController {
                 spreadsheetService.findLatestHistoryBySpreadsheet(spreadsheets));
         model.addAttribute("attachmentsBySpreadsheet",
                 spreadsheetService.findAttachmentsBySpreadsheet(spreadsheets));
-        model.addAttribute("statuses", spreadsheetService.findStatuses());
-        model.addAttribute("clientName", clientName);
+        var statuses = spreadsheetService.findStatuses();
+        var clients = clientService.findAll();
+        var countries = clientService.getCountries();
+
+        model.addAttribute("statuses", statuses);
+        model.addAttribute("clients", clients);
+        model.addAttribute("countries", countries);
+        model.addAttribute("selectedClientIds", clientIds == null ? List.of() : clientIds);
+        model.addAttribute("selectedCountryIds", countryIds == null ? List.of() : countryIds);
         model.addAttribute("statusCode", statusCode);
-        model.addAttribute("minAmount", minAmount);
-        model.addAttribute("maxAmount", maxAmount);
         model.addAttribute("dateFrom", dateFrom);
         model.addAttribute("dateTo", dateTo);
 
+        // Pager links keep the active filters: everything except the page number.
+        String base = listUrl(clientIds, countryIds, statusCode, dateFrom, dateTo);
+        model.addAttribute("pageBase", base + (base.contains("?") ? "&" : "?"));
+
+        // One removable chip per active filter.
+        List<ActiveFilterDto> activeFilters = new ArrayList<>();
+        for (Client client : clients) {
+            if (clientIds != null && clientIds.contains(client.getIdClient())) {
+                List<Integer> rest = new ArrayList<>(clientIds);
+                rest.remove(client.getIdClient());
+                activeFilters.add(new ActiveFilterDto("Client: " + client.getName(),
+                        listUrl(rest, countryIds, statusCode, dateFrom, dateTo)));
+            }
+        }
+        for (Country country : countries) {
+            if (countryIds != null && countryIds.contains(country.getIdCountry())) {
+                List<Integer> rest = new ArrayList<>(countryIds);
+                rest.remove(country.getIdCountry());
+                activeFilters.add(new ActiveFilterDto("Country: " + country.getName(),
+                        listUrl(clientIds, rest, statusCode, dateFrom, dateTo)));
+            }
+        }
+        for (SpreadsheetStatus status : statuses) {
+            if (status.getCode().equals(statusCode)) {
+                activeFilters.add(new ActiveFilterDto("Status: " + status.getValue(),
+                        listUrl(clientIds, countryIds, null, dateFrom, dateTo)));
+            }
+        }
+        if (dateFrom != null) {
+            activeFilters.add(new ActiveFilterDto("Date min: " + dateFrom,
+                    listUrl(clientIds, countryIds, statusCode, null, dateTo)));
+        }
+        if (dateTo != null) {
+            activeFilters.add(new ActiveFilterDto("Date max: " + dateTo,
+                    listUrl(clientIds, countryIds, statusCode, dateFrom, null)));
+        }
+        model.addAttribute("activeFilters", activeFilters);
+
         return "spreadsheet/list";
+    }
+
+    /** URL of the spreadsheet list with the given filters (and no page number). */
+    private String listUrl(List<Integer> clientIds, List<Integer> countryIds, String statusCode,
+            LocalDate dateFrom, LocalDate dateTo) {
+        UriComponentsBuilder uri = UriComponentsBuilder.fromPath("/spreadsheets");
+        if (clientIds != null && !clientIds.isEmpty()) {
+            uri.queryParam("clientIds", clientIds);
+        }
+        if (countryIds != null && !countryIds.isEmpty()) {
+            uri.queryParam("countryIds", countryIds);
+        }
+        if (statusCode != null && !statusCode.isBlank()) {
+            uri.queryParam("statusCode", statusCode);
+        }
+        if (dateFrom != null) {
+            uri.queryParam("dateFrom", dateFrom);
+        }
+        if (dateTo != null) {
+            uri.queryParam("dateTo", dateTo);
+        }
+        return uri.build().encode().toUriString();
     }
 
         @GetMapping("/attachments/{id}")
@@ -110,7 +187,7 @@ public class SpreadsheetController {
     public String create(Model model) {
 
         SpreadsheetFormDto form = new SpreadsheetFormDto();
-        form.setInvoiceCurrencyId(currencyService.findUsd().getIdCurrency());
+        form.setDateAdd(LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES));
 
         model.addAttribute(
                 "spreadsheet",
@@ -139,7 +216,11 @@ public class SpreadsheetController {
     }
 
         @GetMapping("/view/{id}")
-        public String view(@PathVariable Integer id, Model model) {
+        public String view(
+                        @PathVariable Integer id,
+                        @RequestParam(defaultValue = "0") int gpPage,
+                        @RequestParam(defaultValue = "0") int historyPage,
+                        Model model) {
                 Spreadsheet spreadsheet = spreadsheetService.findById(id);
                 SpreadsheetMatchingDto matching = matchingService.loadGroup(id);
 
@@ -148,9 +229,16 @@ public class SpreadsheetController {
                         detailsForm.setCurrencyId(spreadsheet.getReceivedCurrency().getIdCurrency());
                 }
 
+                var gpLinks = matchingService.findLinksPage(matching, gpPage);
+                var histories = matchingService.findHistoryPage(id, historyPage);
+
                 model.addAttribute("spreadsheet", spreadsheet);
                 model.addAttribute("matching", matching);
-                model.addAttribute("histories", matchingService.findHistory(id));
+                model.addAttribute("gpLinks", gpLinks);
+                model.addAttribute("histories", histories);
+                // Each pager keeps the page of the other table.
+                model.addAttribute("gpPageBase", "/spreadsheets/view/" + id + "?historyPage=" + histories.getNumber() + "&");
+                model.addAttribute("historyPageBase", "/spreadsheets/view/" + id + "?gpPage=" + gpLinks.getNumber() + "&");
                 model.addAttribute("attachments", spreadsheetService.findAttachments(id));
                 model.addAttribute("linkCandidates", detailsService.findLinkCandidates(spreadsheet, matching));
                 model.addAttribute("currencies", currencyService.findAll());
@@ -178,7 +266,6 @@ public class SpreadsheetController {
                 form.setDescription(spreadsheet.getDescription());
                 form.setInvoiceId(spreadsheet.getInvoiceId());
                 form.setInvoiceAmount(spreadsheet.getInvoiceAmount());
-                form.setInvoiceCurrencyId(spreadsheet.getInvoiceCurrency().getIdCurrency());
                 form.setReceivedAmount(spreadsheet.getReceivedAmount());
                 if (spreadsheet.getReceivedCurrency() != null) {
                         form.setReceivedCurrencyId(spreadsheet.getReceivedCurrency().getIdCurrency());
@@ -207,6 +294,12 @@ public class SpreadsheetController {
         model.addAttribute(
                 "currencies",
                 currencyService.findAll()
+        );
+
+        // Shown read-only: the invoice currency itself is set by SpreadsheetService.
+        model.addAttribute(
+                "invoiceCurrency",
+                currencyService.findUsd()
         );
     }
 }

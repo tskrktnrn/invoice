@@ -2,58 +2,68 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 
-<!-- Status badge, coloured by status code. -->
+<!-- Status badge: same neutral look for every status. -->
 <span th:fragment="statusBadge(status)"
       class="status-badge"
-      th:classappend="${status.code == 'PARTIAL'} ? 'status-partial'
-                       : (${status.code == 'COMPLETED'} ? '' : 'status-not-matched')"
       th:text="${status.value}">Not matched</span>
 
-<!-- Totals and situation of a matching group (bank spreadsheets <-> GP invoices). -->
-<dl th:fragment="summary(matching)" class="stat-grid">
-    <div class="stat-card">
-        <dt>Status</dt>
-        <dd><span th:replace="~{fragments/matching :: statusBadge(${matching.status})}"></span></dd>
-    </div>
+<!-- GP invoice id with its colour (cssClass comes from matching.colorClass(gpId)). -->
+<span th:fragment="gpChip(gpId, cssClass)" class="gp-chip" th:classappend="${cssClass}">
+    <i class="gp-dot"></i><span th:text="${gpId}">S005</span>
+</span>
 
-    <div class="stat-card">
-        <dt>Total received</dt>
-        <dd class="received-amount"
-            th:text="${#numbers.formatDecimal(matching.receivedTotal, 1, 'COMMA', 2, 'POINT')}">0.00</dd>
-    </div>
+<!--
+  Matching of a group (bank spreadsheets and GP invoices): stat tiles with the status, the received total
+  and what is still to allocate or to cover.
+-->
+<div th:fragment="summary(matching)" class="viz">
 
-    <div class="stat-card">
-        <dt>Total GP invoices</dt>
-        <dd th:text="${#numbers.formatDecimal(matching.gpTotal, 1, 'COMMA', 2, 'POINT')}">0.00</dd>
-    </div>
-
-    <div class="stat-card" th:if="${!matching.hasDetails()}">
-        <dt>Situation</dt>
-        <dd class="no-description">No GP invoice linked yet</dd>
-    </div>
-
-    <th:block th:if="${matching.hasDetails() and matching.canAddGp()}">
-        <div class="stat-card">
-            <dt>Allocated</dt>
-            <dd th:text="${#numbers.formatDecimal(matching.gpTotal, 1, 'COMMA', 2, 'POINT')}">0.00</dd>
+    <div class="viz-tiles">
+        <div class="viz-tile">
+            <div class="viz-tile-label">Status</div>
+            <div class="viz-tile-value is-text">
+                <span th:replace="~{fragments/matching :: statusBadge(${matching.status})}"></span>
+            </div>
         </div>
-        <div class="stat-card stat-warning">
-            <dt>Unallocated</dt>
-            <dd th:text="${#numbers.formatDecimal(matching.unallocated, 1, 'COMMA', 2, 'POINT')}">0.00</dd>
+
+        <div class="viz-tile">
+            <div class="viz-tile-label">Total received</div>
+            <div class="viz-tile-value"
+                 th:text="${#numbers.formatDecimal(matching.receivedTotal, 1, 'COMMA', 2, 'POINT')}">0.00</div>
         </div>
-    </th:block>
 
-    <div class="stat-card stat-warning" th:if="${matching.canAddSpreadsheet()}">
-        <dt>Remaining to cover</dt>
-        <dd th:text="${#numbers.formatDecimal(matching.remaining, 1, 'COMMA', 2, 'POINT')}">0.00</dd>
+        <div class="viz-tile" th:if="${!matching.hasDetails()}">
+            <div class="viz-tile-label">Situation</div>
+            <div class="viz-tile-value is-text">No GP invoice linked yet</div>
+        </div>
+
+        <th:block th:if="${matching.hasDetails() and matching.canAddGp()}">
+            <div class="viz-tile">
+                <div class="viz-tile-label">Allocated</div>
+                <div class="viz-tile-value"
+                     th:text="${#numbers.formatDecimal(matching.gpTotal, 1, 'COMMA', 2, 'POINT')}">0.00</div>
+            </div>
+            <div class="viz-tile">
+                <div class="viz-tile-label">Unallocated</div>
+                <div class="viz-tile-value"
+                     th:text="${#numbers.formatDecimal(matching.unallocated, 1, 'COMMA', 2, 'POINT')}">0.00</div>
+            </div>
+        </th:block>
+
+        <div class="viz-tile" th:if="${matching.canAddSpreadsheet()}">
+            <div class="viz-tile-label">Remaining to cover</div>
+            <div class="viz-tile-value"
+                 th:text="${#numbers.formatDecimal(matching.remaining, 1, 'COMMA', 2, 'POINT')}">0.00</div>
+        </div>
+
+        <div class="viz-tile"
+             th:if="${matching.hasDetails() and !matching.canAddGp() and !matching.canAddSpreadsheet()}">
+            <div class="viz-tile-label">Situation</div>
+            <div class="viz-tile-value is-text">Fully matched</div>
+        </div>
     </div>
 
-    <div class="stat-card stat-success"
-         th:if="${matching.hasDetails() and !matching.canAddGp() and !matching.canAddSpreadsheet()}">
-        <dt>Situation</dt>
-        <dd>Fully matched</dd>
-    </div>
-</dl>
+</div>
 
 </body>
 </html>

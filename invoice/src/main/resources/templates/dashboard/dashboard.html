@@ -3,10 +3,47 @@
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:replace="~{fragments/header :: head('Dashboard')}"></head>
 <body>
-<nav th:replace="~{fragments/navbar}"></nav>
+<nav th:replace="~{fragments/navbar :: nav}"></nav>
 
-<main>
-    <h1>Hello <span sec:authentication="principal.displayName">Name</span></h1>
+<main class="page-container">
+    <header class="hero">
+        <div class="eyebrow">Dashboard</div>
+        <h1>Hello <span sec:authentication="principal.displayName">Name</span></h1>
+        <p>Pick up where you left off.</p>
+    </header>
+
+    <div class="row g-3">
+        <div class="col-12 col-md-6 col-lg-4">
+            <a class="link-card" th:href="@{/spreadsheets}">
+                <span class="link-icon"><i class="bi bi-receipt-cutoff"></i></span>
+                <span>
+                    <h2>Spreadsheets</h2>
+                    <p>Bank payments and their matching with GP invoices.</p>
+                </span>
+                <i class="bi bi-arrow-up-right link-arrow"></i>
+            </a>
+        </div>
+        <div class="col-12 col-md-6 col-lg-4">
+            <a class="link-card" th:href="@{/clients}">
+                <span class="link-icon"><i class="bi bi-people"></i></span>
+                <span>
+                    <h2>Clients</h2>
+                    <p>Browse and manage your client list.</p>
+                </span>
+                <i class="bi bi-arrow-up-right link-arrow"></i>
+            </a>
+        </div>
+        <div class="col-12 col-md-6 col-lg-4">
+            <a class="link-card" th:href="@{/currencies}">
+                <span class="link-icon"><i class="bi bi-currency-dollar"></i></span>
+                <span>
+                    <h2>Currencies</h2>
+                    <p>Currencies used on invoices.</p>
+                </span>
+                <i class="bi bi-arrow-up-right link-arrow"></i>
+            </a>
+        </div>
+    </div>
 </main>
 </body>
 </html>

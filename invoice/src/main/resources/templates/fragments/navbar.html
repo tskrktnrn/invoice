@@ -2,25 +2,32 @@
 <html xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <body>
-<nav>
-    <div sec:authorize="isAuthenticated()">
-        <a th:href="@{/clients}">Client</a>
-        <a th:href="@{/spreadsheets}">Spreadsheet</a>
+<nav class="app-nav">
+    <div class="nav-inner">
+        <a class="brand" th:href="@{/}">
+            <i class="bi bi-grid-1x2-fill me-2"></i>Invoice Manager
+        </a>
 
-        <dl>
-            <dt>Name</dt>
-            <dd sec:authentication="principal.displayName">Name</dd>
-            <dt>Email</dt>
-            <dd sec:authentication="principal.email">email@example.com</dd>
-        </dl>
+        <div class="nav-links" sec:authorize="isAuthenticated()">
+            <a th:href="@{/spreadsheets}">Spreadsheets</a>
+            <a th:href="@{/clients}">Clients</a>
+            <a th:href="@{/currencies}">Currencies</a>
+        </div>
 
-        <form th:action="@{/logout}" method="post">
-            <button type="submit">Log Out</button>
-        </form>
-    </div>
-    <div sec:authorize="isAnonymous()">
-        <a th:href="@{/login}">Log In</a>
-        <a th:href="@{/register}">Register</a>
+        <div class="nav-user" sec:authorize="isAuthenticated()">
+            <span>
+                <i class="bi bi-person-circle me-1"></i>
+                <span sec:authentication="principal.displayName">Name</span>
+            </span>
+            <form th:action="@{/logout}" method="post">
+                <button type="submit">Log Out</button>
+            </form>
+        </div>
+
+        <div class="nav-user" sec:authorize="isAnonymous()">
+            <a th:href="@{/login}">Log In</a>
+            <a th:href="@{/register}">Register</a>
+        </div>
     </div>
 </nav>
 </body>

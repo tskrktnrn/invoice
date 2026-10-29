@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +41,9 @@ public class SpreadsheetMatchingService {
     public static final String NOT_MATCHED = "NOT MATCHED";
     public static final String PARTIAL = "PARTIAL";
     public static final String COMPLETED = "COMPLETED";
+
+    /** Rows per page of the GP links and history tables of the spreadsheet view. */
+    public static final int TABLE_PAGE_SIZE = 5;
 
     private static final String LINKED_CHANGE_NOTE = "Status recalculated after a change on a linked spreadsheet";
 
@@ -120,9 +124,18 @@ public class SpreadsheetMatchingService {
                 .orElseThrow(() -> new IllegalStateException("Spreadsheet status not found: " + code));
     }
 
-    public List<SpreadsheetHistory> findHistory(Integer idSpreadsheet) {
-        return historyRepository.findBySpreadsheet_IdSpreadsheetOrderByDateAddDescIdSpreadsheetHistoryDesc(
-                idSpreadsheet);
+    /** One page of the history of a spreadsheet, newest first. */
+    @Transactional(readOnly = true)
+    public Page<SpreadsheetHistory> findHistoryPage(Integer idSpreadsheet, int page) {
+        return PageSupport.query(page, TABLE_PAGE_SIZE,
+                pageable -> historyRepository
+                        .findBySpreadsheet_IdSpreadsheetOrderByDateAddDescIdSpreadsheetHistoryDesc(
+                                idSpreadsheet, pageable));
+    }
+
+    /** One page of the GP invoice links of a matching group. */
+    public Page<SpreadsheetDetails> findLinksPage(SpreadsheetMatchingDto group, int page) {
+        return PageSupport.of(group.getDetails(), page, TABLE_PAGE_SIZE);
     }
 
     /**

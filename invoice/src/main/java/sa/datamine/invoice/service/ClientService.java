@@ -2,6 +2,7 @@ package sa.datamine.invoice.service;
 
 import java.util.List;
 
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
@@ -14,11 +15,21 @@ import sa.datamine.invoice.repository.CountryRepository;
 @RequiredArgsConstructor
 public class ClientService {
 
+    /** Rows per page of the client list. */
+    public static final int LIST_PAGE_SIZE = 10;
+
     private final ClientRepository clientRepository;
     private final CountryRepository countryRepository;
 
     public List<Client> findAll() {
         return clientRepository.findAll();
+    }
+
+    /** One page of clients whose name contains the search text (empty search = all clients). */
+    public Page<Client> findPage(String search, int page) {
+        String text = search == null ? "" : search.trim();
+        return PageSupport.query(page, LIST_PAGE_SIZE,
+                pageable -> clientRepository.findByNameContainingIgnoreCaseOrderByNameAsc(text, pageable));
     }
 
     public Client findById(Integer id) {
