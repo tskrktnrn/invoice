@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -32,7 +33,10 @@ public class SecurityConfig {
                 .usernameParameter("email")
                 .passwordParameter("password")
                 .defaultSuccessUrl("/dashboard", false)
-                .failureUrl("/login?error")
+                // An inactive account (DisabledException) gets its own message; anything else is "incorrect".
+                .failureHandler((request, response, exception) -> response.sendRedirect(
+                        request.getContextPath()
+                                + (exception instanceof DisabledException ? "/login?unavailable" : "/login?error")))
                 .permitAll()
             )
             .logout(logout -> logout

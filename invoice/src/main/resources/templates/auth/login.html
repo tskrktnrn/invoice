@@ -12,6 +12,9 @@
         <div class="notice notice-error" th:if="${param.error}">
             Email or password incorrect.
         </div>
+        <div class="notice notice-error" th:if="${param.unavailable}">
+            Unavailable account.
+        </div>
         <div class="notice notice-ok" th:if="${param.logout}">
             You are disconnected.
         </div>
