@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('Audit Logs')}"></head>
+<body>
+<div th:replace="~{fragments/navbar :: *}"></div>
+<main class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1>Audit Logs</h1>
+        <div id="statistics" class="text-muted small"></div>
+    </div>
+    <form id="filters" class="row g-2 mb-3">
+        <div class="col-md-2"><input class="form-control" name="username" placeholder="Username"></div>
+        <div class="col-md-2"><select class="form-select" name="action"><option value="">All actions</option><option th:each="value : ${actions}" th:value="${value}" th:text="${value}"></option></select></div>
+        <div class="col-md-2"><select class="form-select" name="entity"><option value="">All modules</option><option th:each="value : ${entities}" th:value="${value}" th:text="${value}"></option></select></div>
+        <div class="col-md-1"><select class="form-select" name="status"><option value="">Status</option><option>SUCCESS</option><option>FAILURE</option></select></div>
+        <div class="col-md-2"><input class="form-control" name="ip" placeholder="IP address"></div>
+        <div class="col-md-1"><input class="form-control" type="date" name="from"></div>
+        <div class="col-md-1"><input class="form-control" type="date" name="to"></div>
+        <div class="col-md-1"><button class="btn btn-primary w-100" type="submit">Search</button></div>
+    </form>
+    <div id="error" class="alert alert-danger d-none"></div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle"><thead><tr><th>Date</th><th>User</th><th>Action</th><th>Module</th><th>Record</th><th>Description</th><th>IP</th><th>Status</th></tr></thead>
+            <tbody id="rows"><tr><td colspan="8" class="text-center">Loading...</td></tr></tbody>
+        </table>
+    </div>
+    <section id="details" class="card d-none mt-4">
+        <div class="card-header">Audit details</div>
+        <div class="card-body">
+            <p id="detailSummary"></p>
+            <pre id="detailValues" class="bg-light p-3"></pre>
+        </div>
+    </section>
+    <div class="d-flex justify-content-between"><button id="previous" class="btn btn-outline-secondary">Previous</button><span id="page"></span><button id="next" class="btn btn-outline-secondary">Next</button></div>
+</main>
+<script>
+(() => {
+  const form = document.getElementById('filters'), rows = document.getElementById('rows');
+  let current = 0, last;
+  const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  async function load(page = 0) {
+    current = page; const params = new URLSearchParams(new FormData(form)); params.set('page', page);
+    [...params].forEach(([key, value]) => { if (!value) params.delete(key); });
+    try {
+      const response = await fetch('/api/audit-logs?' + params); if (!response.ok) throw new Error('Could not load audit logs');
+      last = await response.json(); rows.innerHTML = last.content.length ? last.content.map(item =>
+        `<tr data-id="${item.id}"><td>${escapeHtml(item.timestamp)}</td><td>${escapeHtml(item.username || 'Anonymous')}</td><td><span class="badge text-bg-secondary">${escapeHtml(item.action)}</span></td><td>${escapeHtml(item.entityName)}</td><td>${escapeHtml(item.entityId)}</td><td>${escapeHtml(item.description)}</td><td>${escapeHtml(item.ipAddress)}</td><td><span class="badge text-bg-${item.status === 'SUCCESS' ? 'success' : 'danger'}">${escapeHtml(item.status)}</span></td></tr>`).join('') : '<tr><td colspan="8" class="text-center">No audit records found.</td></tr>';
+      document.getElementById('page').textContent = `Page ${last.number + 1} of ${Math.max(last.totalPages, 1)}`;
+      document.getElementById('previous').disabled = last.first; document.getElementById('next').disabled = last.last;
+    } catch (error) { document.getElementById('error').textContent = error.message; document.getElementById('error').classList.remove('d-none'); }
+  }
+  form.addEventListener('submit', event => { event.preventDefault(); load(0); });
+  rows.addEventListener('click', async event => {
+    const row = event.target.closest('tr[data-id]'); if (!row) return;
+    const response = await fetch('/api/audit-logs/' + row.dataset.id); if (!response.ok) return;
+    const item = await response.json();
+    document.getElementById('details').classList.remove('d-none');
+    document.getElementById('detailSummary').textContent = `${item.description} | ${item.username || 'Anonymous'} | ${item.timestamp} | ${item.ipAddress || ''} | ${item.userAgent || ''}`;
+    document.getElementById('detailValues').textContent = JSON.stringify({oldValues: item.oldValues ? JSON.parse(item.oldValues) : null, newValues: item.newValues ? JSON.parse(item.newValues) : null, additionalData: item.additionalData ? JSON.parse(item.additionalData) : null}, null, 2);
+  });
+  document.getElementById('previous').onclick = () => { if (last && !last.first) load(current - 1); };
+  document.getElementById('next').onclick = () => { if (last && !last.last) load(current + 1); };
+  fetch('/api/audit-logs/statistics').then(response => response.json()).then(data => document.getElementById('statistics').textContent = `Total: ${data.total} | Success: ${data.successful} | Failed: ${data.failed} | Today: ${data.today}`);
+  load();
+})();
+</script>
+</body>
+</html>

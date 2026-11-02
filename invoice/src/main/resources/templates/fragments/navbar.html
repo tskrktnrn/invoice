@@ -12,6 +12,7 @@
             <a th:href="@{/spreadsheets}">Spreadsheets</a>
             <a th:href="@{/clients}">Clients</a>
             <a th:href="@{/currencies}">Currencies</a>
+            <a sec:authorize="hasRole('ADMINISTRATOR')" th:href="@{/audit-logs}">Audit Logs</a>
             <a th:href="@{/users}" sec:authorize="hasRole('ADMINISTRATOR')">Users</a>
         </div>
 

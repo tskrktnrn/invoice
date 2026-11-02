@@ -1,0 +1,110 @@
+package sa.datamine.invoice.service;
+
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.Map;
+
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+
+import sa.datamine.invoice.entity.AuditLog;
+import sa.datamine.invoice.repository.AuditLogRepository;
+import sa.datamine.invoice.security.CustomUserDetails;
+
+@Service
+@RequiredArgsConstructor
+public class AuditService {
+    private final AuditLogRepository repository;
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void record(String action, String entityName, Object entityId, String description,
+                       Object oldValues, Object newValues, String status, Map<String, ?> additionalData) {
+        AuditLog log = new AuditLog();
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.isAuthenticated()
+                && authentication.getPrincipal() instanceof CustomUserDetails principal) {
+            log.setUserId(principal.getId());
+            log.setUsername(principal.getUsername());
+        } else if (authentication != null && authentication.isAuthenticated()
+                && authentication.getPrincipal() instanceof String principal) {
+            log.setUsername(principal);
+        }
+        HttpServletRequest request = currentRequest();
+        log.setAction(action);
+        log.setEntityName(entityName);
+        log.setEntityId(entityId == null ? null : String.valueOf(entityId));
+        log.setDescription(description);
+        log.setOldValues(toJson(sanitize(oldValues)));
+        log.setNewValues(toJson(sanitize(newValues)));
+        log.setAdditionalData(toJson(sanitize(additionalData)));
+        log.setIpAddress(request == null ? null : clientIp(request));
+        log.setUserAgent(request == null ? null : truncate(request.getHeader("User-Agent"), 1000));
+        log.setTimestamp(LocalDateTime.now(ZoneOffset.UTC));
+        log.setStatus(status);
+        repository.saveAndFlush(log);
+    }
+
+    private Object sanitize(Object value) {
+        if (value == null) return null;
+        if (value instanceof Map<?, ?> map) {
+            java.util.Map<String, Object> safe = new java.util.LinkedHashMap<>();
+            map.forEach((key, item) -> {
+                String name = String.valueOf(key).toLowerCase();
+                if (!name.contains("password") && !name.contains("token")
+                        && !name.contains("secret") && !name.contains("credential")) {
+                    safe.put(String.valueOf(key), sanitize(item));
+                }
+            });
+            return safe;
+        }
+        return value;
+    }
+
+    private String toJson(Object value) {
+        if (value == null) return null;
+        return json(value);
+    }
+
+    private String json(Object value) {
+        if (value == null) return null;
+        if (value instanceof Map<?, ?> map) {
+            return map.entrySet().stream()
+                    .map(entry -> quote(String.valueOf(entry.getKey())) + ":" + json(entry.getValue()))
+                    .collect(java.util.stream.Collectors.joining(",", "{", "}"));
+        }
+        if (value instanceof Iterable<?> values) {
+            return java.util.stream.StreamSupport.stream(values.spliterator(), false)
+                    .map(this::json).collect(java.util.stream.Collectors.joining(",", "[", "]"));
+        }
+        if (value instanceof Number || value instanceof Boolean) return String.valueOf(value);
+        return quote(String.valueOf(value));
+    }
+
+    private String quote(String value) {
+        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"")
+                .replace("\r", "\\r").replace("\n", "\\n") + "\"";
+    }
+
+    private HttpServletRequest currentRequest() {
+        var attributes = RequestContextHolder.getRequestAttributes();
+        return attributes instanceof ServletRequestAttributes servletAttributes
+                ? servletAttributes.getRequest() : null;
+    }
+
+    private String clientIp(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        return truncate(forwarded == null || forwarded.isBlank() ? request.getRemoteAddr()
+                : forwarded.split(",")[0].trim(), 100);
+    }
+
+    private String truncate(String value, int length) {
+        return value == null ? null : value.substring(0, Math.min(value.length(), length));
+    }
+}

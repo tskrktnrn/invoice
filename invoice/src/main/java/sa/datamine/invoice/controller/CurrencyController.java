@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.entity.Currency;
 import sa.datamine.invoice.service.CurrencyService;
+import sa.datamine.invoice.service.AuditService;
+import sa.datamine.invoice.service.AuditSnapshot;
 
 @Controller
 @RequestMapping("/currencies")
@@ -19,6 +21,7 @@ import sa.datamine.invoice.service.CurrencyService;
 public class CurrencyController {
 
     private final CurrencyService currencyService;
+    private final AuditService auditService;
 
     @GetMapping
     public String list(@RequestParam(defaultValue = "0") int page, Model model) {
@@ -44,13 +47,20 @@ public class CurrencyController {
 
     @PostMapping("/save")
     public String save(@ModelAttribute Currency currency) {
-        currencyService.save(currency);
+        boolean creating = currency.getIdCurrency() == null;
+        Currency old = creating ? null : currencyService.findById(currency.getIdCurrency());
+        Currency saved = currencyService.save(currency);
+        auditService.record(creating ? "CREATE" : "UPDATE", "Currency", saved.getIdCurrency(),
+                creating ? "Currency created" : "Currency updated",
+                old == null ? null : AuditSnapshot.currency(old), AuditSnapshot.currency(saved), "SUCCESS", null);
         return "redirect:/currencies";
     }
 
     @GetMapping("/delete/{id}")
     public String delete(@PathVariable Integer id) {
+        Currency old = currencyService.findById(id);
         currencyService.delete(id);
+        auditService.record("DELETE", "Currency", id, "Currency deleted", AuditSnapshot.currency(old), null, "SUCCESS", null);
         return "redirect:/currencies";
     }
 }

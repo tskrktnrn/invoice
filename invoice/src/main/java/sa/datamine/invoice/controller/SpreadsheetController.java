@@ -41,6 +41,8 @@ import sa.datamine.invoice.service.ClientService;
 import sa.datamine.invoice.service.CurrencyService;
 import sa.datamine.invoice.service.SpreadsheetMatchingService;
 import sa.datamine.invoice.service.SpreadsheetService;
+import sa.datamine.invoice.service.AuditService;
+import sa.datamine.invoice.service.AuditSnapshot;
 
 @Controller
 @RequestMapping("/spreadsheets")
@@ -51,6 +53,7 @@ public class SpreadsheetController {
     private final ClientService clientService;
     private final CurrencyService currencyService;
     private final SpreadsheetMatchingService matchingService;
+    private final AuditService auditService;
 
     @GetMapping
         public String list(
@@ -219,6 +222,8 @@ public class SpreadsheetController {
                         @RequestParam(defaultValue = "0") int historyPage,
                         Model model) {
                 Spreadsheet spreadsheet = spreadsheetService.findById(id);
+                auditService.record("VIEW", "Spreadsheet", id, "Spreadsheet viewed",
+                        null, null, "SUCCESS", java.util.Map.of("sensitive", true));
                 SpreadsheetMatchingDto matching = matchingService.loadGroup(id);
 
                 SpreadsheetDetailsFormDto detailsForm = new SpreadsheetDetailsFormDto();
@@ -248,7 +253,12 @@ public class SpreadsheetController {
             @AuthenticationPrincipal CustomUserDetails principal
     ) {
 
-        spreadsheetService.save(spreadsheet, principal.getId());
+        boolean creating = spreadsheet.getIdSpreadsheet() == null;
+        Spreadsheet old = creating ? null : spreadsheetService.findById(spreadsheet.getIdSpreadsheet());
+        Spreadsheet saved = spreadsheetService.save(spreadsheet, principal.getId());
+        auditService.record(creating ? "CREATE" : "UPDATE", "Spreadsheet", saved.getIdSpreadsheet(),
+                creating ? "Spreadsheet created" : "Spreadsheet updated",
+                old == null ? null : AuditSnapshot.spreadsheet(old), AuditSnapshot.spreadsheet(saved), "SUCCESS", null);
 
         return "redirect:/spreadsheets";
     }
@@ -274,7 +284,10 @@ public class SpreadsheetController {
             @AuthenticationPrincipal CustomUserDetails principal
     ) {
 
+        Spreadsheet old = spreadsheetService.findById(id);
         spreadsheetService.delete(id, principal.getId());
+        auditService.record("DELETE", "Spreadsheet", id, "Spreadsheet deleted",
+                AuditSnapshot.spreadsheet(old), null, "SUCCESS", null);
 
         return "redirect:/spreadsheets";
     }
