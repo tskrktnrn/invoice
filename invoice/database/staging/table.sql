@@ -1,4 +1,4 @@
-USE [invoice_db];
+USE [db_invoice];
 GO
 
 SET NOCOUNT ON;
@@ -44,6 +44,31 @@ BEGIN
 END;
 GO
 
+IF OBJECT_ID(N'dbo.role', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.role (
+        id_role    INT IDENTITY(1,1) NOT NULL,
+        code       NVARCHAR(30)      NOT NULL,   -- the application authorises by this code
+        value      NVARCHAR(100)     NOT NULL,
+        role_level INT               NOT NULL,   -- the higher, the more privileges
+        CONSTRAINT PK_role PRIMARY KEY CLUSTERED (id_role),
+        CONSTRAINT UQ_role_code UNIQUE (code)
+    );
+END;
+GO
+
+IF OBJECT_ID(N'dbo.user_status', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.user_status (
+        id_user_status INT IDENTITY(1,1) NOT NULL,
+        code           NVARCHAR(30)      NOT NULL,   -- ACTIVE or INACTIVE: only ACTIVE users can log in
+        value          NVARCHAR(100)     NOT NULL,
+        CONSTRAINT PK_user_status PRIMARY KEY CLUSTERED (id_user_status),
+        CONSTRAINT UQ_user_status_code UNIQUE (code)
+    );
+END;
+GO
+
 -- ---------------------------------------------------------------------
 -- 2. Client and user
 -- ---------------------------------------------------------------------
@@ -73,11 +98,46 @@ BEGIN
         email    NVARCHAR(255)     NOT NULL,  -- always lowercase: the login looks it up in lowercase
         name     NVARCHAR(150)     NOT NULL,
         password NVARCHAR(255)     NOT NULL,  -- BCrypt hash, never the clear password
+        role_id        INT         NOT NULL,
+        user_status_id INT         NOT NULL,   -- only ACTIVE users can log in
         date_add DATETIME2(0)      NOT NULL
             CONSTRAINT DF_user_date_add DEFAULT (SYSDATETIME()),
         CONSTRAINT PK_user PRIMARY KEY CLUSTERED (id_user),
-        CONSTRAINT UQ_user_email UNIQUE (email)
+        CONSTRAINT UQ_user_email UNIQUE (email),
+        CONSTRAINT FK_user_role FOREIGN KEY (role_id)
+            REFERENCES dbo.role (id_role),
+        CONSTRAINT FK_user_status FOREIGN KEY (user_status_id)
+            REFERENCES dbo.user_status (id_user_status)
     );
+    CREATE NONCLUSTERED INDEX IX_app_user_role_id        ON dbo.app_user (role_id);
+    CREATE NONCLUSTERED INDEX IX_app_user_user_status_id ON dbo.app_user (user_status_id);
+END;
+GO
+
+-- One row per status change of a user: who changed it, the new status, a note and the date.
+IF OBJECT_ID(N'dbo.user_history', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.user_history (
+        id_user_history INT IDENTITY(1,1) NOT NULL,
+        user_id         INT               NOT NULL,   -- the user whose status changed
+        user_status_id  INT               NOT NULL,   -- the status it received
+        changed_by_id   INT               NULL,       -- who made the change (NULL = the system or a migration)
+        note            NVARCHAR(MAX)     NULL,
+        date_add        DATETIME2(0)      NOT NULL
+            CONSTRAINT DF_user_history_date_add DEFAULT (SYSDATETIME()),
+        CONSTRAINT PK_user_history PRIMARY KEY CLUSTERED (id_user_history),
+        CONSTRAINT FK_user_history_user
+            FOREIGN KEY (user_id) REFERENCES dbo.app_user (id_user),
+        CONSTRAINT FK_user_history_status
+            FOREIGN KEY (user_status_id) REFERENCES dbo.user_status (id_user_status),
+        CONSTRAINT FK_user_history_changed_by
+            FOREIGN KEY (changed_by_id) REFERENCES dbo.app_user (id_user)
+    );
+
+    CREATE NONCLUSTERED INDEX IX_user_history_user_id       ON dbo.user_history (user_id, date_add);
+    CREATE NONCLUSTERED INDEX IX_user_history_status_id     ON dbo.user_history (user_status_id);
+    CREATE NONCLUSTERED INDEX IX_user_history_changed_by_id ON dbo.user_history (changed_by_id)
+        WHERE changed_by_id IS NOT NULL;
 END;
 GO
 
@@ -196,7 +256,42 @@ END;
 GO
 
 -- ---------------------------------------------------------------------
--- 4. Reference data
+-- 4. Audit log (one row per audited action; times in UTC)
+-- ---------------------------------------------------------------------
+
+IF OBJECT_ID(N'dbo.audit_log', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.audit_log (
+        id_audit_log    BIGINT IDENTITY(1,1) NOT NULL,
+        user_id         INT                  NULL,
+        username        NVARCHAR(255)        NULL,
+        action          NVARCHAR(40)         NOT NULL,
+        entity_name     NVARCHAR(100)        NULL,
+        entity_id       NVARCHAR(100)        NULL,
+        description     NVARCHAR(1000)       NOT NULL,
+        old_values      NVARCHAR(MAX)        NULL,
+        new_values      NVARCHAR(MAX)        NULL,
+        ip_address      NVARCHAR(100)        NULL,
+        user_agent      NVARCHAR(1000)       NULL,
+        event_timestamp DATETIME2(3)         NOT NULL
+            CONSTRAINT DF_audit_log_timestamp DEFAULT (SYSUTCDATETIME()),
+        status          NVARCHAR(20)         NOT NULL,
+        additional_data NVARCHAR(MAX)        NULL,
+        CONSTRAINT PK_audit_log PRIMARY KEY CLUSTERED (id_audit_log),
+        CONSTRAINT FK_audit_log_user FOREIGN KEY (user_id) REFERENCES dbo.app_user (id_user),
+        CONSTRAINT CK_audit_log_status CHECK (status IN ('SUCCESS', 'FAILURE'))
+    );
+
+    CREATE NONCLUSTERED INDEX IX_audit_log_timestamp ON dbo.audit_log (event_timestamp DESC);
+    CREATE NONCLUSTERED INDEX IX_audit_log_user_id ON dbo.audit_log (user_id);
+    CREATE NONCLUSTERED INDEX IX_audit_log_action ON dbo.audit_log (action);
+    CREATE NONCLUSTERED INDEX IX_audit_log_entity ON dbo.audit_log (entity_name);
+    CREATE NONCLUSTERED INDEX IX_audit_log_status ON dbo.audit_log (status);
+END;
+GO
+
+-- ---------------------------------------------------------------------
+-- 5. Reference data
 -- ---------------------------------------------------------------------
 
 -- Currencies: USD first (required, every invoice is in USD), ZAR second.
@@ -272,8 +367,29 @@ FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM dbo.country c WHERE c.name = v.name);
 GO
 
+-- Roles: Administrator (100) and Member (10). Do not change the codes: the application relies on them.
+INSERT INTO dbo.role (code, value, role_level)
+SELECT v.code, v.value, v.role_level
+FROM (VALUES
+    (N'ADMINISTRATOR', N'Administrator', 100),
+    (N'MEMBER',        N'Member',         10)
+) AS v(code, value, role_level)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.role r WHERE r.code = v.code);
+GO
+
+-- User statuses: Active (the default of a new user) and Inactive. Only ACTIVE users can log in.
+-- Do not change the codes: the application relies on them.
+INSERT INTO dbo.user_status (code, value)
+SELECT v.code, v.value
+FROM (VALUES
+    (N'ACTIVE',   N'Active'),
+    (N'INACTIVE', N'Inactive')
+) AS v(code, value)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.user_status s WHERE s.code = v.code);
+GO
+
 -- ---------------------------------------------------------------------
--- 5. Demo data
+-- 6. Demo data
 -- ---------------------------------------------------------------------
 
 -- Ten fictitious clients (invented names, addresses and account numbers).
@@ -294,3 +410,23 @@ FROM (VALUES
 JOIN dbo.country c ON c.name = v.country_name
 WHERE NOT EXISTS (SELECT 1 FROM dbo.client x WHERE x.name = v.name);
 GO
+
+-- The first administrator: ACTIVE, with the first row of its history.
+INSERT INTO dbo.app_user (email, name, password, role_id, user_status_id)
+SELECT N'admin@dataminesoftware.com', N'admin',
+       N'$2a$10$YJyOE4l4ip2GJkL6GXmvTOL8mykSHOQJtJMyhRPLm6BKe/iuyg2E2',   -- BCrypt hash of: Datamine@2026
+       r.id_role,
+       s.id_user_status
+FROM dbo.role r
+CROSS JOIN dbo.user_status s
+WHERE r.code = N'ADMINISTRATOR'
+  AND s.code = N'ACTIVE'
+  AND NOT EXISTS (SELECT 1 FROM dbo.app_user u WHERE u.email = N'admin@dataminesoftware.com');
+GO
+
+INSERT INTO dbo.user_history (user_id, user_status_id, changed_by_id, note)
+SELECT u.id_user, u.user_status_id, NULL, N'First account of the database'
+FROM dbo.app_user u
+WHERE NOT EXISTS (SELECT 1 FROM dbo.user_history h WHERE h.user_id = u.id_user);
+GO
+

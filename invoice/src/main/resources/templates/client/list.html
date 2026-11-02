@@ -17,12 +17,12 @@
         <div>
             <h1 class="page-title">
                 <span class="title-icon"><i class="bi bi-people"></i></span>
-                Client Management
+                Client list
             </h1>
-            <p class="page-description">Browse, search, and manage your clients.</p>
+            <p class="page-description">Browse, search and manage the clients.</p>
         </div>
         <a th:href="@{/clients/new}" class="btn btn-new">
-            <i class="bi bi-plus-lg me-2"></i>Add client
+            <i class="bi bi-plus-lg me-2"></i>New client
         </a>
     </div>
 
@@ -30,7 +30,7 @@
         <div class="card-toolbar">
             <h2>
                 Client list
-                <span class="client-count" th:text="${page.totalElements}">0</span>
+                <span class="record-count" th:text="${page.totalElements}">0</span>
             </h2>
 
             <!-- The search runs on the server so it covers every page, not only the one shown. -->
@@ -72,14 +72,16 @@
                     <td>
                         <div class="action-buttons">
                             <a th:href="@{/clients/edit/{id}(id=${client.idClient})}"
-                               class="btn-action btn-edit" title="Edit" aria-label="Edit client">
+                               class="btn-action btn-edit" title="Edit client">
                                 <i class="bi bi-pencil-square"></i>Edit
                             </a>
-                            <a th:href="@{/clients/delete/{id}(id=${client.idClient})}"
-                               class="btn-action btn-delete" title="Delete" aria-label="Delete client"
-                               th:attr="data-confirm=|Delete client ${client.name}?|">
-                                <i class="bi bi-trash3"></i>Delete
-                            </a>
+                            <form th:action="@{/clients/delete/{id}(id=${client.idClient})}"
+                                  method="post"
+                                  th:attr="data-confirm=|Delete client ${client.name}?|">
+                                <button type="submit" class="btn-action btn-delete" title="Delete client">
+                                    <i class="bi bi-trash3"></i>Delete
+                                </button>
+                            </form>
                         </div>
                     </td>
                 </tr>
@@ -87,10 +89,10 @@
                 <tr th:if="${page.totalElements == 0 and q == null}">
                     <td colspan="6" class="empty-state">
                         <div class="empty-icon"><i class="bi bi-people"></i></div>
-                        <h3>No clients registered</h3>
-                        <p>Start by adding your first client.</p>
+                        <h3>No clients yet</h3>
+                        <p>Create the first client.</p>
                         <a th:href="@{/clients/new}" class="btn btn-new">
-                            <i class="bi bi-plus-lg me-2"></i>Add client
+                            <i class="bi bi-plus-lg me-2"></i>New client
                         </a>
                     </td>
                 </tr>

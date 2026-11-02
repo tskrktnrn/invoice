@@ -9,6 +9,4 @@ import org.springframework.stereotype.Repository;
 public interface SpreadsheetStatusRepository extends JpaRepository<SpreadsheetStatus, Integer> {
 
     Optional<SpreadsheetStatus> findByCode(String code);
-
-    boolean existsByCode(String code);
 }

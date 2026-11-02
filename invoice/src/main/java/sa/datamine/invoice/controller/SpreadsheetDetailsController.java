@@ -1,5 +1,7 @@
 package sa.datamine.invoice.controller;
 
+import java.util.Map;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -16,6 +18,8 @@ import sa.datamine.invoice.dto.SpreadsheetDetailsFormDto;
 import sa.datamine.invoice.entity.SpreadsheetDetails;
 import sa.datamine.invoice.exception.GpAlreadyUsedException;
 import sa.datamine.invoice.security.CustomUserDetails;
+import sa.datamine.invoice.service.AuditService;
+import sa.datamine.invoice.service.AuditSnapshot;
 import sa.datamine.invoice.service.CurrencyService;
 import sa.datamine.invoice.service.SpreadsheetDetailsService;
 import sa.datamine.invoice.service.SpreadsheetService;
@@ -29,6 +33,7 @@ public class SpreadsheetDetailsController {
     private final SpreadsheetDetailsService detailsService;
     private final SpreadsheetService spreadsheetService;
     private final CurrencyService currencyService;
+    private final AuditService auditService;
 
     @PostMapping("/details")
     public String addGp(
@@ -38,8 +43,10 @@ public class SpreadsheetDetailsController {
             RedirectAttributes redirectAttributes
     ) {
         try {
-            detailsService.addGp(spreadsheetId, form, principal.getId());
-            redirectAttributes.addFlashAttribute("success", "GP invoice " + form.getGpId().trim() + " added");
+            SpreadsheetDetails detail = detailsService.addGp(spreadsheetId, form, principal.getId());
+            auditService.record("CREATE", "SpreadsheetDetails", detail.getIdSpreadsheetDetails(),
+                    "GP invoice created", null, AuditSnapshot.detail(detail), "SUCCESS", null);
+            redirectAttributes.addFlashAttribute("success", "GP invoice created");
         } catch (GpAlreadyUsedException exception) {
             // The GP invoice belongs to another spreadsheet: warn, with a link to that spreadsheet.
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
@@ -86,8 +93,13 @@ public class SpreadsheetDetailsController {
             RedirectAttributes redirectAttributes
     ) {
         try {
+            // The "before" values are read before the update: the update changes the loaded GP invoice in place.
+            Map<String, Object> before = AuditSnapshot.detail(detailsService.findDetailInGroup(spreadsheetId, detailId));
             detailsService.updateGp(spreadsheetId, detailId, form, principal.getId());
-            redirectAttributes.addFlashAttribute("success", "GP invoice " + form.getGpId() + " updated");
+            Map<String, Object> after = AuditSnapshot.detail(detailsService.findDetailInGroup(spreadsheetId, detailId));
+            auditService.record("UPDATE", "SpreadsheetDetails", detailId, "GP invoice updated",
+                    before, after, "SUCCESS", null);
+            redirectAttributes.addFlashAttribute("success", "GP invoice updated");
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
         }
@@ -102,8 +114,11 @@ public class SpreadsheetDetailsController {
             RedirectAttributes redirectAttributes
     ) {
         try {
+            Map<String, Object> before = AuditSnapshot.detail(detailsService.findDetailInGroup(spreadsheetId, detailId));
             detailsService.deleteDetail(spreadsheetId, detailId, principal.getId());
-            redirectAttributes.addFlashAttribute("success", "GP link deleted");
+            auditService.record("DELETE", "SpreadsheetDetails", detailId, "GP invoice deleted",
+                    before, null, "SUCCESS", null);
+            redirectAttributes.addFlashAttribute("success", "GP invoice deleted");
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
         }
@@ -119,7 +134,10 @@ public class SpreadsheetDetailsController {
     ) {
         try {
             detailsService.addNote(spreadsheetId, note, principal.getId());
-            redirectAttributes.addFlashAttribute("success", "Note added");
+            // The record is the spreadsheet (its id), so the module is Spreadsheet.
+            auditService.record("UPDATE", "Spreadsheet", spreadsheetId, "Note created",
+                    null, Map.of("note", note), "SUCCESS", null);
+            redirectAttributes.addFlashAttribute("success", "Note created");
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
         }

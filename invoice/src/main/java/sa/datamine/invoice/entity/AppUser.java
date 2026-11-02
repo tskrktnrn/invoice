@@ -7,6 +7,10 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -14,9 +18,8 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
 /**
- * Table SQL "user"(mot réservé SQL Server) : le nom est quoté, Hibernate
- * génère [user]. La classe s'appelle AppUser pour éviter les conflits
- *(va.security.Principal, Spring Security User, etc.).
+ * Table app_user ("user" is a reserved word in SQL Server). The class is named AppUser to avoid
+ * clashes with other User / Principal types (java.security.Principal, Spring Security User...).
  */
 @Entity
 @Table(name = "app_user",
@@ -40,6 +43,17 @@ public class AppUser {
     /** Hash du mot de passe(Crypt, Argon2...), jamais en clair. */
     @Column(name = "password", nullable = false, length = 255)
     private String password;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "role_id", nullable = false,
+            foreignKey = @ForeignKey(name = "FK_user_role"))
+    private Role role;
+
+    /** Only an ACTIVE user can log in. */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_status_id", nullable = false,
+            foreignKey = @ForeignKey(name = "FK_user_status"))
+    private UserStatus userStatus;
 
     @CreationTimestamp
     @Column(name = "date_add", nullable = false, updatable = false)

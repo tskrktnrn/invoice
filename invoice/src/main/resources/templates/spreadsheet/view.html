@@ -154,14 +154,14 @@
                     <td th:text="${#temporals.format(detail.dateAdd, 'yyyy-MM-dd HH:mm')}">2026-01-01 00:00</td>
                     <td>
                         <div class="action-buttons">
-                            <a class="btn-action btn-edit"
+                            <a class="btn-action btn-edit" title="Edit GP invoice"
                                th:href="@{/spreadsheets/view/{id}/details/{detailId}/edit(id=${spreadsheet.idSpreadsheet}, detailId=${detail.idSpreadsheetDetails})}">
                                 <i class="bi bi-pencil-square"></i>Edit
                             </a>
                             <form th:action="@{/spreadsheets/view/{id}/details/{detailId}/delete(id=${spreadsheet.idSpreadsheet}, detailId=${detail.idSpreadsheetDetails})}"
                                   method="post"
-                                  th:attr="data-confirm=|Delete the link between ${detail.spreadsheet.invoiceId} and GP invoice ${detail.gpId}?|">
-                                <button type="submit" class="btn-action btn-delete" title="Delete this link">
+                                  th:attr="data-confirm=|Delete GP invoice ${detail.gpId} from ${detail.spreadsheet.invoiceId}?|">
+                                <button type="submit" class="btn-action btn-delete" title="Delete GP invoice">
                                     <i class="bi bi-trash3"></i>Delete
                                 </button>
                             </form>
@@ -194,9 +194,9 @@
         Adding is disabled: update or delete a GP invoice above to resolve it.
     </div>
 
-    <!-- Add GP invoice -->
+    <!-- New GP invoice -->
     <details class="panel" th:if="${matching.canAddGp()}">
-        <summary><i class="bi bi-plus-circle"></i>Add GP invoice</summary>
+        <summary><i class="bi bi-plus-circle"></i>New GP invoice</summary>
         <div class="panel-body">
             <form th:action="@{/spreadsheets/view/{id}/details(id=${spreadsheet.idSpreadsheet})}"
                   th:object="${detailsForm}"
@@ -225,16 +225,16 @@
                     <textarea id="gpNote" class="form-control" rows="2" th:field="*{note}"></textarea>
                 </div>
                 <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-plus-lg me-2"></i>Add GP invoice
+                    <i class="bi bi-plus-lg me-2"></i>New GP invoice
                 </button>
             </form>
         </div>
     </details>
 
 
-    <!-- Add note -->
+    <!-- New note -->
     <details class="panel">
-        <summary><i class="bi bi-journal-plus"></i>Add note</summary>
+        <summary><i class="bi bi-journal-plus"></i>New note</summary>
         <div class="panel-body">
             <form th:action="@{/spreadsheets/view/{id}/notes(id=${spreadsheet.idSpreadsheet})}" method="post">
                 <div class="mb-3">
@@ -242,7 +242,7 @@
                     <textarea id="note" name="note" class="form-control" rows="2" required></textarea>
                 </div>
                 <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-plus-lg me-2"></i>Add note
+                    <i class="bi bi-plus-lg me-2"></i>New note
                 </button>
             </form>
         </div>

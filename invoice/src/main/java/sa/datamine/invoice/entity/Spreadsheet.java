@@ -39,7 +39,7 @@ public class Spreadsheet {
     @Column(name = "description", length = 500)
     private String description;
 
-    /** Identifiant de facture : simple colonne, pas une clé étrangère. */
+    /** Invoice identifier: a plain column, not a foreign key. */
     @Column(name = "invoice_id", nullable = false, length = 50)
     private String invoiceId;
 
@@ -51,7 +51,7 @@ public class Spreadsheet {
             foreignKey = @ForeignKey(name = "FK_spreadsheet_invoice_currency"))
     private Currency invoiceCurrency;
 
-    /** Renseigné avec receivedCurrency, ou tous deux null(CK_spreadsheet_received_pair). */
+    /** Set together with receivedCurrency, or both null (CK_spreadsheet_received_pair). */
     @Column(name = "received_amount", precision = 18, scale = 2)
     private BigDecimal receivedAmount;
 

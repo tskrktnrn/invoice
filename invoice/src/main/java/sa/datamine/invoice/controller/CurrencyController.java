@@ -1,5 +1,7 @@
 package sa.datamine.invoice.controller;
 
+import java.util.Map;
+
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,6 +13,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.entity.Currency;
+import sa.datamine.invoice.service.AuditService;
+import sa.datamine.invoice.service.AuditSnapshot;
 import sa.datamine.invoice.service.CurrencyService;
 
 @Controller
@@ -19,6 +23,7 @@ import sa.datamine.invoice.service.CurrencyService;
 public class CurrencyController {
 
     private final CurrencyService currencyService;
+    private final AuditService auditService;
 
     @GetMapping
     public String list(@RequestParam(defaultValue = "0") int page, Model model) {
@@ -44,13 +49,22 @@ public class CurrencyController {
 
     @PostMapping("/save")
     public String save(@ModelAttribute Currency currency) {
-        currencyService.save(currency);
+        // The "before" values are read before the save: the save updates the loaded currency in place.
+        boolean creating = currency.getIdCurrency() == null;
+        Map<String, Object> before = creating ? null : AuditSnapshot.currency(currencyService.findById(currency.getIdCurrency()));
+        Currency saved = currencyService.save(currency);
+        auditService.record(creating ? "CREATE" : "UPDATE", "Currency", saved.getIdCurrency(),
+                creating ? "Currency created" : "Currency updated",
+                before, AuditSnapshot.currency(saved), "SUCCESS", null);
         return "redirect:/currencies";
     }
 
-    @GetMapping("/delete/{id}")
+    /** POST (with the CSRF token), not GET: deleting a currency is not a link that can be followed by accident. */
+    @PostMapping("/delete/{id}")
     public String delete(@PathVariable Integer id) {
+        Map<String, Object> before = AuditSnapshot.currency(currencyService.findById(id));
         currencyService.delete(id);
+        auditService.record("DELETE", "Currency", id, "Currency deleted", before, null, "SUCCESS", null);
         return "redirect:/currencies";
     }
 }

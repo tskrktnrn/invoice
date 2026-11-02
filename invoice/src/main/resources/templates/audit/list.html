@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('Audit logs')}"></head>
+<body>
+<nav th:replace="~{fragments/navbar :: nav}"></nav>
+
+<main class="page-container">
+
+    <div class="breadcrumb-custom">
+        <i class="bi bi-house-door me-1"></i>
+        <a th:href="@{/}">Home</a>
+        <i class="bi bi-chevron-right mx-2"></i>
+        <span class="text-dark fw-semibold">Audit logs</span>
+    </div>
+
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">
+                <span class="title-icon"><i class="bi bi-shield-check"></i></span>
+                Audit log list
+            </h1>
+            <p class="page-description">Browse and filter the actions recorded by the application. Administrators only.</p>
+        </div>
+    </div>
+
+    <div id="error" class="alert alert-danger d-none"></div>
+
+    <section class="content-card">
+        <div class="card-toolbar">
+            <h2>
+                Audit log list
+                <span id="total" class="record-count">0</span>
+            </h2>
+            <span id="statistics" class="page-description"></span>
+        </div>
+
+        <form id="filters" class="filter-form">
+
+            <!-- Row 1: User | IP address | Status -->
+            <div class="filter-row">
+                <div>
+                    <label for="username">User</label>
+                    <input id="username" type="search" name="username" placeholder="Email...">
+                </div>
+                <div>
+                    <label for="ip">IP address</label>
+                    <input id="ip" type="search" name="ip" placeholder="IP address...">
+                </div>
+                <div>
+                    <label for="status">Status</label>
+                    <select id="status" name="status">
+                        <option value="">All statuses</option>
+                        <option>SUCCESS</option>
+                        <option>FAILURE</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Row 2: Action | Module -->
+            <div class="filter-row">
+                <div>
+                    <label for="action">Action</label>
+                    <select id="action" name="action">
+                        <option value="">All actions</option>
+                        <option th:each="value : ${actions}" th:value="${value}" th:text="${value}"></option>
+                    </select>
+                </div>
+                <div>
+                    <label for="entity">Module</label>
+                    <select id="entity" name="entity">
+                        <option value="">All modules</option>
+                        <option th:each="value : ${entities}" th:value="${value}" th:text="${value}"></option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Row 3: Date min | Date max | buttons, as in the spreadsheet filter -->
+            <div class="filter-row filter-row-end">
+                <div>
+                    <label for="from">Date min</label>
+                    <input id="from" name="from" type="date">
+                </div>
+                <div>
+                    <label for="to">Date max</label>
+                    <input id="to" name="to" type="date">
+                </div>
+                <div class="filter-actions">
+                    <button class="filter-button" type="submit">
+                        <i class="bi bi-funnel me-1"></i>
+                        Filter
+                    </button>
+                    <a class="reset-button" th:href="@{/audit-logs}">
+                        Reset
+                    </a>
+                </div>
+            </div>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table table-compact audit-table">
+                <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>User</th>
+                    <th>IP</th>
+                    <th>Action</th>
+                    <th>Module</th>
+                    <th>Record</th>
+                    <th>Description</th>
+                    <th>Status</th>
+                </tr>
+                </thead>
+                <tbody id="rows">
+                <tr><td colspan="8" class="empty-state">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Same footer as fragments/pagination.html, filled by the script below -->
+        <div id="footer" class="table-footer d-none">
+            <span id="range">Showing 1-25 of 25</span>
+            <span class="pager">
+                <button type="button" id="previous" class="btn-action btn-pager">
+                    <i class="bi bi-chevron-left"></i>Previous
+                </button>
+                <span id="page">Page 1 of 1</span>
+                <button type="button" id="next" class="btn-action btn-pager">
+                    Next<i class="bi bi-chevron-right"></i>
+                </button>
+            </span>
+        </div>
+    </section>
+
+    <!-- Details of the selected row; a second click on that row closes it -->
+    <section id="details" class="content-card d-none">
+        <div class="card-toolbar"><h2>Audit details</h2></div>
+        <div class="audit-details-body">
+            <p id="detailSummary" class="audit-summary"></p>
+            <pre id="detailValues" class="audit-values"></pre>
+        </div>
+    </section>
+</main>
+<script th:inline="javascript">
+(() => {
+  const api = /*[[@{/api/audit-logs}]]*/ '/api/audit-logs';
+  const form = document.getElementById('filters'), rows = document.getElementById('rows'), details = document.getElementById('details');
+  const previous = document.getElementById('previous'), next = document.getElementById('next');
+  let current = 0, last;
+  // The audit stores the time in UTC: shown in local time, like the other dates of the app (yyyy-MM-dd HH:mm).
+  const formatDate = value => {
+    if (!value) return '';
+    const text = String(value), date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(text) ? text : text + 'Z');
+    if (isNaN(date)) return text;
+    const pad = number => String(number).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  };
+  const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  async function load(page = 0) {
+    current = page; details.classList.add('d-none'); const params = new URLSearchParams(new FormData(form)); params.set('page', page);
+    [...params].forEach(([key, value]) => { if (!value) params.delete(key); });
+    try {
+      const response = await fetch(api + '?' + params); if (!response.ok) throw new Error('Could not load the audit logs');
+      last = await response.json(); rows.innerHTML = last.content.length ? last.content.map(item =>
+        `<tr data-id="${item.id}"><td class="text-nowrap">${escapeHtml(formatDate(item.timestamp))}</td><td>${escapeHtml(item.username || 'Anonymous')}</td><td>${escapeHtml(item.ipAddress)}</td><td><span class="status-badge">${escapeHtml(item.action)}</span></td><td>${escapeHtml(item.entityName)}</td><td>${escapeHtml(item.entityId)}</td><td>${escapeHtml(item.description)}</td><td><span class="status-badge ${item.status === 'SUCCESS' ? 'is-success' : 'is-failure'}">${escapeHtml(item.status)}</span></td></tr>`).join('') : '<tr><td colspan="8" class="empty-state">No audit logs match your filters.</td></tr>';
+      // Footer: same texts as the server-side pager.
+      const first = last.number * last.size + 1;
+      document.getElementById('total').textContent = last.totalElements;
+      document.getElementById('footer').classList.toggle('d-none', last.totalElements === 0);
+      document.getElementById('range').textContent = `Showing ${first}-${first + last.numberOfElements - 1} of ${last.totalElements}`;
+      document.getElementById('page').textContent = `Page ${last.number + 1} of ${Math.max(last.totalPages, 1)}`;
+      previous.classList.toggle('disabled', last.first); next.classList.toggle('disabled', last.last);
+    } catch (error) { document.getElementById('error').textContent = error.message; document.getElementById('error').classList.remove('d-none'); }
+  }
+  form.addEventListener('submit', event => { event.preventDefault(); load(0); });
+  rows.addEventListener('click', async event => {
+    const row = event.target.closest('tr[data-id]'); if (!row) return;
+    // Clicking the selected row again unselects it and closes the details.
+    if (row.classList.contains('is-selected')) {
+      row.classList.remove('is-selected'); details.classList.add('d-none'); return;
+    }
+    rows.querySelectorAll('tr.is-selected').forEach(other => other.classList.remove('is-selected'));
+    row.classList.add('is-selected');
+    const response = await fetch(api + '/' + row.dataset.id); if (!response.ok) return;
+    const item = await response.json();
+    details.classList.remove('d-none');
+    document.getElementById('detailSummary').textContent = `${item.description} | ${item.username || 'Anonymous'} | ${formatDate(item.timestamp)} | ${item.ipAddress || ''} | ${item.userAgent || ''}`;
+    document.getElementById('detailValues').textContent = JSON.stringify({oldValues: item.oldValues ? JSON.parse(item.oldValues) : null, newValues: item.newValues ? JSON.parse(item.newValues) : null, additionalData: item.additionalData ? JSON.parse(item.additionalData) : null}, null, 2);
+  });
+  previous.onclick = () => { if (last && !last.first) load(current - 1); };
+  next.onclick = () => { if (last && !last.last) load(current + 1); };
+  fetch(api + '/statistics').then(response => response.json()).then(data => document.getElementById('statistics').textContent = `Success: ${data.successful} | Failed: ${data.failed} | Today: ${data.today}`);
+  load();
+})();
+</script>
+</body>
+</html>

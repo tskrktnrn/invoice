@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
-<head th:replace="~{fragments/header :: head('Log In')}"></head>
+<head th:replace="~{fragments/header :: head('Log in')}"></head>
 <body>
 <nav th:replace="~{fragments/navbar :: nav}"></nav>
 
@@ -12,11 +12,11 @@
         <div class="notice notice-error" th:if="${param.error}">
             Email or password incorrect.
         </div>
-        <div class="notice notice-ok" th:if="${param.logout}">
-            You are disconnected.
+        <div class="notice notice-error" th:if="${param.unavailable}">
+            Unavailable account.
         </div>
-        <div class="notice notice-ok" th:if="${registered}">
-            Account created. Please, log in.
+        <div class="notice notice-ok" th:if="${param.logout}">
+            You are logged out.
         </div>
 
         <form th:action="@{/login}" method="post">
@@ -26,10 +26,8 @@
             <label for="password">Password</label>
             <input type="password" id="password" name="password" required autocomplete="current-password">
 
-            <button type="submit" class="btn btn-primary">Log In</button>
+            <button type="submit" class="btn btn-primary">Log in</button>
         </form>
-
-        <p class="muted">Does not have an account ? <a th:href="@{/register}">Register</a></p>
     </div>
 </main>
 </body>

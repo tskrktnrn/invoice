@@ -38,7 +38,7 @@ public class SpreadsheetHistory {
             foreignKey = @ForeignKey(name = "FK_spreadsheet_history_status"))
     private SpreadsheetStatus spreadsheetStatus;
 
-    /** Nullable : toutes les entrées d'historique ne sont pas liées à un détail. */
+    /** Nullable: not every history entry is linked to a GP invoice. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "spreadsheet_details_id",
             foreignKey = @ForeignKey(name = "FK_spreadsheet_history_details"))

@@ -1,6 +1,7 @@
 package sa.datamine.invoice.service;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
@@ -34,7 +35,7 @@ public class ClientService {
 
     public Client findById(Integer id) {
         return clientRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Client not found"));
+                .orElseThrow(() -> new NoSuchElementException("Client not found"));
     }
 
     public Client save(Client client) {

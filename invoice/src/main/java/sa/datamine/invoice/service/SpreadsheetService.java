@@ -1,6 +1,7 @@
 package sa.datamine.invoice.service;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -79,7 +80,7 @@ public class SpreadsheetService {
     public Spreadsheet findById(Integer id) {
         return spreadsheetRepository.findByIdWithRelations(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Spreadsheet not found"));
+                        new NoSuchElementException("Spreadsheet not found"));
     }
 
     public Map<Integer, SpreadsheetHistory> findLatestHistoryBySpreadsheet(List<Spreadsheet> spreadsheets) {
@@ -90,12 +91,6 @@ public class SpreadsheetService {
                     .ifPresent(history -> histories.put(spreadsheet.getIdSpreadsheet(), history));
         }
         return histories;
-    }
-
-    public SpreadsheetHistory findLatestHistory(Integer idSpreadsheet) {
-        return historyRepository
-                .findFirstBySpreadsheet_IdSpreadsheetOrderByDateAddDescIdSpreadsheetHistoryDesc(idSpreadsheet)
-                .orElse(null);
     }
 
     public List<SpreadsheetAttachments> findAttachments(Integer idSpreadsheet) {
@@ -114,7 +109,7 @@ public class SpreadsheetService {
 
     public SpreadsheetAttachments findAttachment(Integer id) {
         return attachmentsRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Attachment not found"));
+                .orElseThrow(() -> new NoSuchElementException("Attachment not found"));
     }
 
     public Spreadsheet save(SpreadsheetFormDto form, Integer userId) {
@@ -131,7 +126,7 @@ public class SpreadsheetService {
                 : findById(form.getIdSpreadsheet());
 
         spreadsheet.setClient(clientRepository.findById(form.getClientId())
-            .orElseThrow(() -> new RuntimeException("Client not found")));
+            .orElseThrow(() -> new NoSuchElementException("Client not found")));
         spreadsheet.setInvoiceCurrency(currencyRepository.findByCode("USD")
             .orElseThrow(() -> new RuntimeException("USD currency not found")));
         spreadsheet.setReceivedCurrency(form.getReceivedCurrencyId() == null

@@ -5,13 +5,15 @@
 <nav class="app-nav">
     <div class="nav-inner">
         <a class="brand" th:href="@{/}">
-            <i class="bi bi-grid-1x2-fill me-2"></i>Invoice Manager
+            <img class="brand-logo" th:src="@{/images/datamine-logo.png}" alt="Datamine">
         </a>
 
         <div class="nav-links" sec:authorize="isAuthenticated()">
             <a th:href="@{/spreadsheets}">Spreadsheets</a>
             <a th:href="@{/clients}">Clients</a>
             <a th:href="@{/currencies}">Currencies</a>
+            <a th:href="@{/users}" sec:authorize="hasRole('ADMINISTRATOR')">Users</a>
+            <a th:href="@{/audit-logs}" sec:authorize="hasRole('ADMINISTRATOR')">Audit logs</a>
         </div>
 
         <div class="nav-user" sec:authorize="isAuthenticated()">
@@ -20,13 +22,12 @@
                 <span sec:authentication="principal.displayName">Name</span>
             </span>
             <form th:action="@{/logout}" method="post">
-                <button type="submit">Log Out</button>
+                <button type="submit">Log out</button>
             </form>
         </div>
 
         <div class="nav-user" sec:authorize="isAnonymous()">
-            <a th:href="@{/login}">Log In</a>
-            <a th:href="@{/register}">Register</a>
+            <a th:href="@{/login}">Log in</a>
         </div>
     </div>
 </nav>

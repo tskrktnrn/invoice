@@ -18,7 +18,7 @@
             <i class="bi bi-chevron-right mx-2"></i>
             <a th:href="@{/spreadsheets}">Spreadsheets</a>
             <i class="bi bi-chevron-right mx-2"></i>
-            <span class="text-dark fw-semibold">Form</span>
+            <span class="text-dark fw-semibold" th:text="${spreadsheet.idSpreadsheet == null} ? 'New' : 'Edit'">New</span>
         </div>
 
         <!-- Form card -->
@@ -31,13 +31,13 @@
                 </div>
 
                 <h1 th:text="${spreadsheet.idSpreadsheet == null}
-                                ? 'New Spreadsheet'
-                                : 'Edit Spreadsheet'">
-                            New Spreadsheet
+                                ? 'New spreadsheet'
+                                : 'Edit spreadsheet'">
+                            New spreadsheet
                 </h1>
 
                 <p>
-                    Enter the client, invoice, and received payment details.
+                    Enter the client, invoice and received payment.
                 </p>
             </div>
 
@@ -240,7 +240,7 @@
                                       th:field="*{note}"
                                       class="form-control"
                                       rows="3"
-                                      placeholder="Add a note about this invoice..."></textarea>
+                                      placeholder="Write a note about this invoice..."></textarea>
                         </div>
 
                     </div>

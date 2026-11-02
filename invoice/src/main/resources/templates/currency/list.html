@@ -17,9 +17,9 @@
         <div>
             <h1 class="page-title">
                 <span class="title-icon"><i class="bi bi-currency-dollar"></i></span>
-                Currency Management
+                Currency list
             </h1>
-            <p class="page-description">Currencies available for invoices and payments.</p>
+            <p class="page-description">Browse and manage the currencies used by invoices and payments.</p>
         </div>
         <a class="btn btn-new" th:href="@{/currencies/new}">
             <i class="bi bi-plus-lg me-2"></i>New currency
@@ -49,22 +49,24 @@
                     <td th:text="${currency.value}">US Dollar</td>
                     <td>
                         <div class="action-buttons">
-                            <a class="btn-action btn-edit"
+                            <a class="btn-action btn-edit" title="Edit currency"
                                th:href="@{/currencies/edit/{id}(id=${currency.idCurrency})}">
                                 <i class="bi bi-pencil-square"></i>Edit
                             </a>
-                            <a class="btn-action btn-delete"
-                               th:href="@{/currencies/delete/{id}(id=${currency.idCurrency})}"
-                               th:attr="data-confirm=|Delete currency ${currency.code}?|">
-                                <i class="bi bi-trash3"></i>Delete
-                            </a>
+                            <form th:action="@{/currencies/delete/{id}(id=${currency.idCurrency})}"
+                                  method="post"
+                                  th:attr="data-confirm=|Delete currency ${currency.code}?|">
+                                <button type="submit" class="btn-action btn-delete" title="Delete currency">
+                                    <i class="bi bi-trash3"></i>Delete
+                                </button>
+                            </form>
                         </div>
                     </td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(currencies)}">
                     <td colspan="3" class="empty-state">
                         <div class="empty-icon"><i class="bi bi-currency-dollar"></i></div>
-                        No currencies found.
+                        No currencies yet
                     </td>
                 </tr>
                 </tbody>
