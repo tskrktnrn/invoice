@@ -15,8 +15,6 @@ public interface AppUserRepository extends JpaRepository<AppUser, Integer> {
     @EntityGraph(attributePaths = {"role", "userStatus"})
     Optional<AppUser> findByEmail(String email);
 
-    Optional<AppUser> findFirstByOrderByIdUserAsc();
-
     boolean existsByEmail(String email);
 
     /** Another user (not this one) already uses the email. */

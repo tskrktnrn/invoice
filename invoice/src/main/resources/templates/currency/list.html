@@ -49,15 +49,17 @@
                     <td th:text="${currency.value}">US Dollar</td>
                     <td>
                         <div class="action-buttons">
-                            <a class="btn-action btn-edit"
+                            <a class="btn-action btn-edit" title="Edit currency"
                                th:href="@{/currencies/edit/{id}(id=${currency.idCurrency})}">
                                 <i class="bi bi-pencil-square"></i>Edit
                             </a>
-                            <a class="btn-action btn-delete"
-                               th:href="@{/currencies/delete/{id}(id=${currency.idCurrency})}"
-                               th:attr="data-confirm=|Delete currency ${currency.code}?|">
-                                <i class="bi bi-trash3"></i>Delete
-                            </a>
+                            <form th:action="@{/currencies/delete/{id}(id=${currency.idCurrency})}"
+                                  method="post"
+                                  th:attr="data-confirm=|Delete currency ${currency.code}?|">
+                                <button type="submit" class="btn-action btn-delete" title="Delete currency">
+                                    <i class="bi bi-trash3"></i>Delete
+                                </button>
+                            </form>
                         </div>
                     </td>
                 </tr>

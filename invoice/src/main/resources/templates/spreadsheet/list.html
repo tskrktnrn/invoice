@@ -173,7 +173,7 @@
                         <td>
                             <a class="invoice-number"
                                th:href="@{/spreadsheets/view/{id}(id=${s.idSpreadsheet})}"
-                               title="View details and notes"
+                               title="View spreadsheet"
                                   th:text="${s.invoiceId}">
                                 INV-001
                             </a>
@@ -300,13 +300,14 @@
                                     Edit
                                 </a>
 
-                                <a th:href="@{/spreadsheets/delete/{id}(id=${s.idSpreadsheet})}"
-                                   class="btn-action btn-delete"
-                                   title="Delete spreadsheet"
-                                   th:attr="data-confirm=|Delete spreadsheet ${s.invoiceId}? Its GP links, history and attachments are deleted too.|">
-                                    <i class="bi bi-trash3"></i>
-                                    Delete
-                                </a>
+                                <form th:action="@{/spreadsheets/delete/{id}(id=${s.idSpreadsheet})}"
+                                      method="post"
+                                      th:attr="data-confirm=|Delete spreadsheet ${s.invoiceId}? Its GP invoices, history and attachments are deleted too.|">
+                                    <button type="submit" class="btn-action btn-delete" title="Delete spreadsheet">
+                                        <i class="bi bi-trash3"></i>
+                                        Delete
+                                    </button>
+                                </form>
 
                             </div>
                         </td>

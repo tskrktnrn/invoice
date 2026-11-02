@@ -46,7 +46,7 @@ public class SpreadsheetDetails {
     @Column(name = "date_add", nullable = false, updatable = false)
     private LocalDateTime dateAdd;
 
-    /** Identifiant GP : simple colonne, pas une clé étrangère. */
+    /** GP invoice identifier: a plain column, not a foreign key. */
     @Column(name = "gp_id", length = 50)
     private String gpId;
 }

@@ -253,12 +253,6 @@ a:hover {
     color: var(--ink);
 }
 
-.btn-danger-soft {
-    background: var(--bad-bg);
-    border: 1px solid var(--border);
-    color: var(--bad);
-}
-
 /* ---------- Cards ---------- */
 
 .content-card,
@@ -291,13 +285,8 @@ a:hover {
     gap: 8px;
 }
 
-.card-body-custom {
-    padding: 18px 20px;
-}
-
 /* All badges share the same shape and neutral colours. */
 .record-count,
-.client-count,
 .status-badge,
 .currency-badge,
 .country-badge {
@@ -548,13 +537,12 @@ a:hover {
     white-space: nowrap;
 }
 
-.action-buttons form,
-.inline-form {
+.action-buttons form {
     margin: 0;
     display: inline;
 }
 
-/* Every row action (Details & Notes, Edit, Delete) has exactly the same size. */
+/* Every row action (Edit, Delete) has exactly the same size. */
 .btn-action {
     display: inline-flex;
     align-items: center;
@@ -952,24 +940,7 @@ textarea.form-control {
     color: var(--faint);
 }
 
-/* ---------- Spreadsheet view: two columns ---------- */
-
-.split {
-    display: grid;
-    grid-template-columns: 340px minmax(0, 1fr);
-    gap: 20px;
-    align-items: start;
-}
-
-.split-side {
-    position: sticky;
-    top: 16px;
-}
-
-.split-side .content-card:last-child,
-.split-main .content-card:last-child {
-    margin-bottom: 0;
-}
+/* ---------- Spreadsheet view: key / value list ---------- */
 
 .kv {
     margin: 0;
@@ -1004,13 +975,6 @@ textarea.form-control {
     min-width: 0;
     overflow-wrap: anywhere;
 }
-
-.kv .kv-total dt,
-.kv .kv-total dd {
-    color: var(--ink);
-    font-weight: 600;
-}
-
 
 /* Collapsible action panels (native <details>, no JavaScript). */
 
@@ -1059,24 +1023,7 @@ textarea.form-control {
     padding: 16px 18px;
 }
 
-.panel-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-    margin-bottom: 12px;
-}
-
 /* ---------- Responsive ---------- */
-
-@media (max-width: 992px) {
-    .split {
-        grid-template-columns: 1fr;
-    }
-
-    .split-side {
-        position: static;
-    }
-}
 
 @media (max-width: 768px) {
     .page-container {
@@ -1092,8 +1039,7 @@ textarea.form-control {
         width: 100%;
     }
 
-    .card-toolbar,
-    .card-body-custom {
+    .card-toolbar {
         padding: 12px 14px;
     }
 
@@ -1123,10 +1069,6 @@ textarea.form-control {
     .app-nav .brand-logo {
         width: 148px;
         max-height: 36px;
-    }
-
-    .panel-grid {
-        grid-template-columns: 1fr;
     }
 }
 

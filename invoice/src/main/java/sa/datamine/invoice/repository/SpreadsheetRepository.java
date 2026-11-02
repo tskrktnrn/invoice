@@ -15,15 +15,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface SpreadsheetRepository extends JpaRepository<Spreadsheet, Integer> {
 
-    List<Spreadsheet> findByInvoiceId(String invoiceId);
-
-    Page<Spreadsheet> findByClient_IdClient(Integer idClient, Pageable pageable);
-
-    List<Spreadsheet> findByInvoiceCurrency_IdCurrency(Integer idCurrency);
-
-    List<Spreadsheet> findByReceivedCurrencyIsNull();
-
-
     /**
      * Shared filter of the spreadsheet list. The client and country lists are only applied when their
      * flag is true (an empty IN list is not valid SQL, so callers pass a dummy id when the flag is false).
@@ -66,7 +57,7 @@ public interface SpreadsheetRepository extends JpaRepository<Spreadsheet, Intege
             @Param("dateTo") LocalDateTime dateTo,
             Pageable pageable);
 
-    /** Charge client, pays et devises en une seule requête(évite le N+1). */
+    /** Loads the client, its country and the currencies in the same query (no N+1). */
     @EntityGraph(attributePaths = {"client", "client.country", "invoiceCurrency", "receivedCurrency"})
     @Query("select s from Spreadsheet s where s.idSpreadsheet = :id")
     Optional<Spreadsheet> findByIdWithRelations(@Param("id") Integer id);

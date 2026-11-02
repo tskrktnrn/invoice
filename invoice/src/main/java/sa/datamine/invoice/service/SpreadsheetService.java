@@ -93,12 +93,6 @@ public class SpreadsheetService {
         return histories;
     }
 
-    public SpreadsheetHistory findLatestHistory(Integer idSpreadsheet) {
-        return historyRepository
-                .findFirstBySpreadsheet_IdSpreadsheetOrderByDateAddDescIdSpreadsheetHistoryDesc(idSpreadsheet)
-                .orElse(null);
-    }
-
     public List<SpreadsheetAttachments> findAttachments(Integer idSpreadsheet) {
         return attachmentsRepository.findBySpreadsheet_IdSpreadsheetOrderByDateAddDesc(idSpreadsheet);
     }

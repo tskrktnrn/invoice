@@ -1,8 +1,9 @@
 -- =====================================================================
 -- 009 - Audit log: one row per audited action (login, logout, create, update, delete, view).
 --
--- Safe to run more than once: the table and each index are created only when missing
--- (000-init.sql already creates them on a new database).
+-- Times are stored in UTC (default SYSUTCDATETIME()).
+--
+-- Safe to run more than once: the table and each index are created only when missing.
 -- =====================================================================
 
 SET XACT_ABORT ON;

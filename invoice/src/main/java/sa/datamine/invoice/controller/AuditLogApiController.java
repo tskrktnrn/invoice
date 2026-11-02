@@ -13,16 +13,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import sa.datamine.invoice.entity.AuditLog;
-import sa.datamine.invoice.repository.AuditLogRepository;
 import sa.datamine.invoice.service.AuditQueryService;
 
+/** JSON API of the audit log page (search, statistics, details). Administrators only. */
 @RestController
 @RequestMapping("/api/audit-logs")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('ADMINISTRATOR')")
 public class AuditLogApiController {
     private final AuditQueryService queryService;
-    private final AuditLogRepository repository;
 
     @GetMapping
     public ResponseEntity<?> search(@RequestParam(required = false) String username,
@@ -48,6 +47,6 @@ public class AuditLogApiController {
 
     @GetMapping("/{id}")
     public ResponseEntity<AuditLog> detail(@PathVariable Long id) {
-        return repository.findById(id).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
+        return queryService.findById(id).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
 }

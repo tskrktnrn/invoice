@@ -10,14 +10,8 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface SpreadsheetDetailsRepository extends JpaRepository<SpreadsheetDetails, Integer> {
-    
+
     void deleteBySpreadsheet_IdSpreadsheet(Integer idSpreadsheet);
-
-    List<SpreadsheetDetails> findBySpreadsheet_IdSpreadsheetOrderByDateAddAsc(Integer idSpreadsheet);
-
-    List<SpreadsheetDetails> findByGpId(String gpId);
-
-    List<SpreadsheetDetails> findByCurrency_IdCurrency(Integer idCurrency);
 
     @EntityGraph(attributePaths = {"spreadsheet", "currency"})
     List<SpreadsheetDetails> findBySpreadsheet_IdSpreadsheetIn(Collection<Integer> idSpreadsheets);

@@ -18,9 +18,8 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
 /**
- * Table SQL "user"(mot réservé SQL Server) : le nom est quoté, Hibernate
- * génère [user]. La classe s'appelle AppUser pour éviter les conflits
- *(va.security.Principal, Spring Security User, etc.).
+ * Table app_user ("user" is a reserved word in SQL Server). The class is named AppUser to avoid
+ * clashes with other User / Principal types (java.security.Principal, Spring Security User...).
  */
 @Entity
 @Table(name = "app_user",

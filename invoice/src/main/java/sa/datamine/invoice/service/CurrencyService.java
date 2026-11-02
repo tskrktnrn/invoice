@@ -34,11 +34,11 @@ public class CurrencyService {
 
     public Currency findUsd() {
         return currencyRepository.findByCode("USD")
-                .orElseThrow(() -> new RuntimeException("USD currency not found"));
+                .orElseThrow(() -> new IllegalStateException("USD currency not found"));
     }
 
-    public Currency save(Currency Currency) {
-        return currencyRepository.save(Currency);
+    public Currency save(Currency currency) {
+        return currencyRepository.save(currency);
     }
 
     public void delete(Integer id) {
@@ -48,6 +48,4 @@ public class CurrencyService {
         }
         currencyRepository.deleteById(id);
     }
-
-
 }

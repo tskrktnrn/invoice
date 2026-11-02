@@ -2,7 +2,10 @@ package sa.datamine.invoice.service;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +21,10 @@ import sa.datamine.invoice.entity.AuditLog;
 import sa.datamine.invoice.repository.AuditLogRepository;
 import sa.datamine.invoice.security.CustomUserDetails;
 
+/**
+ * Writes one row of the audit log, in its own transaction, with the current user, IP address and browser.
+ * Times are stored in UTC; keys that look like secrets (password, token...) are never written.
+ */
 @Service
 @RequiredArgsConstructor
 public class AuditService {
@@ -54,7 +61,7 @@ public class AuditService {
     private Object sanitize(Object value) {
         if (value == null) return null;
         if (value instanceof Map<?, ?> map) {
-            java.util.Map<String, Object> safe = new java.util.LinkedHashMap<>();
+            Map<String, Object> safe = new LinkedHashMap<>();
             map.forEach((key, item) -> {
                 String name = String.valueOf(key).toLowerCase();
                 if (!name.contains("password") && !name.contains("token")
@@ -67,21 +74,17 @@ public class AuditService {
         return value;
     }
 
+    /** JSON text of a value (null stays null: no JSON written in the column). */
     private String toJson(Object value) {
-        if (value == null) return null;
-        return json(value);
-    }
-
-    private String json(Object value) {
         if (value == null) return null;
         if (value instanceof Map<?, ?> map) {
             return map.entrySet().stream()
-                    .map(entry -> quote(String.valueOf(entry.getKey())) + ":" + json(entry.getValue()))
-                    .collect(java.util.stream.Collectors.joining(",", "{", "}"));
+                    .map(entry -> quote(String.valueOf(entry.getKey())) + ":" + toJson(entry.getValue()))
+                    .collect(Collectors.joining(",", "{", "}"));
         }
         if (value instanceof Iterable<?> values) {
-            return java.util.stream.StreamSupport.stream(values.spliterator(), false)
-                    .map(this::json).collect(java.util.stream.Collectors.joining(",", "[", "]"));
+            return StreamSupport.stream(values.spliterator(), false)
+                    .map(this::toJson).collect(Collectors.joining(",", "[", "]"));
         }
         if (value instanceof Number || value instanceof Boolean) return String.valueOf(value);
         return quote(String.valueOf(value));

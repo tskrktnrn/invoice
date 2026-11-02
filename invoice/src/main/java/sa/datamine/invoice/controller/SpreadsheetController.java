@@ -1,31 +1,32 @@
 package sa.datamine.invoice.controller;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.util.Map;
 
-import org.springframework.data.domain.Page;
-import org.springframework.stereotype.Controller;
-import org.springframework.web.util.UriComponentsBuilder;
-import org.springframework.ui.Model;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.ActiveFilterDto;
@@ -37,13 +38,14 @@ import sa.datamine.invoice.entity.Country;
 import sa.datamine.invoice.entity.Spreadsheet;
 import sa.datamine.invoice.entity.SpreadsheetStatus;
 import sa.datamine.invoice.security.CustomUserDetails;
+import sa.datamine.invoice.service.AuditService;
+import sa.datamine.invoice.service.AuditSnapshot;
 import sa.datamine.invoice.service.ClientService;
 import sa.datamine.invoice.service.CurrencyService;
 import sa.datamine.invoice.service.SpreadsheetMatchingService;
 import sa.datamine.invoice.service.SpreadsheetService;
-import sa.datamine.invoice.service.AuditService;
-import sa.datamine.invoice.service.AuditSnapshot;
 
+/** Spreadsheet list (with filters), form, view page, attachments and deletion. Every change is written to the audit log. */
 @Controller
 @RequestMapping("/spreadsheets")
 @RequiredArgsConstructor
@@ -56,27 +58,24 @@ public class SpreadsheetController {
     private final AuditService auditService;
 
     @GetMapping
-        public String list(
-                        @RequestParam(required = false) List<Integer> clientIds,
-                        @RequestParam(required = false) List<Integer> countryIds,
-                        @RequestParam(required = false) String statusCode,
-                        @RequestParam(required = false) LocalDate dateFrom,
-                        @RequestParam(required = false) LocalDate dateTo,
-                        @RequestParam(defaultValue = "0") int page,
-                        Model model) {
+    public String list(
+            @RequestParam(required = false) List<Integer> clientIds,
+            @RequestParam(required = false) List<Integer> countryIds,
+            @RequestParam(required = false) String statusCode,
+            @RequestParam(required = false) LocalDate dateFrom,
+            @RequestParam(required = false) LocalDate dateTo,
+            @RequestParam(defaultValue = "0") int page,
+            Model model) {
 
-                Page<Spreadsheet> result = spreadsheetService.search(
-                                clientIds, countryIds, statusCode,
-                                dateFrom == null ? null : dateFrom.atStartOfDay(),
-                                dateTo == null ? null : dateTo.plusDays(1).atStartOfDay(),
-                                page);
-                var spreadsheets = result.getContent();
+        Page<Spreadsheet> result = spreadsheetService.search(
+                clientIds, countryIds, statusCode,
+                dateFrom == null ? null : dateFrom.atStartOfDay(),
+                dateTo == null ? null : dateTo.plusDays(1).atStartOfDay(),
+                page);
+        var spreadsheets = result.getContent();
 
         model.addAttribute("page", result);
-        model.addAttribute(
-                "spreadsheets",
-                spreadsheets
-        );
+        model.addAttribute("spreadsheets", spreadsheets);
         model.addAttribute("latestHistoryBySpreadsheet",
                 spreadsheetService.findLatestHistoryBySpreadsheet(spreadsheets));
         model.addAttribute("attachmentsBySpreadsheet",
@@ -157,157 +156,124 @@ public class SpreadsheetController {
         return uri.build().encode().toUriString();
     }
 
-        @GetMapping("/attachments/{id}")
-        public ResponseEntity<Resource> previewAttachment(@PathVariable Integer id) {
-                var attachment = spreadsheetService.findAttachment(id);
-                Path path = Paths.get(attachment.getPath()).toAbsolutePath().normalize();
+    @GetMapping("/attachments/{id}")
+    public ResponseEntity<Resource> previewAttachment(@PathVariable Integer id) {
+        var attachment = spreadsheetService.findAttachment(id);
+        Path path = Paths.get(attachment.getPath()).toAbsolutePath().normalize();
 
-                try {
-                        Resource resource = new UrlResource(path.toUri());
-                        if (!resource.exists() || !resource.isReadable()) {
-                                return ResponseEntity.notFound().build();
-                        }
+        try {
+            Resource resource = new UrlResource(path.toUri());
+            if (!resource.exists() || !resource.isReadable()) {
+                return ResponseEntity.notFound().build();
+            }
 
-                        String contentType = Files.probeContentType(path);
-                        MediaType mediaType = contentType == null
-                                        ? MediaType.APPLICATION_OCTET_STREAM
-                                        : MediaType.parseMediaType(contentType);
+            String contentType = Files.probeContentType(path);
+            MediaType mediaType = contentType == null
+                    ? MediaType.APPLICATION_OCTET_STREAM
+                    : MediaType.parseMediaType(contentType);
 
-                        return ResponseEntity.ok()
-                                        .contentType(mediaType)
-                                        .header(HttpHeaders.CONTENT_DISPOSITION,
-                                                        "inline; filename=\"" + attachment.getName() + "\"")
-                                        .body(resource);
-                } catch (Exception exception) {
-                        return ResponseEntity.internalServerError().build();
-                }
+            return ResponseEntity.ok()
+                    .contentType(mediaType)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + attachment.getName() + "\"")
+                    .body(resource);
+        } catch (IOException exception) {
+            return ResponseEntity.internalServerError().build();
         }
+    }
 
     @GetMapping("/new")
     public String create(Model model) {
-
         SpreadsheetFormDto form = new SpreadsheetFormDto();
         form.setDateAdd(LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES));
-
-        model.addAttribute(
-                "spreadsheet",
-                form
-        );
-
+        model.addAttribute("spreadsheet", form);
         loadReferences(model);
-
         return "spreadsheet/form";
     }
 
     @GetMapping("/edit/{id}")
-    public String edit(
-            @PathVariable Integer id,
-            Model model
-    ) {
-
-        model.addAttribute(
-                "spreadsheet",
-                toForm(spreadsheetService.findById(id))
-        );
-
+    public String edit(@PathVariable Integer id, Model model) {
+        model.addAttribute("spreadsheet", toForm(spreadsheetService.findById(id)));
         loadReferences(model);
-
         return "spreadsheet/form";
     }
 
-        @GetMapping("/view/{id}")
-        public String view(
-                        @PathVariable Integer id,
-                        @RequestParam(defaultValue = "0") int gpPage,
-                        @RequestParam(defaultValue = "0") int historyPage,
-                        Model model) {
-                Spreadsheet spreadsheet = spreadsheetService.findById(id);
-                auditService.record("VIEW", "Spreadsheet", id, "Spreadsheet viewed",
-                        null, null, "SUCCESS", java.util.Map.of("sensitive", true));
-                SpreadsheetMatchingDto matching = matchingService.loadGroup(id);
+    @GetMapping("/view/{id}")
+    public String view(
+            @PathVariable Integer id,
+            @RequestParam(defaultValue = "0") int gpPage,
+            @RequestParam(defaultValue = "0") int historyPage,
+            Model model) {
+        Spreadsheet spreadsheet = spreadsheetService.findById(id);
+        auditService.record("VIEW", "Spreadsheet", id, "Spreadsheet viewed",
+                null, null, "SUCCESS", Map.of("sensitive", true));
+        SpreadsheetMatchingDto matching = matchingService.loadGroup(id);
 
-                SpreadsheetDetailsFormDto detailsForm = new SpreadsheetDetailsFormDto();
-                if (spreadsheet.getReceivedCurrency() != null) {
-                        detailsForm.setCurrencyId(spreadsheet.getReceivedCurrency().getIdCurrency());
-                }
-
-                var gpLinks = matchingService.findLinksPage(matching, gpPage);
-                var histories = matchingService.findHistoryPage(id, historyPage);
-
-                model.addAttribute("spreadsheet", spreadsheet);
-                model.addAttribute("matching", matching);
-                model.addAttribute("gpLinks", gpLinks);
-                model.addAttribute("histories", histories);
-                // Each pager keeps the page of the other table.
-                model.addAttribute("gpPageBase", "/spreadsheets/view/" + id + "?historyPage=" + histories.getNumber() + "&");
-                model.addAttribute("historyPageBase", "/spreadsheets/view/" + id + "?gpPage=" + gpLinks.getNumber() + "&");
-                model.addAttribute("attachments", spreadsheetService.findAttachments(id));
-                model.addAttribute("currencies", currencyService.findAll());
-                model.addAttribute("detailsForm", detailsForm);
-                return "spreadsheet/view";
+        SpreadsheetDetailsFormDto detailsForm = new SpreadsheetDetailsFormDto();
+        if (spreadsheet.getReceivedCurrency() != null) {
+            detailsForm.setCurrencyId(spreadsheet.getReceivedCurrency().getIdCurrency());
         }
+
+        var gpLinks = matchingService.findLinksPage(matching, gpPage);
+        var histories = matchingService.findHistoryPage(id, historyPage);
+
+        model.addAttribute("spreadsheet", spreadsheet);
+        model.addAttribute("matching", matching);
+        model.addAttribute("gpLinks", gpLinks);
+        model.addAttribute("histories", histories);
+        // Each pager keeps the page of the other table.
+        model.addAttribute("gpPageBase", "/spreadsheets/view/" + id + "?historyPage=" + histories.getNumber() + "&");
+        model.addAttribute("historyPageBase", "/spreadsheets/view/" + id + "?gpPage=" + gpLinks.getNumber() + "&");
+        model.addAttribute("attachments", spreadsheetService.findAttachments(id));
+        model.addAttribute("currencies", currencyService.findAll());
+        model.addAttribute("detailsForm", detailsForm);
+        return "spreadsheet/view";
+    }
 
     @PostMapping("/save")
     public String save(
             @ModelAttribute SpreadsheetFormDto spreadsheet,
-            @AuthenticationPrincipal CustomUserDetails principal
-    ) {
-
+            @AuthenticationPrincipal CustomUserDetails principal) {
+        // The "before" values are read before the save: the save updates the loaded spreadsheet in place.
         boolean creating = spreadsheet.getIdSpreadsheet() == null;
-        Spreadsheet old = creating ? null : spreadsheetService.findById(spreadsheet.getIdSpreadsheet());
+        Map<String, Object> before = creating ? null
+                : AuditSnapshot.spreadsheet(spreadsheetService.findById(spreadsheet.getIdSpreadsheet()));
         Spreadsheet saved = spreadsheetService.save(spreadsheet, principal.getId());
         auditService.record(creating ? "CREATE" : "UPDATE", "Spreadsheet", saved.getIdSpreadsheet(),
                 creating ? "Spreadsheet created" : "Spreadsheet updated",
-                old == null ? null : AuditSnapshot.spreadsheet(old), AuditSnapshot.spreadsheet(saved), "SUCCESS", null);
-
+                before, AuditSnapshot.spreadsheet(saved), "SUCCESS", null);
         return "redirect:/spreadsheets";
     }
 
-        private SpreadsheetFormDto toForm(sa.datamine.invoice.entity.Spreadsheet spreadsheet) {
-                SpreadsheetFormDto form = new SpreadsheetFormDto();
-                form.setIdSpreadsheet(spreadsheet.getIdSpreadsheet());
-                form.setDateAdd(spreadsheet.getDateAdd());
-                form.setClientId(spreadsheet.getClient().getIdClient());
-                form.setDescription(spreadsheet.getDescription());
-                form.setInvoiceId(spreadsheet.getInvoiceId());
-                form.setInvoiceAmount(spreadsheet.getInvoiceAmount());
-                form.setReceivedAmount(spreadsheet.getReceivedAmount());
-                if (spreadsheet.getReceivedCurrency() != null) {
-                        form.setReceivedCurrencyId(spreadsheet.getReceivedCurrency().getIdCurrency());
-                }
-                return form;
-        }
-
-    @GetMapping("/delete/{id}")
+    /** POST (with the CSRF token), not GET: deleting a spreadsheet is not a link that can be followed by accident. */
+    @PostMapping("/delete/{id}")
     public String delete(
             @PathVariable Integer id,
-            @AuthenticationPrincipal CustomUserDetails principal
-    ) {
-
-        Spreadsheet old = spreadsheetService.findById(id);
+            @AuthenticationPrincipal CustomUserDetails principal) {
+        Map<String, Object> before = AuditSnapshot.spreadsheet(spreadsheetService.findById(id));
         spreadsheetService.delete(id, principal.getId());
-        auditService.record("DELETE", "Spreadsheet", id, "Spreadsheet deleted",
-                AuditSnapshot.spreadsheet(old), null, "SUCCESS", null);
-
+        auditService.record("DELETE", "Spreadsheet", id, "Spreadsheet deleted", before, null, "SUCCESS", null);
         return "redirect:/spreadsheets";
+    }
+
+    private SpreadsheetFormDto toForm(Spreadsheet spreadsheet) {
+        SpreadsheetFormDto form = new SpreadsheetFormDto();
+        form.setIdSpreadsheet(spreadsheet.getIdSpreadsheet());
+        form.setDateAdd(spreadsheet.getDateAdd());
+        form.setClientId(spreadsheet.getClient().getIdClient());
+        form.setDescription(spreadsheet.getDescription());
+        form.setInvoiceId(spreadsheet.getInvoiceId());
+        form.setInvoiceAmount(spreadsheet.getInvoiceAmount());
+        form.setReceivedAmount(spreadsheet.getReceivedAmount());
+        if (spreadsheet.getReceivedCurrency() != null) {
+            form.setReceivedCurrencyId(spreadsheet.getReceivedCurrency().getIdCurrency());
+        }
+        return form;
     }
 
     private void loadReferences(Model model) {
-
-        model.addAttribute(
-                "clients",
-                clientService.findAll()
-        );
-
-        model.addAttribute(
-                "currencies",
-                currencyService.findAll()
-        );
-
+        model.addAttribute("clients", clientService.findAll());
+        model.addAttribute("currencies", currencyService.findAll());
         // Shown read-only: the invoice currency itself is set by SpreadsheetService.
-        model.addAttribute(
-                "invoiceCurrency",
-                currencyService.findUsd()
-        );
+        model.addAttribute("invoiceCurrency", currencyService.findUsd());
     }
 }

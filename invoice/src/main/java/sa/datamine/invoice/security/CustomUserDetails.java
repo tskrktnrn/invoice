@@ -59,7 +59,7 @@ public class CustomUserDetails implements UserDetails{
 
     @Override
     public boolean isEnabled() {
-        // Spring Security refuses the login of a disabled account (it answers like a wrong password).
+        // Spring Security refuses the login of a disabled account; the login page then shows "Unavailable account".
         return UserStatus.ACTIVE.equals(statusCode);
     }
 
