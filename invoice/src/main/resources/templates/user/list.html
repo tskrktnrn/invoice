@@ -17,12 +17,12 @@
         <div>
             <h1 class="page-title">
                 <span class="title-icon"><i class="bi bi-person-gear"></i></span>
-                User Management
+                User list
             </h1>
-            <p class="page-description">Register users, change their role and remove accounts. Administrators only.</p>
+            <p class="page-description">Browse, search and manage the users. Administrators only.</p>
         </div>
         <a th:href="@{/users/new}" class="btn btn-new">
-            <i class="bi bi-person-plus me-2"></i>Register
+            <i class="bi bi-person-plus me-2"></i>New user
         </a>
     </div>
 
@@ -82,20 +82,6 @@
                                class="btn-action btn-edit" title="Edit this user">
                                 <i class="bi bi-pencil-square"></i>Edit
                             </a>
-
-                            <form th:if="${u.idUser != currentUserId}"
-                                  th:action="@{/users/delete/{id}(id=${u.idUser})}"
-                                  method="post"
-                                  th:attr="data-confirm=|Delete user ${u.name}? This cannot be undone.|">
-                                <button type="submit" class="btn-action btn-delete" title="Delete this user">
-                                    <i class="bi bi-trash3"></i>Delete
-                                </button>
-                            </form>
-                            <span th:if="${u.idUser == currentUserId}"
-                                  class="btn-action btn-delete disabled"
-                                  title="You cannot delete your own account">
-                                <i class="bi bi-trash3"></i>Delete
-                            </span>
                         </div>
                     </td>
                 </tr>
@@ -103,10 +89,10 @@
                 <tr th:if="${page.totalElements == 0 and q == null}">
                     <td colspan="7" class="empty-state">
                         <div class="empty-icon"><i class="bi bi-people"></i></div>
-                        <h3>No users</h3>
-                        <p>Register the first user.</p>
+                        <h3>No users yet</h3>
+                        <p>Create the first user.</p>
                         <a th:href="@{/users/new}" class="btn btn-new">
-                            <i class="bi bi-person-plus me-2"></i>Register
+                            <i class="bi bi-person-plus me-2"></i>New user
                         </a>
                     </td>
                 </tr>
@@ -115,7 +101,7 @@
                     <td colspan="7" class="empty-state">
                         <div class="empty-icon"><i class="bi bi-search"></i></div>
                         <h3>No results</h3>
-                        <p>No user matches your search.</p>
+                        <p>No users match your search.</p>
                     </td>
                 </tr>
                 </tbody>

@@ -39,7 +39,7 @@ public class SpreadsheetDetailsController {
     ) {
         try {
             detailsService.addGp(spreadsheetId, form, principal.getId());
-            redirectAttributes.addFlashAttribute("success", "GP invoice " + form.getGpId().trim() + " added");
+            redirectAttributes.addFlashAttribute("success", "GP invoice created");
         } catch (GpAlreadyUsedException exception) {
             // The GP invoice belongs to another spreadsheet: warn, with a link to that spreadsheet.
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
@@ -87,7 +87,7 @@ public class SpreadsheetDetailsController {
     ) {
         try {
             detailsService.updateGp(spreadsheetId, detailId, form, principal.getId());
-            redirectAttributes.addFlashAttribute("success", "GP invoice " + form.getGpId() + " updated");
+            redirectAttributes.addFlashAttribute("success", "GP invoice updated");
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
         }
@@ -103,7 +103,7 @@ public class SpreadsheetDetailsController {
     ) {
         try {
             detailsService.deleteDetail(spreadsheetId, detailId, principal.getId());
-            redirectAttributes.addFlashAttribute("success", "GP link deleted");
+            redirectAttributes.addFlashAttribute("success", "GP invoice deleted");
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
         }
@@ -119,7 +119,7 @@ public class SpreadsheetDetailsController {
     ) {
         try {
             detailsService.addNote(spreadsheetId, note, principal.getId());
-            redirectAttributes.addFlashAttribute("success", "Note added");
+            redirectAttributes.addFlashAttribute("success", "Note created");
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
         }

@@ -25,9 +25,6 @@ public interface SpreadsheetHistoryRepository extends JpaRepository<SpreadsheetH
 
     List<SpreadsheetHistory> findByUser_IdUser(Integer idUser);
 
-    /** The user appears in the history of at least one spreadsheet (so it cannot be deleted). */
-    boolean existsByUser_IdUser(Integer idUser);
-
     List<SpreadsheetHistory> findBySpreadsheetDetails_IdSpreadsheetDetails(Integer idSpreadsheetDetails);
 
     @EntityGraph(attributePaths = {"spreadsheetStatus", "user", "spreadsheetDetails"})

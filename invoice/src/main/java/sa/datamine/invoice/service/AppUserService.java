@@ -11,7 +11,6 @@ import sa.datamine.invoice.entity.UserStatus;
 import sa.datamine.invoice.exception.EmailAlreadyUsedException;
 import sa.datamine.invoice.repository.AppUserRepository;
 import sa.datamine.invoice.repository.RoleRepository;
-import sa.datamine.invoice.repository.SpreadsheetHistoryRepository;
 import sa.datamine.invoice.repository.UserHistoryRepository;
 import sa.datamine.invoice.repository.UserStatusRepository;
 import lombok.RequiredArgsConstructor;
@@ -27,9 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>A new user is ACTIVE unless the administrator chooses otherwise. Only an ACTIVE user can log in.</li>
  *   <li>Every status given to a user, at registration and at each change, is written to the history
  *       of the user, with who did it and an optional note.</li>
- *   <li>An administrator cannot delete their own account, nor change their own role or status:
- *       so at least one active administrator always remains.</li>
- *   <li>A user who appears in the history of a spreadsheet cannot be deleted (the history keeps who did what).</li>
+ *   <li>A user is never deleted: setting the status to INACTIVE is the way to retire an account.</li>
+ *   <li>An administrator cannot change their own role or status: so at least one active administrator always remains.</li>
  * </ul>
  */
 @Service
@@ -46,7 +44,6 @@ public class AppUserService {
     private final RoleRepository roleRepository;
     private final UserStatusRepository userStatusRepository;
     private final UserHistoryRepository userHistoryRepository;
-    private final SpreadsheetHistoryRepository historyRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Transactional(readOnly = true)
@@ -157,27 +154,6 @@ public class AppUserService {
             writeHistory(saved, status, actorId, blankToDefault(form.getNote(), null));
         }
         return saved;
-    }
-
-    /**
-     * Deletes a user, unless it is the acting administrator or the user appears in the history of a spreadsheet.
-     * The history of the status of the deleted user goes with it; the entries it wrote for others lose their author.
-     */
-    @Transactional
-    public void delete(Integer idUser, Integer actorId) {
-        if (idUser.equals(actorId)) {
-            throw new IllegalArgumentException("You cannot delete your own account.");
-        }
-        AppUser user = appUserRepository.findById(idUser)
-                .orElseThrow(() -> new NoSuchElementException("User not found"));
-        if (historyRepository.existsByUser_IdUser(idUser)) {
-            throw new IllegalArgumentException(
-                    user.getName() + " appears in the history of spreadsheets and cannot be deleted.");
-        }
-        userHistoryRepository.deleteByUser_IdUser(idUser);
-        userHistoryRepository.clearChangedBy(idUser);
-        appUserRepository.delete(user);
-        appUserRepository.flush();
     }
 
     private void writeHistory(AppUser user, UserStatus status, Integer actorId, String note) {

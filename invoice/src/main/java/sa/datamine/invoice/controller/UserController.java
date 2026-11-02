@@ -25,7 +25,8 @@ import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.AppUserService;
 
 /**
- * User management: list, register, edit (role, status, password) and delete. Administrators only.
+ * User management: list, register, edit (role, status, password). Administrators only.
+ * No deletion: an account is retired by setting its status to inactive.
  * The same rule is set twice on purpose: on the URL (SecurityConfig) and on the class (here).
  */
 @Controller
@@ -107,21 +108,7 @@ public class UserController {
             return formView(form, principal, model, 0);
         }
         redirectAttributes.addFlashAttribute("success",
-                "User " + form.getEmail().trim().toLowerCase() + (form.isCreation() ? " registered" : " updated"));
-        return "redirect:/users";
-    }
-
-    /** POST (with the CSRF token), not GET: deleting a user is not a link that can be followed by accident. */
-    @PostMapping("/delete/{id}")
-    public String delete(@PathVariable Integer id,
-                         @AuthenticationPrincipal CustomUserDetails principal,
-                         RedirectAttributes redirectAttributes) {
-        try {
-            appUserService.delete(id, principal.getId());
-            redirectAttributes.addFlashAttribute("success", "User deleted");
-        } catch (NoSuchElementException | IllegalArgumentException e) {
-            redirectAttributes.addFlashAttribute("error", e.getMessage());
-        }
+                "User " + (form.isCreation() ? "created" : "updated"));
         return "redirect:/users";
     }
 
@@ -134,7 +121,7 @@ public class UserController {
             if (length < PASSWORD_MIN || length > PASSWORD_MAX) {
                 result.rejectValue("password", "size", "Between " + PASSWORD_MIN + " and " + PASSWORD_MAX + " characters");
             } else if (!form.getPassword().equals(form.getConfirmPassword())) {
-                result.rejectValue("confirmPassword", "mismatch", "Password mismatched");
+                result.rejectValue("confirmPassword", "mismatch", "Passwords do not match");
             }
         }
     }
