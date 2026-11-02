@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('Users')}"></head>
+<body>
+<nav th:replace="~{fragments/navbar :: nav}"></nav>
+
+<main class="page-container">
+
+    <div class="breadcrumb-custom">
+        <i class="bi bi-house-door me-1"></i>
+        <a th:href="@{/}">Home</a>
+        <i class="bi bi-chevron-right mx-2"></i>
+        <span class="text-dark fw-semibold">Users</span>
+    </div>
+
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">
+                <span class="title-icon"><i class="bi bi-person-gear"></i></span>
+                User list
+            </h1>
+            <p class="page-description">Browse, search and manage the users. Administrators only.</p>
+        </div>
+        <a th:href="@{/users/new}" class="btn btn-new">
+            <i class="bi bi-person-plus me-2"></i>New user
+        </a>
+    </div>
+
+    <div th:if="${error}" class="alert alert-danger">
+        <i class="bi bi-exclamation-triangle me-2"></i><span th:text="${error}">Error</span>
+    </div>
+    <div th:if="${success}" class="alert alert-success">
+        <i class="bi bi-check-circle me-2"></i><span th:text="${success}">Success</span>
+    </div>
+
+    <section class="content-card">
+        <div class="card-toolbar">
+            <h2>
+                User list
+                <span class="record-count" th:text="${page.totalElements}">0</span>
+            </h2>
+
+            <!-- The search runs on the server so it covers every page, not only the one shown. -->
+            <form class="search-box" method="get" th:action="@{/users}">
+                <i class="bi bi-search"></i>
+                <input type="search" name="q" class="search-input" th:value="${q}"
+                       placeholder="Search by name or email..." aria-label="Search users">
+            </form>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>User</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="u : ${users}">
+                    <td><span class="client-id" th:text="'#' + ${u.idUser}">#1</span></td>
+                    <td>
+                        <div class="client-info">
+                            <div class="client-avatar"
+                                 th:text="${#strings.isEmpty(u.name)} ? '?' : ${#strings.substring(u.name, 0, 1).toUpperCase()}">U</div>
+                            <span class="client-name" th:text="${u.name}">User name</span>
+                            <span class="record-count" th:if="${u.idUser == currentUserId}">You</span>
+                        </div>
+                    </td>
+                    <td th:text="${u.email}">user@example.com</td>
+                    <td><span class="status-badge" th:text="${u.role.value}">Member</span></td>
+                    <td><span class="status-badge" th:text="${u.userStatus.value}">Active</span></td>
+                    <td th:text="${#temporals.format(u.dateAdd, 'yyyy-MM-dd HH:mm')}">2026-01-01 00:00</td>
+                    <td>
+                        <div class="action-buttons">
+                            <a th:href="@{/users/edit/{id}(id=${u.idUser})}"
+                               class="btn-action btn-edit" title="Edit this user">
+                                <i class="bi bi-pencil-square"></i>Edit
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+
+                <tr th:if="${page.totalElements == 0 and q == null}">
+                    <td colspan="7" class="empty-state">
+                        <div class="empty-icon"><i class="bi bi-people"></i></div>
+                        <h3>No users yet</h3>
+                        <p>Create the first user.</p>
+                        <a th:href="@{/users/new}" class="btn btn-new">
+                            <i class="bi bi-person-plus me-2"></i>New user
+                        </a>
+                    </td>
+                </tr>
+
+                <tr th:if="${page.totalElements == 0 and q != null}">
+                    <td colspan="7" class="empty-state">
+                        <div class="empty-icon"><i class="bi bi-search"></i></div>
+                        <h3>No results</h3>
+                        <p>No users match your search.</p>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div th:replace="~{fragments/pagination :: pager(${page}, ${pageBase}, 'page', '')}"></div>
+    </section>
+</main>
+</body>
+</html>

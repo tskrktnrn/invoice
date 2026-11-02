@@ -17,12 +17,12 @@
         <div>
             <h1 class="page-title">
                 <span class="title-icon"><i class="bi bi-people"></i></span>
-                Client Management
+                Client list
             </h1>
-            <p class="page-description">Browse, search, and manage your clients.</p>
+            <p class="page-description">Browse, search and manage the clients.</p>
         </div>
         <a th:href="@{/clients/new}" class="btn btn-new">
-            <i class="bi bi-plus-lg me-2"></i>Add client
+            <i class="bi bi-plus-lg me-2"></i>New client
         </a>
     </div>
 
@@ -87,10 +87,10 @@
                 <tr th:if="${page.totalElements == 0 and q == null}">
                     <td colspan="6" class="empty-state">
                         <div class="empty-icon"><i class="bi bi-people"></i></div>
-                        <h3>No clients registered</h3>
-                        <p>Start by adding your first client.</p>
+                        <h3>No clients yet</h3>
+                        <p>Create the first client.</p>
                         <a th:href="@{/clients/new}" class="btn btn-new">
-                            <i class="bi bi-plus-lg me-2"></i>Add client
+                            <i class="bi bi-plus-lg me-2"></i>New client
                         </a>
                     </td>
                 </tr>

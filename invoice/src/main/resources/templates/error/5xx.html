@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('Server error')}"></head>
+<body>
+<nav th:replace="~{fragments/navbar :: nav}"></nav>
+
+<!-- Fallback for every server error (5xx) that has no page of its own. -->
+<main class="page-container narrow">
+    <section class="content-card">
+        <div class="empty-state">
+            <div class="empty-icon"><i class="bi bi-exclamation-octagon"></i></div>
+            <h3 th:text="${status != null} ? |Error ${status}| : 'Server error'">Error 5xx</h3>
+            <p>The server could not complete the request. Try again, and tell an administrator if it continues.</p>
+            <a class="btn btn-new" th:href="@{/dashboard}">Back to the dashboard</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>

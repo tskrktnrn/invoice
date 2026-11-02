@@ -1,66 +1,107 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en">
 
-<head th:replace="~{fragments/header :: head('Invoice Manager')}"></head>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Invoice Manager</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap"
+          rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"
+          rel="stylesheet">
+    <link rel="stylesheet" href="/css/app.css">
+    <script src="/js/app.js" defer></script>
+</head>
 
 <body>
-    <nav th:replace="~{fragments/navbar :: nav}"></nav>
+    <nav class="app-nav">
+    <div class="nav-inner">
+        <a class="brand" href="/">
+            <img class="brand-logo" src="/images/datamine-logo.png" alt="Datamine">
+        </a>
+
+        <div class="nav-links" sec:authorize="isAuthenticated()">
+            <a href="/spreadsheets">Spreadsheets</a>
+            <a href="/clients">Clients</a>
+            <a href="/currencies">Currencies</a>
+            <a href="/users" sec:authorize="hasRole('ADMINISTRATOR')">Users</a>
+        </div>
+
+        <div class="nav-user" sec:authorize="isAuthenticated()">
+            <span>
+                <i class="bi bi-person-circle me-1"></i>
+                <span sec:authentication="principal.displayName">Name</span>
+            </span>
+            <form action="/logout" method="post">
+                <button type="submit">Log Out</button>
+            </form>
+        </div>
+
+        <div class="nav-user" sec:authorize="isAnonymous()">
+            <a href="/login">Log In</a>
+        </div>
+    </div>
+</nav>
 
 <main class="page-container">
     <header class="hero">
         <div class="eyebrow">Invoice Manager</div>
         <h1>Your management workspace.</h1>
-        <p>Quickly access your clients and spreadsheets from one place.</p>
+        <p>Access the clients, spreadsheets and currencies from one place.</p>
     </header>
 
     <div class="section-label">Navigation</div>
     <section class="row g-4">
         <div class="col-12 col-md-6">
-            <a class="link-card" th:href="@{/clients}">
+            <a class="link-card" href="/clients">
                 <span class="link-icon"><i class="bi bi-people"></i></span>
                 <span>
                     <h2>Clients</h2>
-                    <p>Browse and manage your client list.</p>
+                    <p>Browse and manage the clients.</p>
                 </span>
                 <i class="bi bi-arrow-up-right link-arrow"></i>
             </a>
         </div>
         <div class="col-12 col-md-6">
-            <a class="link-card" th:href="@{/clients/new}">
+            <a class="link-card" href="/clients/new">
                 <span class="link-icon"><i class="bi bi-person-plus"></i></span>
                 <span>
                     <h2>New client</h2>
-                    <p>Add a client and enter their country.</p>
+                    <p>Create a client and enter their country.</p>
                 </span>
                 <i class="bi bi-arrow-up-right link-arrow"></i>
             </a>
         </div>
         <div class="col-12 col-md-6">
-            <a class="link-card" th:href="@{/spreadsheets}">
+            <a class="link-card" href="/spreadsheets">
                 <span class="link-icon"><i class="bi bi-receipt-cutoff"></i></span>
                 <span>
                     <h2>Spreadsheets</h2>
-                    <p>Browse, search, and manage your bank spreadsheets.</p>
+                    <p>Browse, search and manage the bank spreadsheets.</p>
                 </span>
                 <i class="bi bi-arrow-up-right link-arrow"></i>
             </a>
         </div>
         <div class="col-12 col-md-6">
-            <a class="link-card" th:href="@{/spreadsheets/new}">
+            <a class="link-card" href="/spreadsheets/new">
                 <span class="link-icon"><i class="bi bi-file-earmark-plus"></i></span>
                 <span>
                     <h2>New spreadsheet</h2>
-                    <p>Record a bank payment and its details.</p>
+                    <p>Create a spreadsheet for a bank payment.</p>
                 </span>
                 <i class="bi bi-arrow-up-right link-arrow"></i>
             </a>
         </div>
         <div class="col-12 col-md-6">
-            <a class="link-card" th:href="@{/currencies}">
+            <a class="link-card" href="/currencies">
                 <span class="link-icon"><i class="bi bi-currency-dollar"></i></span>
                 <span>
                     <h2>Currencies</h2>
-                    <p>Create and manage invoice currencies.</p>
+                    <p>Browse and manage the currencies.</p>
                 </span>
                 <i class="bi bi-arrow-up-right link-arrow"></i>
             </a>

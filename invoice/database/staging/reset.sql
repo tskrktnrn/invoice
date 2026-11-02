@@ -7,13 +7,13 @@
 --   spreadsheet_details      -> GP invoice lines
 --   spreadsheet              -> the spreadsheets themselves
 --
--- NOT touched: client, country, currency, spreadsheet_status, app_user.
+-- NOT touched: client, country, currency, spreadsheet_status, role, user_status, app_user, user_history.
 --
 -- Everything runs in one transaction: either all rows are deleted or none.
 -- Run it only on a development database: the deletion cannot be undone.
 -- =====================================================================
 
-USE [invoice_db];
+USE [db_invoice];
 GO
 
 SET NOCOUNT ON;

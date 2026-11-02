@@ -27,17 +27,17 @@
                     <span class="title-icon">
                         <i class="bi bi-receipt-cutoff"></i>
                     </span>
-                    Spreadsheet List
+                    Spreadsheet list
                 </h1>
 
                 <p class="page-description">
-                    View and manage the bank payments received for your customers' invoices.
+                    Browse, search and manage the bank payments received.
                 </p>
             </div>
 
             <a th:href="@{/spreadsheets/new}" class="btn btn-new">
                 <i class="bi bi-plus-lg me-2"></i>
-                New Spreadsheet
+                New spreadsheet
             </a>
 
         </div>
@@ -49,7 +49,7 @@
             <div class="card-toolbar">
 
                 <h2>
-                    Spreadsheet List
+                    Spreadsheet list
                     <span class="record-count"
                           th:text="${page.totalElements}">0</span>
                 </h2>
@@ -321,16 +321,16 @@
                                 <i class="bi bi-receipt"></i>
                             </div>
 
-                            <h3>No spreadsheets recorded</h3>
+                            <h3>No spreadsheets yet</h3>
 
                             <p>
-                                Start by creating your first spreadsheet.
+                                Create the first spreadsheet.
                             </p>
 
                             <a th:href="@{/spreadsheets/new}"
                                class="btn btn-new">
                                 <i class="bi bi-plus-lg me-2"></i>
-                                New Spreadsheet
+                                New spreadsheet
                             </a>
 
                         </td>

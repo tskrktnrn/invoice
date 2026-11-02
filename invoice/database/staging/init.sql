@@ -1,7 +1,7 @@
 -- =====================================================================
 -- init.sql
 -- Creates, for the Invoice Manager on SQL Server:
---   1. the database        invoice_db
+--   1. the database        db_invoice
 --   2. a SQL Server LOGIN  invoice_app   (server level: name + password)
 --   3. a database USER     invoice_app   (database level: mapped to the login)
 --   4. the permissions     read + write on the tables (nothing more)
@@ -15,7 +15,7 @@
 --     it never creates or drops tables (the application only validates the schema).
 --
 -- Run it ONCE as a server administrator (for example "sa"), connected to the server.
--- Then run table.sql to create the tables and the data.
+-- Then run table.sql (new database) or the numbered migrations 001 to 007 (existing database).
 -- Safe to run again: nothing is created twice and an existing password is never changed.
 --
 -- Requirements: the server must accept SQL Server authentication ("SQL Server and Windows
@@ -26,9 +26,9 @@ USE [master];
 GO
 
 -- 1. Database ----------------------------------------------------------
-IF DB_ID(N'invoice_db') IS NULL
+IF DB_ID(N'db_invoice') IS NULL
 BEGIN
-    CREATE DATABASE [invoice_db];
+    CREATE DATABASE [db_invoice];
 END;
 GO
 
@@ -38,14 +38,14 @@ IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'invoice_app')
 BEGIN
     CREATE LOGIN [invoice_app]
         WITH PASSWORD         = N'Fx7!qLm2#Rv9Zt4K',
-             DEFAULT_DATABASE = [invoice_db],
+             DEFAULT_DATABASE = [db_invoice],
              CHECK_POLICY     = ON,    -- enforce the Windows password policy
              CHECK_EXPIRATION = OFF;   -- a service account must not expire silently
 END;
 GO
 
 -- 3. Database user, mapped to the login --------------------------------
-USE [invoice_db];
+USE [db_invoice];
 GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'invoice_app')
@@ -76,7 +76,7 @@ GO
 
 -- ---------------------------------------------------------------------
 -- Then, in src/main/resources/application.properties (keep your own host and port):
---   spring.datasource.url=jdbc:sqlserver://localhost:1433;databaseName=invoice_db;encrypt=false;trustServerCertificate=true
+--   spring.datasource.url=jdbc:sqlserver://localhost:1433;databaseName=db_invoice;encrypt=false;trustServerCertificate=true
 --   spring.datasource.username=invoice_app
 --   spring.datasource.password=<the password chosen above>
 -- ---------------------------------------------------------------------

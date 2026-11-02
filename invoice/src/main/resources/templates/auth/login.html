@@ -12,11 +12,11 @@
         <div class="notice notice-error" th:if="${param.error}">
             Email or password incorrect.
         </div>
+        <div class="notice notice-error" th:if="${param.unavailable}">
+            Unavailable account.
+        </div>
         <div class="notice notice-ok" th:if="${param.logout}">
             You are disconnected.
-        </div>
-        <div class="notice notice-ok" th:if="${registered}">
-            Account created. Please, log in.
         </div>
 
         <form th:action="@{/login}" method="post">
@@ -28,8 +28,6 @@
 
             <button type="submit" class="btn btn-primary">Log In</button>
         </form>
-
-        <p class="muted">Does not have an account ? <a th:href="@{/register}">Register</a></p>
     </div>
 </main>
 </body>

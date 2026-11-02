@@ -2,6 +2,7 @@ package sa.datamine.invoice.service;
 
 import sa.datamine.invoice.entity.Currency;
 import java.util.List;
+import java.util.NoSuchElementException;
 
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
@@ -28,7 +29,7 @@ public class CurrencyService {
 
     public Currency findById(Integer id) {
         return currencyRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Currency not found"));
+                .orElseThrow(() -> new NoSuchElementException("Currency not found"));
     }
 
     public Currency findUsd() {
