@@ -1439,3 +1439,50 @@ textarea.form-control {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px rgba(31, 78, 121, 0.12);
 }
+
+/* Audit log: clickable rows; the selected row stays marked while its details are open. */
+.audit-table tbody tr[data-id] {
+    cursor: pointer;
+}
+
+.audit-table tbody tr.is-selected,
+.audit-table tbody tr.is-selected:hover {
+    background: var(--accent-soft);
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* Audit status: same badge shape as the rest of the app, green for SUCCESS and red for FAILURE. */
+.status-badge.is-success {
+    background: #E8F5EC;
+    border-color: #2E7D46;
+    color: #1E5E33;
+}
+
+.status-badge.is-failure {
+    background: #FBEAEA;
+    border-color: #C0392B;
+    color: #8E2A20;
+}
+
+.audit-details-body {
+    padding: 16px;
+}
+
+.audit-summary {
+    margin: 0 0 12px;
+    color: var(--ink);
+    font-size: 0.85rem;
+    word-break: break-word;
+}
+
+.audit-values {
+    margin: 0;
+    padding: 12px;
+    max-height: 360px;
+    overflow: auto;
+    background: var(--surface-alt);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+    color: var(--ink);
+    font-size: 0.8rem;
+}
