@@ -21,7 +21,8 @@ public class CustomUserDetails implements UserDetails{
 
     @Override 
     public Collection<? extends GrantedAuthority> getAuthorities(){
-        return List.of();
+        String role = Integer.valueOf(1).equals(id) ? "ADMIN" : "USER";
+        return List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + role));
     }
 
     @Override
@@ -65,4 +66,5 @@ public class CustomUserDetails implements UserDetails{
     public String getDisplayName() {
         return displayName;
     }
+
 }

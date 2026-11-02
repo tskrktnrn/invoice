@@ -7,10 +7,19 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import lombok.RequiredArgsConstructor;
+import sa.datamine.invoice.security.AuditAuthenticationFailureHandler;
+import sa.datamine.invoice.security.AuditAuthenticationSuccessHandler;
+import sa.datamine.invoice.security.AuditLogoutHandler;
+import sa.datamine.invoice.service.AuditService;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
+@RequiredArgsConstructor
 public class SecurityConfig {
+    private final AuditService auditService;
     @Bean 
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -26,13 +35,14 @@ public class SecurityConfig {
                 .loginPage("/login")
                 .usernameParameter("email")
                 .passwordParameter("password")
-                .defaultSuccessUrl("/dashboard", false)
-                .failureUrl("/login?error")
+                .successHandler(new AuditAuthenticationSuccessHandler(auditService))
+                .failureHandler(new AuditAuthenticationFailureHandler(auditService))
                 .permitAll()
             )
             .logout(logout -> logout
                 .logoutUrl("/logout")
                 .logoutSuccessUrl("/login?logout")
+                .addLogoutHandler(new AuditLogoutHandler(auditService))
                 .invalidateHttpSession(true)
                 .deleteCookies("JSESSIONID")
                 .permitAll()

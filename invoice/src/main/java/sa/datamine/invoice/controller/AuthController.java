@@ -5,6 +5,7 @@ import sa.datamine.invoice.entity.AppUser;
 import sa.datamine.invoice.exception.EmailAlreadyUsedException;
 import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.AppUserService;
+import sa.datamine.invoice.service.AuditService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,6 +22,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class AuthController {
 
     private final AppUserService appUserService;
+    private final AuditService auditService;
 
     @GetMapping("/login") 
     public String login(@AuthenticationPrincipal CustomUserDetails principal) {
@@ -46,6 +48,9 @@ public class AuthController {
         }
         try {
             appUserService.register(request);
+            auditService.record("CREATE", "AppUser", null, "User registered",
+                    null, java.util.Map.of("email", request.getEmail().trim().toLowerCase(), "name", request.getName()),
+                    "SUCCESS", null);
         } catch (EmailAlreadyUsedException e) {
             result.rejectValue("email", "duplicate", e.getMessage());
             return "auth/register";

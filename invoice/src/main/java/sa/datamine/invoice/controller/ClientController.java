@@ -16,6 +16,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.entity.Client;
 import sa.datamine.invoice.service.ClientService;
+import sa.datamine.invoice.service.AuditService;
+import sa.datamine.invoice.service.AuditSnapshot;
 
 @Controller
 @RequestMapping("/clients")
@@ -23,6 +25,7 @@ import sa.datamine.invoice.service.ClientService;
 public class ClientController {
 
     private final ClientService clientService;
+    private final AuditService auditService;
 
     @GetMapping
     public String list(
@@ -71,7 +74,9 @@ public class ClientController {
     public String delete(
             @PathVariable Integer id
     ) {
+        Client old = clientService.findById(id);
         clientService.delete(id);
+        auditService.record("DELETE", "Client", id, "Client deleted", AuditSnapshot.client(old), null, "SUCCESS", null);
         return "redirect:/clients";
     }
 
@@ -89,7 +94,12 @@ public class ClientController {
             return "client/form";
         }
 
-        clientService.save(client);
+        boolean creating = client.getIdClient() == null;
+        Client old = creating ? null : clientService.findById(client.getIdClient());
+        Client saved = clientService.save(client);
+        auditService.record(creating ? "CREATE" : "UPDATE", "Client", saved.getIdClient(),
+                creating ? "Client created" : "Client updated",
+                old == null ? null : AuditSnapshot.client(old), AuditSnapshot.client(saved), "SUCCESS", null);
 
         return "redirect:/clients";
     }
