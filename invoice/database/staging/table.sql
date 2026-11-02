@@ -397,6 +397,7 @@ BEGIN
     CREATE INDEX IX_audit_log_status ON dbo.audit_log(status);
 END;
 GO
+
 -- The first administrator: ACTIVE, with the first row of its history.
 INSERT INTO dbo.app_user (email, name, password, role_id, user_status_id)
 SELECT N'admin@dataminesoftware.com', N'admin',

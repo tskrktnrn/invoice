@@ -20,7 +20,7 @@ import sa.datamine.invoice.service.AuditQueryService;
 @Controller
 @RequestMapping("/audit-logs")
 @RequiredArgsConstructor
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasRole('ADMINISTRATOR')")
 public class AuditLogController {
     private final AuditQueryService queryService;
     private final AuditLogRepository repository;

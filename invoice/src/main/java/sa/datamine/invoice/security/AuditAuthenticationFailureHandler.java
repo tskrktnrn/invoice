@@ -6,6 +6,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import sa.datamine.invoice.service.AuditService;
@@ -18,6 +19,8 @@ public class AuditAuthenticationFailureHandler implements AuthenticationFailureH
                                         AuthenticationException exception) throws IOException, ServletException {
         auditService.record("LOGIN_FAILURE", "Authentication", request.getParameter("email"),
                 "Failed login attempt", null, null, "FAILURE", null);
-        response.sendRedirect("/login?error");
+        // An inactive account (DisabledException) gets its own message; anything else is "incorrect".
+        response.sendRedirect(request.getContextPath()
+                + (exception instanceof DisabledException ? "/login?unavailable" : "/login?error"));
     }
 }

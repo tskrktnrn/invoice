@@ -44,8 +44,6 @@ public class SpreadsheetDetailsController {
             SpreadsheetDetails detail = detailsService.addGp(spreadsheetId, form, principal.getId());
             auditService.record("CREATE", "SpreadsheetDetails", detail.getIdSpreadsheetDetails(),
                     "GP invoice link created", null, AuditSnapshot.detail(detail), "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success", "GP invoice " + form.getGpId().trim() + " added");
-            detailsService.addGp(spreadsheetId, form, principal.getId());
             redirectAttributes.addFlashAttribute("success", "GP invoice created");
         } catch (GpAlreadyUsedException exception) {
             // The GP invoice belongs to another spreadsheet: warn, with a link to that spreadsheet.
@@ -98,7 +96,6 @@ public class SpreadsheetDetailsController {
             SpreadsheetDetails updated = detailsService.findDetailInGroup(spreadsheetId, detailId);
             auditService.record("UPDATE", "SpreadsheetDetails", detailId, "GP invoice link updated",
                     AuditSnapshot.detail(old), AuditSnapshot.detail(updated), "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success", "GP invoice " + form.getGpId() + " updated");
             redirectAttributes.addFlashAttribute("success", "GP invoice updated");
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
@@ -118,7 +115,6 @@ public class SpreadsheetDetailsController {
             detailsService.deleteDetail(spreadsheetId, detailId, principal.getId());
             auditService.record("DELETE", "SpreadsheetDetails", detailId, "GP invoice link deleted",
                     AuditSnapshot.detail(old), null, "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success", "GP link deleted");
             redirectAttributes.addFlashAttribute("success", "GP invoice deleted");
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
@@ -137,7 +133,6 @@ public class SpreadsheetDetailsController {
             detailsService.addNote(spreadsheetId, note, principal.getId());
             auditService.record("UPDATE", "SpreadsheetHistory", spreadsheetId, "Spreadsheet note added",
                     null, java.util.Map.of("note", note), "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success", "Note added");
             redirectAttributes.addFlashAttribute("success", "Note created");
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
