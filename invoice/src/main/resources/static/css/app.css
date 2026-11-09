@@ -288,8 +288,7 @@ a:hover {
 /* All badges share the same shape and neutral colours. */
 .record-count,
 .status-badge,
-.currency-badge,
-.country-badge {
+.currency-badge {
     display: inline-block;
     padding: 2px 8px;
     background: var(--surface-alt);

@@ -103,7 +103,8 @@ public class SpreadsheetController {
             if (clientIds != null && clientIds.contains(client.getIdClient())) {
                 List<Integer> rest = new ArrayList<>(clientIds);
                 rest.remove(client.getIdClient());
-                activeFilters.add(new ActiveFilterDto("Client: " + client.getAccountNumber() + " - " + client.getName(),
+                activeFilters.add(new ActiveFilterDto("Client: " + (client.getAccountNumber() == null
+                        ? client.getName() : client.getAccountNumber() + " - " + client.getName()),
                         listUrl(rest, countryIds, statusCode, dateFrom, dateTo)));
             }
         }
@@ -232,16 +233,25 @@ public class SpreadsheetController {
     @PostMapping("/save")
     public String save(
             @ModelAttribute SpreadsheetFormDto spreadsheet,
-            @AuthenticationPrincipal CustomUserDetails principal) {
+            @AuthenticationPrincipal CustomUserDetails principal,
+            Model model) {
         // The "before" values are read before the save: the save updates the loaded spreadsheet in place.
         boolean creating = spreadsheet.getIdSpreadsheet() == null;
-        Map<String, Object> before = creating ? null
-                : AuditSnapshot.spreadsheet(spreadsheetService.findById(spreadsheet.getIdSpreadsheet()));
-        Spreadsheet saved = spreadsheetService.save(spreadsheet, principal.getId());
-        auditService.record(creating ? "CREATE" : "UPDATE", "Spreadsheet", saved.getIdSpreadsheet(),
-                creating ? "Payment created" : "Payment updated",
-                before, AuditSnapshot.spreadsheet(saved), "SUCCESS", null);
-        return "redirect:/spreadsheets";
+        try {
+            Map<String, Object> before = creating ? null
+                    : AuditSnapshot.spreadsheet(spreadsheetService.findById(spreadsheet.getIdSpreadsheet()));
+            Spreadsheet saved = spreadsheetService.save(spreadsheet, principal.getId());
+            auditService.record(creating ? "CREATE" : "UPDATE", "Spreadsheet", saved.getIdSpreadsheet(),
+                    creating ? "Payment created" : "Payment updated",
+                    before, AuditSnapshot.spreadsheet(saved), "SUCCESS", null);
+            return "redirect:/spreadsheets";
+        } catch (IllegalArgumentException exception) {
+            // Back to the form with what was typed (the attachment is chosen again) and the reason.
+            model.addAttribute("spreadsheet", spreadsheet);
+            model.addAttribute("error", exception.getMessage());
+            loadReferences(model);
+            return "spreadsheet/form";
+        }
     }
 
     /** POST (with the CSRF token), not GET: deleting a spreadsheet is not a link that can be followed by accident. */
@@ -272,7 +282,8 @@ public class SpreadsheetController {
 
     private void loadReferences(Model model) {
         model.addAttribute("clients", clientService.findAll());
-        model.addAttribute("currencies", currencyService.findAll());
+        // Received currency: the currencies of the two banks only (USD, ZAR).
+        model.addAttribute("currencies", currencyService.findReceivedCurrencies());
         // Shown read-only: the invoice currency itself is set by SpreadsheetService.
         model.addAttribute("invoiceCurrency", currencyService.findUsd());
     }

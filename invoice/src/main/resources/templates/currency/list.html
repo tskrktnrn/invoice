@@ -26,6 +26,10 @@
         </a>
     </div>
 
+    <div th:if="${error}" class="alert alert-danger">
+        <i class="bi bi-exclamation-circle me-2"></i><span th:text="${error}">Error</span>
+    </div>
+
     <section class="content-card">
         <div class="card-toolbar">
             <h2>
@@ -48,7 +52,9 @@
                     <td><span class="invoice-number" th:text="${currency.code}">USD</span></td>
                     <td th:text="${currency.value}">US Dollar</td>
                     <td>
-                        <div class="action-buttons">
+                        <!-- USD is required by every invoice: it is never edited nor deleted -->
+                        <span th:if="${currency.code == 'USD'}" class="no-description">Reference currency</span>
+                        <div class="action-buttons" th:unless="${currency.code == 'USD'}">
                             <a class="btn-action btn-edit" title="Edit currency"
                                th:href="@{/currencies/edit/{id}(id=${currency.idCurrency})}">
                                 <i class="bi bi-pencil-square"></i>Edit

@@ -79,7 +79,7 @@ BEGIN
         id_client       INT IDENTITY(1,1) NOT NULL,
         name            NVARCHAR(150)     NOT NULL,
         billing_address NVARCHAR(500)     NULL,
-        account_number  NVARCHAR(100)     NOT NULL,
+        account_number  NVARCHAR(100)     NULL,      -- client number in the internal system (CID001...), optional
         country_id      INT               NOT NULL,
         CONSTRAINT PK_client PRIMARY KEY CLUSTERED (id_client),
         CONSTRAINT FK_client_country FOREIGN KEY (country_id)
@@ -392,20 +392,21 @@ GO
 -- 6. Demo data
 -- ---------------------------------------------------------------------
 
--- Ten fictitious clients (invented names, addresses and account numbers).
+-- Ten fictitious clients: the name is the customer reference (ACC-...), the account number the client number
+-- in the internal system (CID...). Invented addresses.
 INSERT INTO dbo.client (name, billing_address, account_number, country_id)
 SELECT v.name, v.billing_address, v.account_number, c.id_country
 FROM (VALUES
-    (N'Aurora Trading Ltd',      N'14 Placeholder Avenue, Cape Town 8001',          N'ACC-1001', N'South Africa'),
-    (N'Baobab Logistics SARL',   N'Lot 22 Rue Imaginaire, Antananarivo 101',        N'ACC-1002', N'Madagascar'),
-    (N'Cedar Peak Holdings',     N'300 Sample Street, Vancouver BC V6B 1A1',        N'ACC-1003', N'Canada'),
-    (N'Delta Harbour Shipping',  N'8 Fictive Kade, 3011 Rotterdam',                 N'ACC-1004', N'Netherlands'),
-    (N'Ember Software GmbH',     N'27 Beispielweg, 10115 Berlin',                   N'ACC-1005', N'Germany'),
-    (N'Fjord Analytics AS',      N'5 Eksempelgata, 0150 Oslo',                      N'ACC-1006', N'Norway'),
-    (N'Granite Ridge Mining',    N'91 Example Road, Perth WA 6000',                 N'ACC-1007', N'Australia'),
-    (N'Horizon Retail SAS',      N'42 Rue de l''Exemple, 69002 Lyon',               N'ACC-1008', N'France'),
-    (N'Indigo Energy Ltd',       N'3 Specimen Lane, Port Louis',                    N'ACC-1009', N'Mauritius'),
-    (N'Jade Lotus Imports',      N'66 Model Boulevard, Singapore 049315',           N'ACC-1010', N'Singapore')
+    (N'ACC-1001', N'14 Placeholder Avenue, Cape Town 8001',           N'CID001', N'South Africa'),
+    (N'ACC-1002', N'Lot 22 Rue Imaginaire, Antananarivo 101',         N'CID002', N'Madagascar'),
+    (N'ACC-1003', N'300 Sample Street, Vancouver BC V6B 1A1',         N'CID003', N'Canada'),
+    (N'ACC-1004', N'8 Fictive Kade, 3011 Rotterdam',                  N'CID004', N'Netherlands'),
+    (N'ACC-1005', N'27 Beispielweg, 10115 Berlin',                    N'CID005', N'Germany'),
+    (N'ACC-1006', N'5 Eksempelgata, 0150 Oslo',                       N'CID006', N'Norway'),
+    (N'ACC-1007', N'91 Example Road, Perth WA 6000',                  N'CID007', N'Australia'),
+    (N'ACC-1008', N'42 Rue de l''Exemple, 69002 Lyon',                N'CID008', N'France'),
+    (N'ACC-1009', N'3 Specimen Lane, Port Louis',                     N'CID009', N'Mauritius'),
+    (N'ACC-1010', N'66 Model Boulevard, Singapore 049315',            N'CID010', N'Singapore')
 ) AS v(name, billing_address, account_number, country_name)
 JOIN dbo.country c ON c.name = v.country_name
 WHERE NOT EXISTS (SELECT 1 FROM dbo.client x WHERE x.name = v.name);

@@ -17,6 +17,9 @@ public class CurrencyService {
     /** Rows per page of the currency list. */
     public static final int LIST_PAGE_SIZE = 10;
 
+    /** The banks receive in USD or in ZAR only. */
+    public static final List<String> RECEIVED_CODES = List.of("USD", "ZAR");
+
     private final CurrencyRepository currencyRepository;
 
     public List<Currency> findAll() {
@@ -37,13 +40,32 @@ public class CurrencyService {
                 .orElseThrow(() -> new IllegalStateException("USD currency not found"));
     }
 
+    /** Currencies of the two banks: a received amount is in one of them. */
+    public List<Currency> findReceivedCurrencies() {
+        return RECEIVED_CODES.stream()
+                .map(code -> currencyRepository.findByCode(code)
+                        .orElseThrow(() -> new IllegalStateException(code + " currency not found")))
+                .toList();
+    }
+
+    public static boolean isUsd(Currency currency) {
+        return currency != null && "USD".equalsIgnoreCase(currency.getCode());
+    }
+
+    /** USD is never edited, and no other currency can take its code. */
     public Currency save(Currency currency) {
+        if (currency.getIdCurrency() != null && isUsd(findById(currency.getIdCurrency()))) {
+            throw new IllegalArgumentException("USD cannot be edited because it is required for invoices");
+        }
+        if (isUsd(currency)) {
+            throw new IllegalArgumentException("USD already exists");
+        }
         return currencyRepository.save(currency);
     }
 
     public void delete(Integer id) {
         Currency currency = findById(id);
-        if ("USD".equalsIgnoreCase(currency.getCode())) {
+        if (isUsd(currency)) {
             throw new IllegalArgumentException("USD cannot be deleted because it is required for invoices");
         }
         currencyRepository.deleteById(id);

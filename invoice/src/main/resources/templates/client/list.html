@@ -71,8 +71,8 @@
                 <thead>
                 <tr>
                     <th>ID</th>
-                    <th>Account Number</th>
                     <th>Client</th>
+                    <th>Account Number</th>
                     <th>Billing Address</th>
                     <th>Country</th>
                     <th>Actions</th>
@@ -81,7 +81,6 @@
                 <tbody>
                 <tr th:each="client : ${clients}">
                     <td><span class="client-id" th:text="|#${client.idClient}|">#1</span></td>
-                    <td th:text="${client.accountNumber}">Account number</td>
                     <td>
                         <div class="client-info">
                             <div class="client-avatar"
@@ -89,11 +88,12 @@
                             <span class="client-name" th:text="${client.name}">Client name</span>
                         </div>
                     </td>
-                    <td th:text="${client.billingAddress}">Billing address</td>
                     <td>
-                        <span class="country-badge"
-                              th:text="${client.country != null ? client.country.name : 'Not provided'}">Madagascar</span>
+                        <span th:if="${client.accountNumber != null}" th:text="${client.accountNumber}">CID001</span>
+                        <span th:if="${client.accountNumber == null}" class="no-description">Not provided</span>
                     </td>
+                    <td th:text="${client.billingAddress}">Billing address</td>
+                    <td th:text="${client.country != null ? client.country.name : 'Not provided'}">Madagascar</td>
                     <td>
                         <div class="action-buttons">
                             <a th:href="@{/clients/edit/{id}(id=${client.idClient})}"
