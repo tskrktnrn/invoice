@@ -22,7 +22,7 @@
 
         <div class="header-actions">
             <a class="btn btn-new" th:href="@{/spreadsheets/new}">
-                <i class="bi bi-plus-lg me-2"></i>New spreadsheet
+                <i class="bi bi-plus-lg me-2"></i>New payment
             </a>
         </div>
     </div>
@@ -30,7 +30,7 @@
     <!-- Row 1: four tiles, information only (label, value, caption) -->
     <section class="kpi-grid">
         <article class="kpi-tile">
-            <div class="kpi-label"><i class="bi bi-receipt-cutoff"></i>Spreadsheets</div>
+            <div class="kpi-label"><i class="bi bi-receipt-cutoff"></i>Payments</div>
             <div class="kpi-value" th:text="${dashboard.spreadsheetCount}">0</div>
             <div class="kpi-caption" th:text="|${dashboard.clientCount} clients|">0 clients</div>
         </article>
@@ -74,7 +74,7 @@
             <div id="statusTableView" class="link-list">
                 <a class="link-row" th:each="status : ${dashboard.statusCounts}"
                    th:href="@{/spreadsheets(statusCode=${status.code})}"
-                   th:title="|Show ${status.label} spreadsheets|">
+                   th:title="|Show ${status.label} payments|">
                     <span class="status-badge" th:text="${status.label}">Not matched</span>
                     <span class="link-row-count" th:text="${status.count}">0</span>
                     <i class="bi bi-chevron-right"></i>
@@ -122,7 +122,7 @@
                     <tr>
                         <th>#</th>
                         <th>Client</th>
-                        <th class="num">Spreadsheets</th>
+                        <th class="num">Payments</th>
                         <th class="num">Invoiced total</th>
                     </tr>
                     </thead>
@@ -132,7 +132,7 @@
                         <td>
                             <a class="invoice-number"
                                th:href="@{/spreadsheets(clientIds=${client.id})}"
-                               th:title="|Show the spreadsheets of ${client.name}|"
+                               th:title="|Show the payments of ${client.name}|"
                                th:text="${client.name}">Client name</a>
                         </td>
                         <td class="num" th:text="${client.invoiceCount}">0</td>
@@ -156,7 +156,7 @@
             </div>
 
             <div class="table-footer">
-                <span>Ranked by number of spreadsheets.</span>
+                <span>Ranked by number of payments.</span>
                 <a class="btn-action btn-view" th:href="@{/clients}">
                     <i class="bi bi-people"></i>View clients
                 </a>
@@ -285,7 +285,7 @@
         data: {
             labels: clientLabels,
             datasets: [{
-                label: 'Spreadsheets',
+                label: 'Payments',
                 data: clientValues,
                 backgroundColor: '#608BA6',
                 borderRadius: 6,

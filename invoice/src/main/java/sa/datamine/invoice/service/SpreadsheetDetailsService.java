@@ -107,13 +107,13 @@ public class SpreadsheetDetailsService {
             return;
         }
         if (group.isOverAllocated()) {
-            throw new IllegalArgumentException("This spreadsheet is NOT RESOLVED: its GP invoices exceed the received "
+            throw new IllegalArgumentException("This payment is NOT RESOLVED: its GP invoices exceed the received "
                     + "amount. Update or delete a GP invoice first.");
         }
         if (group.getReceivedTotal().signum() <= 0) {
-            throw new IllegalArgumentException("Set the received amount of this spreadsheet before adding a GP invoice.");
+            throw new IllegalArgumentException("Set the received amount of this payment before adding a GP invoice.");
         }
-        throw new IllegalArgumentException("This spreadsheet is already fully matched. "
+        throw new IllegalArgumentException("This payment is already fully matched. "
                 + "Update or delete a GP invoice to change it.");
     }
 
@@ -123,7 +123,7 @@ public class SpreadsheetDetailsService {
             Spreadsheet owner = existing.getSpreadsheet();
             if (owner.getIdSpreadsheet().equals(idSpreadsheet)) {
                 throw new IllegalArgumentException("GP invoice " + existing.getGpId()
-                        + " is already linked to this spreadsheet. Use Edit in the GP invoice links to change it.");
+                        + " is already linked to this payment. Use Edit in the GP invoice links to change it.");
             }
             throw new GpAlreadyUsedException(existing.getGpId(), owner.getIdSpreadsheet(), owner.getInvoiceId());
         });
@@ -131,10 +131,10 @@ public class SpreadsheetDetailsService {
 
     private void validate(SpreadsheetDetailsFormDto form) {
         if (form.getGpId() == null || form.getGpId().isBlank()) {
-            throw new IllegalArgumentException("GP ID is required");
+            throw new IllegalArgumentException("GP invoice is required");
         }
         if (form.getGpId().trim().length() > 50) {
-            throw new IllegalArgumentException("GP ID cannot exceed 50 characters");
+            throw new IllegalArgumentException("GP invoice cannot exceed 50 characters");
         }
         if (form.getAmount() == null || form.getAmount().signum() <= 0) {
             throw new IllegalArgumentException("Amount must be greater than zero");

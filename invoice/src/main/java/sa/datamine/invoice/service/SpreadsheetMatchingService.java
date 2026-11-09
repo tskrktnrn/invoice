@@ -46,7 +46,7 @@ public class SpreadsheetMatchingService {
     /** Rows per page of the GP links and history tables of the spreadsheet view. */
     public static final int TABLE_PAGE_SIZE = 5;
 
-    private static final String LINKED_CHANGE_NOTE = "Status recalculated after a change on a linked spreadsheet";
+    private static final String LINKED_CHANGE_NOTE = "Status recalculated after a change on a linked payment";
 
     private final SpreadsheetRepository spreadsheetRepository;
     private final SpreadsheetDetailsRepository detailsRepository;
@@ -122,7 +122,7 @@ public class SpreadsheetMatchingService {
 
     public SpreadsheetStatus findStatus(String code) {
         return statusRepository.findByCode(code)
-                .orElseThrow(() -> new IllegalStateException("Spreadsheet status not found: " + code));
+                .orElseThrow(() -> new IllegalStateException("Payment status not found: " + code));
     }
 
     /** One page of the history of a spreadsheet, newest first. */

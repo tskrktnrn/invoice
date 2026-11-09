@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 
-<head th:replace="~{fragments/header :: head('Spreadsheets')}"></head>
+<head th:replace="~{fragments/header :: head('Payments')}"></head>
 
 <body>
 
@@ -16,7 +16,7 @@
             <i class="bi bi-house-door me-1"></i>
             <a th:href="@{/}">Home</a>
             <i class="bi bi-chevron-right mx-2"></i>
-            <span class="text-dark fw-semibold">Spreadsheets</span>
+            <span class="text-dark fw-semibold">Payments</span>
         </div>
 
         <!-- Page header -->
@@ -27,7 +27,7 @@
                     <span class="title-icon">
                         <i class="bi bi-receipt-cutoff"></i>
                     </span>
-                    Spreadsheet list
+                    Payment list
                 </h1>
 
                 <p class="page-description">
@@ -37,19 +37,19 @@
 
             <a th:href="@{/spreadsheets/new}" class="btn btn-new">
                 <i class="bi bi-plus-lg me-2"></i>
-                New spreadsheet
+                New payment
             </a>
 
         </div>
 
-        <!-- Spreadsheet list -->
+        <!-- Payment list -->
         <section class="content-card">
 
             <!-- Toolbar -->
             <div class="card-toolbar">
 
                 <h2>
-                    Spreadsheet list
+                    Payment list
                     <span class="record-count"
                           th:text="${page.totalElements}">0</span>
                 </h2>
@@ -152,12 +152,12 @@
                     <thead>
                     <tr>
                         <th>Invoice</th>
+                        <th>Description</th>
                         <th>Created</th>
                         <th>Client</th>
                         <th>Country</th>
                         <th class="num">Invoiced Amount</th>
                         <th class="num">Amount Received</th>
-                        <th>Description</th>
                         <th>Status</th>
                         <th>Attachments</th>
                         <th>Actions</th>
@@ -173,10 +173,27 @@
                         <td>
                             <a class="invoice-number"
                                th:href="@{/spreadsheets/view/{id}(id=${s.idSpreadsheet})}"
-                               title="View spreadsheet"
+                               title="View payment"
                                   th:text="${s.invoiceId}">
                                 INV-001
                             </a>
+                        </td>
+
+                        <!-- Description -->
+                        <td class="description-cell">
+                            <span th:if="${s.description != null
+                                          and !#strings.isEmpty(s.description)}"
+                                  class="description-text"
+                                  th:text="${#strings.abbreviate(s.description, 40)}"
+                                  th:title="${s.description}">
+                                Payment description
+                            </span>
+
+                            <span th:if="${s.description == null
+                                          or #strings.isEmpty(s.description)}"
+                                  class="no-description">
+                                No description
+                            </span>
                         </td>
 
                         <!-- Creation date -->
@@ -236,23 +253,6 @@
                             </span>
                         </td>
 
-                        <!-- Description -->
-                        <td class="description-cell">
-                            <span th:if="${s.description != null
-                                          and !#strings.isEmpty(s.description)}"
-                                  class="description-text"
-                                  th:text="${#strings.abbreviate(s.description, 40)}"
-                                  th:title="${s.description}">
-                                Spreadsheet description
-                            </span>
-
-                            <span th:if="${s.description == null
-                                          or #strings.isEmpty(s.description)}"
-                                  class="no-description">
-                                No description
-                            </span>
-                        </td>
-
                         <!-- Status -->
                         <td>
                             <span th:if="${latestHistoryBySpreadsheet[s.idSpreadsheet] != null}"
@@ -295,15 +295,15 @@
 
                                 <a th:href="@{/spreadsheets/edit/{id}(id=${s.idSpreadsheet})}"
                                    class="btn-action btn-edit"
-                                   title="Edit spreadsheet">
+                                   title="Edit payment">
                                     <i class="bi bi-pencil-square"></i>
                                     Edit
                                 </a>
 
                                 <form th:action="@{/spreadsheets/delete/{id}(id=${s.idSpreadsheet})}"
                                       method="post"
-                                      th:attr="data-confirm=|Delete spreadsheet ${s.invoiceId}? Its GP invoices, history and attachments are deleted too.|">
-                                    <button type="submit" class="btn-action btn-delete" title="Delete spreadsheet">
+                                      th:attr="data-confirm=|Delete payment ${s.invoiceId}? Its GP invoices, history and attachments are deleted too.|">
+                                    <button type="submit" class="btn-action btn-delete" title="Delete payment">
                                         <i class="bi bi-trash3"></i>
                                         Delete
                                     </button>
@@ -322,16 +322,16 @@
                                 <i class="bi bi-receipt"></i>
                             </div>
 
-                            <h3>No spreadsheets yet</h3>
+                            <h3>No payments yet</h3>
 
                             <p>
-                                Create the first spreadsheet.
+                                Create the first payment.
                             </p>
 
                             <a th:href="@{/spreadsheets/new}"
                                class="btn btn-new">
                                 <i class="bi bi-plus-lg me-2"></i>
-                                New spreadsheet
+                                New payment
                             </a>
 
                         </td>

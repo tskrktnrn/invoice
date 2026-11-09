@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/header :: head('Spreadsheet')}"></head>
+<head th:replace="~{fragments/header :: head('Payment')}"></head>
 <body>
 <nav th:replace="~{fragments/navbar :: nav}"></nav>
 
@@ -11,7 +11,7 @@
         <i class="bi bi-house-door me-1"></i>
         <a th:href="@{/}">Home</a>
         <i class="bi bi-chevron-right mx-2"></i>
-        <a th:href="@{/spreadsheets}">Spreadsheets</a>
+        <a th:href="@{/spreadsheets}">Payments</a>
         <i class="bi bi-chevron-right mx-2"></i>
         <span class="text-dark fw-semibold" th:text="${spreadsheet.invoiceId}">INV-001</span>
     </div>
@@ -27,7 +27,7 @@
 
         <div class="header-actions">
             <a th:href="@{/spreadsheets/edit/{id}(id=${spreadsheet.idSpreadsheet})}" class="btn btn-light">
-                <i class="bi bi-pencil-square me-2"></i>Edit spreadsheet
+                <i class="bi bi-pencil-square me-2"></i>Edit payment
             </a>
             <a th:href="@{/spreadsheets}" class="btn btn-light">
                 <i class="bi bi-arrow-left me-2"></i>Back
@@ -37,18 +37,18 @@
 
     <div th:if="${error}" class="alert alert-danger">
         <i class="bi bi-exclamation-triangle me-2"></i><span th:text="${error}">Error</span>
-        <a th:if="${errorLinkUrl}" class="alert-link ms-2" th:href="@{${errorLinkUrl}}" th:text="${errorLinkLabel}">Open spreadsheet</a>
+        <a th:if="${errorLinkUrl}" class="alert-link ms-2" th:href="@{${errorLinkUrl}}" th:text="${errorLinkLabel}">Open payment</a>
     </div>
     <div th:if="${success}" class="alert alert-success">
         <i class="bi bi-check-circle me-2"></i><span th:text="${success}">Success</span>
     </div>
 
-    <!-- Top row: spreadsheet record and matching summary -->
+    <!-- Top row: payment record and matching summary -->
     <div class="top-grid">
 
         <section class="content-card">
             <div class="card-toolbar">
-                <h2><i class="bi bi-receipt-cutoff"></i>Spreadsheet</h2>
+                <h2><i class="bi bi-receipt-cutoff"></i>Payment</h2>
             </div>
             <dl class="kv">
                 <div>
@@ -125,8 +125,7 @@
             <table class="table table-compact">
                 <thead>
                 <tr>
-                    <th>Spreadsheet</th>
-                    <th>GP ID</th>
+                    <th>GP invoice</th>
                     <th class="num">GP amount</th>
                     <th>Date added</th>
                     <th>Actions</th>
@@ -134,15 +133,6 @@
                 </thead>
                 <tbody>
                 <tr th:each="detail : ${gpLinks.content}">
-                    <td>
-                        <a class="invoice-number"
-                           th:href="@{/spreadsheets/view/{id}(id=${detail.spreadsheet.idSpreadsheet})}"
-                           th:title="${'Received: ' + (detail.spreadsheet.receivedAmount != null
-                                      ? #numbers.formatDecimal(detail.spreadsheet.receivedAmount, 1, 'COMMA', 2, 'POINT')
-                                        + (detail.spreadsheet.receivedCurrency != null ? ' ' + detail.spreadsheet.receivedCurrency.code : '')
-                                      : 'not provided')}"
-                           th:text="${detail.spreadsheet.invoiceId}">INV-001</a>
-                    </td>
                     <td>
                         <span th:replace="~{fragments/matching :: gpChip(${detail.gpId}, ${matching.colorClass(detail.gpId)})}"></span>
                     </td>
@@ -169,7 +159,7 @@
                     </td>
                 </tr>
                 <tr th:if="${gpLinks.totalElements == 0}">
-                    <td colspan="5" class="empty-state">
+                    <td colspan="4" class="empty-state">
                         <div class="empty-icon"><i class="bi bi-link-45deg"></i></div>
                         No GP invoice linked yet
                     </td>
@@ -183,7 +173,7 @@
 
     <div th:if="${spreadsheet.receivedAmount == null}" class="alert alert-warning">
         <i class="bi bi-info-circle me-2"></i>
-        Set the received amount of this spreadsheet before adding GP invoices.
+        Set the received amount of this payment before adding GP invoices.
     </div>
 
     <div th:if="${matching.overAllocated}" class="alert alert-warning">
@@ -203,7 +193,7 @@
                   method="post">
                 <div class="form-grid">
                     <div>
-                        <label for="gpId" class="form-label">GP ID</label>
+                        <label for="gpId" class="form-label">GP invoice</label>
                         <input type="text" id="gpId" class="form-control" th:field="*{gpId}" maxlength="50" required>
                     </div>
                     <div>
@@ -261,9 +251,8 @@
                 <thead>
                 <tr>
                     <th>Date</th>
-                    <th>Spreadsheet</th>
                     <th>Status</th>
-                    <th>GP ID</th>
+                    <th>GP invoice</th>
                     <th>Note</th>
                     <th>User</th>
                 </tr>
@@ -271,11 +260,6 @@
                 <tbody>
                 <tr th:each="history : ${histories.content}">
                     <td th:text="${#temporals.format(history.dateAdd, 'yyyy-MM-dd HH:mm')}">2026-01-01 00:00</td>
-                    <td>
-                        <a class="invoice-number"
-                           th:href="@{/spreadsheets/view/{id}(id=${history.spreadsheet.idSpreadsheet})}"
-                           th:text="${history.spreadsheet.invoiceId}">INV-001</a>
-                    </td>
                     <td><span th:replace="~{fragments/matching :: statusBadge(${history.spreadsheetStatus})}"></span></td>
                     <td>
                         <th:block th:if="${history.spreadsheetDetails != null}">
@@ -289,7 +273,7 @@
                     <td class="client-name" th:text="${history.user.name}">User</td>
                 </tr>
                 <tr th:if="${histories.totalElements == 0}">
-                    <td colspan="6" class="empty-state">No history</td>
+                    <td colspan="5" class="empty-state">No history</td>
                 </tr>
                 </tbody>
             </table>

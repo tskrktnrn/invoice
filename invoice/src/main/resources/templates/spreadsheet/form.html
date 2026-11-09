@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 
-<head th:replace="~{fragments/header :: head('Spreadsheet')}"></head>
+<head th:replace="~{fragments/header :: head('Payment')}"></head>
 
 <body>
 
@@ -16,7 +16,7 @@
             <i class="bi bi-house-door me-1"></i>
             <a th:href="@{/}">Home</a>
             <i class="bi bi-chevron-right mx-2"></i>
-            <a th:href="@{/spreadsheets}">Spreadsheets</a>
+            <a th:href="@{/spreadsheets}">Payments</a>
             <i class="bi bi-chevron-right mx-2"></i>
             <span class="text-dark fw-semibold" th:text="${spreadsheet.idSpreadsheet == null} ? 'New' : 'Edit'">New</span>
         </div>
@@ -31,9 +31,9 @@
                 </div>
 
                 <h1 th:text="${spreadsheet.idSpreadsheet == null}
-                                ? 'New spreadsheet'
-                                : 'Edit spreadsheet'">
-                            New spreadsheet
+                                ? 'New payment'
+                                : 'Edit payment'">
+                            New payment
                 </h1>
 
                 <p>
@@ -70,7 +70,7 @@
                                    class="form-control"
                                    required>
                             <div class="form-text">
-                                Shows the saved date when editing, and the current date and time for a new spreadsheet.
+                                Shows the saved date when editing, and the current date and time for a new payment.
                             </div>
                         </div>
 

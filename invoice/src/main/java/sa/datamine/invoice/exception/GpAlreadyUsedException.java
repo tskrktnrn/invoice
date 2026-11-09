@@ -10,8 +10,8 @@ public class GpAlreadyUsedException extends IllegalArgumentException {
     private final String invoiceId;
 
     public GpAlreadyUsedException(String gpId, Integer spreadsheetId, String invoiceId) {
-        super("GP invoice " + gpId + " is already used by spreadsheet " + invoiceId
-                + ". A GP invoice can belong to one spreadsheet only.");
+        super("GP invoice " + gpId + " is already used by payment " + invoiceId
+                + ". A GP invoice can belong to one payment only.");
         this.spreadsheetId = spreadsheetId;
         this.invoiceId = invoiceId;
     }

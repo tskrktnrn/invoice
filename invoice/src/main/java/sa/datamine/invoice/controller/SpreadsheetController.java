@@ -204,7 +204,7 @@ public class SpreadsheetController {
             @RequestParam(defaultValue = "0") int historyPage,
             Model model) {
         Spreadsheet spreadsheet = spreadsheetService.findById(id);
-        auditService.record("VIEW", "Spreadsheet", id, "Spreadsheet viewed",
+        auditService.record("VIEW", "Spreadsheet", id, "Payment viewed",
                 null, null, "SUCCESS", Map.of("sensitive", true));
         SpreadsheetMatchingDto matching = matchingService.loadGroup(id);
 
@@ -239,7 +239,7 @@ public class SpreadsheetController {
                 : AuditSnapshot.spreadsheet(spreadsheetService.findById(spreadsheet.getIdSpreadsheet()));
         Spreadsheet saved = spreadsheetService.save(spreadsheet, principal.getId());
         auditService.record(creating ? "CREATE" : "UPDATE", "Spreadsheet", saved.getIdSpreadsheet(),
-                creating ? "Spreadsheet created" : "Spreadsheet updated",
+                creating ? "Payment created" : "Payment updated",
                 before, AuditSnapshot.spreadsheet(saved), "SUCCESS", null);
         return "redirect:/spreadsheets";
     }
@@ -251,7 +251,7 @@ public class SpreadsheetController {
             @AuthenticationPrincipal CustomUserDetails principal) {
         Map<String, Object> before = AuditSnapshot.spreadsheet(spreadsheetService.findById(id));
         spreadsheetService.delete(id, principal.getId());
-        auditService.record("DELETE", "Spreadsheet", id, "Spreadsheet deleted", before, null, "SUCCESS", null);
+        auditService.record("DELETE", "Spreadsheet", id, "Payment deleted", before, null, "SUCCESS", null);
         return "redirect:/spreadsheets";
     }
 

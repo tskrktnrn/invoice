@@ -25,7 +25,7 @@
         </a>
 
         <div class="nav-links" sec:authorize="isAuthenticated()">
-            <a href="/spreadsheets">Spreadsheets</a>
+            <a href="/spreadsheets">Payments</a>
             <a href="/clients">Clients</a>
             <a href="/currencies">Currencies</a>
             <a href="/users" sec:authorize="hasRole('ADMINISTRATOR')">Users</a>
@@ -51,7 +51,7 @@
     <header class="hero">
         <div class="eyebrow">Invoice Manager</div>
         <h1>Your management workspace.</h1>
-        <p>Access the clients, spreadsheets and currencies from one place.</p>
+        <p>Access the clients, payments and currencies from one place.</p>
     </header>
 
     <div class="section-label">Navigation</div>
@@ -80,8 +80,8 @@
             <a class="link-card" href="/spreadsheets">
                 <span class="link-icon"><i class="bi bi-receipt-cutoff"></i></span>
                 <span>
-                    <h2>Spreadsheets</h2>
-                    <p>Browse, search and manage the bank spreadsheets.</p>
+                    <h2>Payments</h2>
+                    <p>Browse, search and manage the bank payments.</p>
                 </span>
                 <i class="bi bi-arrow-up-right link-arrow"></i>
             </a>
@@ -90,8 +90,8 @@
             <a class="link-card" href="/spreadsheets/new">
                 <span class="link-icon"><i class="bi bi-file-earmark-plus"></i></span>
                 <span>
-                    <h2>New spreadsheet</h2>
-                    <p>Create a spreadsheet for a bank payment.</p>
+                    <h2>New payment</h2>
+                    <p>Create a payment.</p>
                 </span>
                 <i class="bi bi-arrow-up-right link-arrow"></i>
             </a>

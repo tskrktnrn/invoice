@@ -80,7 +80,7 @@ public class SpreadsheetService {
     public Spreadsheet findById(Integer id) {
         return spreadsheetRepository.findByIdWithRelations(id)
                 .orElseThrow(() ->
-                        new NoSuchElementException("Spreadsheet not found"));
+                        new NoSuchElementException("Payment not found"));
     }
 
     public Map<Integer, SpreadsheetHistory> findLatestHistoryBySpreadsheet(List<Spreadsheet> spreadsheets) {
@@ -115,7 +115,7 @@ public class SpreadsheetService {
     public Spreadsheet save(SpreadsheetFormDto form, Integer userId) {
         boolean creating = form.getIdSpreadsheet() == null;
         if (creating && (form.getAttachment() == null || form.getAttachment().isEmpty())) {
-            throw new IllegalArgumentException("An attachment is required when creating an invoice");
+            throw new IllegalArgumentException("An attachment is required when creating a payment");
         }
         if (form.getDateAdd() == null) {
             throw new IllegalArgumentException("Creation date is required");
