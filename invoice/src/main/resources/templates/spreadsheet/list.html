@@ -67,7 +67,7 @@
                         <select id="clientIds" name="clientIds" multiple size="4">
                             <option th:each="c : ${clients}"
                                     th:value="${c.idClient}"
-                                    th:text="|${c.accountNumber} - ${c.name}|"
+                                    th:text="${c.accountNumber != null ? c.accountNumber + ' - ' + c.name : c.name}"
                                     th:selected="${#lists.contains(selectedClientIds, c.idClient)}">
                             </option>
                         </select>
@@ -136,9 +136,9 @@
                     <thead>
                     <tr>
                         <th>Invoice</th>
-                        <th>Description</th>
                         <th>Created</th>
                         <th>Account Number</th>
+                        <th>Description</th>
                         <th>Country</th>
                         <th class="num">Invoiced Amount</th>
                         <th class="num">Amount Received</th>
@@ -163,6 +163,24 @@
                             </a>
                         </td>
 
+                        <!-- Creation date -->
+                        <td>
+                            <span th:text="${#temporals.format(s.dateAdd, 'yyyy-MM-dd HH:mm')}">
+                                2026-01-01 10:00
+                            </span>
+                        </td>
+
+                        <!-- Client account number (the client name appears on hover and in the details of the payment) -->
+                        <td>
+                            <span th:if="${s.client.accountNumber != null}"
+                                  class="client-name"
+                                  th:title="${s.client.name}"
+                                  th:text="${s.client.accountNumber}">CID001</span>
+                            <span th:if="${s.client.accountNumber == null}"
+                                  class="no-description"
+                                  th:title="${s.client.name}">Not provided</span>
+                        </td>
+
                         <!-- Description -->
                         <td class="description-cell">
                             <span th:if="${s.description != null
@@ -180,28 +198,9 @@
                             </span>
                         </td>
 
-                        <!-- Creation date -->
-                        <td>
-                            <span th:text="${#temporals.format(s.dateAdd, 'yyyy-MM-dd HH:mm')}">
-                                2026-01-01 10:00
-                            </span>
-                        </td>
-
-                        <!-- Client account number (the client name appears on hover and in the details of the payment) -->
-                        <td>
-                            <span class="client-name"
-                                    th:title="${s.client.name}"
-                                    th:text="${s.client.accountNumber}">
-                                ACC-1001
-                            </span>
-                        </td>
-
-                        <!-- Client country -->
-                        <td>
-                            <span class="country-badge"
-                                    th:text="${s.client != null and s.client.country != null ? s.client.country.name : 'Not provided'}">
-                                Country
-                            </span>
+                        <!-- Client country: plain text -->
+                        <td th:text="${s.client != null and s.client.country != null ? s.client.country.name : 'Not provided'}">
+                            Country
                         </td>
 
                         <!-- Invoice amount -->

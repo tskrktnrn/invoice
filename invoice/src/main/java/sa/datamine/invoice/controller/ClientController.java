@@ -98,12 +98,8 @@ public class ClientController {
 
     @PostMapping("/save")
     public String save(@ModelAttribute Client client, BindingResult result, Model model) {
-        // The account number is required (NOT NULL in the database) and stored without surrounding spaces.
-        if (!hasText(client.getAccountNumber())) {
-            result.rejectValue("accountNumber", "required", "Account number is required");
-        } else {
-            client.setAccountNumber(client.getAccountNumber().trim());
-        }
+        // The account number is optional: stored without surrounding spaces, or NULL when left blank.
+        client.setAccountNumber(hasText(client.getAccountNumber()) ? client.getAccountNumber().trim() : null);
         if (result.hasErrors()) {
             model.addAttribute("countries", clientService.getCountries());
             return "client/form";

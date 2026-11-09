@@ -132,7 +132,13 @@ public class SpreadsheetService {
         spreadsheet.setReceivedCurrency(form.getReceivedCurrencyId() == null
             ? null
             : currencyRepository.findById(form.getReceivedCurrencyId())
-                .orElseThrow(() -> new RuntimeException("Received currency not found")));
+                .orElseThrow(() -> new IllegalArgumentException("Received currency not found")));
+        // The banks receive in USD or in ZAR only.
+        if (spreadsheet.getReceivedCurrency() != null
+                && !CurrencyService.RECEIVED_CODES.contains(spreadsheet.getReceivedCurrency().getCode().toUpperCase())) {
+            throw new IllegalArgumentException("The received currency must be "
+                    + String.join(" or ", CurrencyService.RECEIVED_CODES));
+        }
         spreadsheet.setDescription(form.getDescription());
         spreadsheet.setInvoiceId(form.getInvoiceId());
         spreadsheet.setInvoiceAmount(form.getInvoiceAmount());
