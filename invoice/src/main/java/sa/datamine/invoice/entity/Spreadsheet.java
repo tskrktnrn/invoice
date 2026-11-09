@@ -31,8 +31,8 @@ public class Spreadsheet {
         @Column(name = "date_add", nullable = false)
         private LocalDateTime dateAdd;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "client_id", nullable = false,
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "client_id",
             foreignKey = @ForeignKey(name = "FK_spreadsheet_client"))
     private Client client;
 

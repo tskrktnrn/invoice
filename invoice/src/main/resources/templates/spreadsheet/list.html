@@ -40,6 +40,36 @@
                 New payment
             </a>
 
+            <div class="import-actions" aria-label="Import payments">
+                <form th:action="@{/spreadsheets/import}" method="post"
+                      enctype="multipart/form-data" class="import-form">
+                    <label class="import-file">
+                        <i class="bi bi-filetype-csv"></i>
+                        <span>Choose CSV</span>
+                        <input type="file" name="file" accept=".csv,text/csv" required
+                               aria-label="CSV file">
+                    </label>
+                    <button type="submit" class="btn btn-import">
+                        <i class="bi bi-upload me-1"></i>
+                        Import CSV
+                    </button>
+                </form>
+
+                <form th:action="@{/spreadsheets/import-excel}" method="post"
+                      enctype="multipart/form-data" class="import-form">
+                    <label class="import-file">
+                        <i class="bi bi-file-earmark-spreadsheet"></i>
+                        <span>Choose Excel</span>
+                        <input type="file" name="file" accept=".xls,.xlsx" required
+                               aria-label="Excel file">
+                    </label>
+                    <button type="submit" class="btn btn-import">
+                        <i class="bi bi-upload me-1"></i>
+                        Import Excel
+                    </button>
+                </form>
+            </div>
+
         </div>
 
         <!-- Payment list -->
@@ -189,10 +219,13 @@
 
                         <!-- Client account number (the client name appears on hover and in the details of the payment) -->
                         <td>
-                            <span class="client-name"
+                            <span th:if="${s.client != null}" class="client-name"
                                     th:title="${s.client.name}"
                                     th:text="${s.client.accountNumber}">
                                 ACC-1001
+                            </span>
+                            <span th:unless="${s.client != null}" class="client-name">
+                                Not assigned
                             </span>
                         </td>
 

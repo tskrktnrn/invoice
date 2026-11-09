@@ -45,11 +45,13 @@ public class DashboardService {
             invoicedTotal = invoicedTotal.add(valueOrZero(spreadsheet.getInvoiceAmount()));
             receivedTotal = receivedTotal.add(valueOrZero(spreadsheet.getReceivedAmount()));
 
-            ClientAccumulator client = clients.computeIfAbsent(
-                    spreadsheet.getClient().getIdClient(),
-                    key -> new ClientAccumulator(spreadsheet.getClient().getName()));
-            client.invoiceCount++;
-            client.invoicedTotal = client.invoicedTotal.add(valueOrZero(spreadsheet.getInvoiceAmount()));
+            if (spreadsheet.getClient() != null) {
+                ClientAccumulator client = clients.computeIfAbsent(
+                        spreadsheet.getClient().getIdClient(),
+                        key -> new ClientAccumulator(spreadsheet.getClient().getName()));
+                client.invoiceCount++;
+                client.invoicedTotal = client.invoicedTotal.add(valueOrZero(spreadsheet.getInvoiceAmount()));
+            }
 
             SpreadsheetMatchingDto group = matchingService.loadGroup(spreadsheet.getIdSpreadsheet());
             groups.putIfAbsent(groupKey(group), group);

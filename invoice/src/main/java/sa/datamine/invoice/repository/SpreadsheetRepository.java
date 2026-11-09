@@ -37,15 +37,15 @@ public interface SpreadsheetRepository extends JpaRepository<Spreadsheet, Intege
 
     @Query(value = """
             select s from Spreadsheet s
-            join fetch s.client c
-            join fetch c.country co
+            left join fetch s.client c
+            left join fetch c.country co
             join fetch s.invoiceCurrency
             left join fetch s.receivedCurrency
             """ + SEARCH_FILTER + " order by s.dateAdd desc, s.idSpreadsheet desc",
            countQuery = """
             select count(s) from Spreadsheet s
-            join s.client c
-            join c.country co
+            left join s.client c
+            left join c.country co
             """ + SEARCH_FILTER)
     Page<Spreadsheet> search(
             @Param("filterClients") boolean filterClients,

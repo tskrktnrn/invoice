@@ -13,6 +13,7 @@ import java.util.Map;
 
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
+import org.apache.poi.openxml4j.exceptions.InvalidFormatException;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.multipart.MultipartFile;
 
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.ActiveFilterDto;
@@ -44,6 +46,7 @@ import sa.datamine.invoice.service.ClientService;
 import sa.datamine.invoice.service.CurrencyService;
 import sa.datamine.invoice.service.SpreadsheetMatchingService;
 import sa.datamine.invoice.service.SpreadsheetService;
+import sa.datamine.invoice.service.SpreadsheetCsvImportService;
 
 /** Spreadsheet list (with filters), form, view page, attachments and deletion. Every change is written to the audit log. */
 @Controller
@@ -56,6 +59,7 @@ public class SpreadsheetController {
     private final CurrencyService currencyService;
     private final SpreadsheetMatchingService matchingService;
     private final AuditService auditService;
+    private final SpreadsheetCsvImportService csvImportService;
 
     @GetMapping
     public String list(
@@ -244,6 +248,19 @@ public class SpreadsheetController {
         return "redirect:/spreadsheets";
     }
 
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public String importCsv(@RequestParam("file") MultipartFile file) throws IOException {
+        csvImportService.loadCsv(file);
+        return "redirect:/spreadsheets";
+    }
+
+    @PostMapping(value = "/import-excel", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+        public String importExcel(@RequestParam("file") MultipartFile file)
+            throws IOException, InvalidFormatException {
+        csvImportService.loadExcel(file);
+        return "redirect:/spreadsheets";
+    }
+
     /** POST (with the CSRF token), not GET: deleting a spreadsheet is not a link that can be followed by accident. */
     @PostMapping("/delete/{id}")
     public String delete(
@@ -259,7 +276,9 @@ public class SpreadsheetController {
         SpreadsheetFormDto form = new SpreadsheetFormDto();
         form.setIdSpreadsheet(spreadsheet.getIdSpreadsheet());
         form.setDateAdd(spreadsheet.getDateAdd());
-        form.setClientId(spreadsheet.getClient().getIdClient());
+        if (spreadsheet.getClient() != null) {
+            form.setClientId(spreadsheet.getClient().getIdClient());
+        }
         form.setDescription(spreadsheet.getDescription());
         form.setInvoiceId(spreadsheet.getInvoiceId());
         form.setInvoiceAmount(spreadsheet.getInvoiceAmount());
