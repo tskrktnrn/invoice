@@ -7,102 +7,102 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
-import sa.datamine.invoice.dto.SpreadsheetDetailsFormDto;
-import sa.datamine.invoice.dto.SpreadsheetMatchingDto;
+import sa.datamine.invoice.dto.PaymentDetailsFormDto;
+import sa.datamine.invoice.dto.PaymentMatchingDto;
 import sa.datamine.invoice.entity.Currency;
-import sa.datamine.invoice.entity.Spreadsheet;
-import sa.datamine.invoice.entity.SpreadsheetDetails;
+import sa.datamine.invoice.entity.Payment;
+import sa.datamine.invoice.entity.PaymentDetails;
 import sa.datamine.invoice.exception.GpAlreadyUsedException;
 import sa.datamine.invoice.repository.CurrencyRepository;
-import sa.datamine.invoice.repository.SpreadsheetDetailsRepository;
-import sa.datamine.invoice.repository.SpreadsheetHistoryRepository;
-import sa.datamine.invoice.repository.SpreadsheetRepository;
+import sa.datamine.invoice.repository.PaymentDetailsRepository;
+import sa.datamine.invoice.repository.PaymentHistoryRepository;
+import sa.datamine.invoice.repository.PaymentRepository;
 
 /**
- * CRUD on spreadsheet_details: the GP invoices of a spreadsheet.
+ * CRUD on payment_details: the GP invoices of a payment.
  * <ul>
- *   <li>A GP invoice id belongs to ONE spreadsheet only (a second use is refused).</li>
+ *   <li>A GP invoice id belongs to ONE payment only (a second use is refused).</li>
  *   <li>Adding is allowed only while the GP total is below the received amount.
- *       An addition that goes above it makes the spreadsheet NOT RESOLVED.</li>
+ *       An addition that goes above it makes the payment NOT RESOLVED.</li>
  *   <li>Updating and deleting a GP invoice is always allowed: it is the way out of NOT RESOLVED.</li>
  * </ul>
  */
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class SpreadsheetDetailsService {
+public class PaymentDetailsService {
 
-    private final SpreadsheetMatchingService matchingService;
-    private final SpreadsheetRepository spreadsheetRepository;
-    private final SpreadsheetDetailsRepository detailsRepository;
-    private final SpreadsheetHistoryRepository historyRepository;
+    private final PaymentMatchingService matchingService;
+    private final PaymentRepository paymentRepository;
+    private final PaymentDetailsRepository detailsRepository;
+    private final PaymentHistoryRepository historyRepository;
     private final CurrencyRepository currencyRepository;
 
-    /** Detail being edited, checked against the spreadsheet shown on the current view. */
-    public SpreadsheetDetails findDetailInGroup(Integer idSpreadsheet, Integer idDetail) {
-        SpreadsheetMatchingDto group = matchingService.loadGroup(idSpreadsheet);
+    /** Detail being edited, checked against the payment shown on the current view. */
+    public PaymentDetails findDetailInGroup(Integer idPayment, Integer idDetail) {
+        PaymentMatchingDto group = matchingService.loadGroup(idPayment);
         return group.getDetails().stream()
-                .filter(detail -> detail.getIdSpreadsheetDetails().equals(idDetail))
+                .filter(detail -> detail.getIdPaymentDetails().equals(idDetail))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("This GP invoice does not belong to the current view"));
     }
 
-    /** Adds a GP invoice to the spreadsheet. The status is recalculated and written to the history. */
-    public SpreadsheetDetails addGp(Integer idSpreadsheet, SpreadsheetDetailsFormDto form, Integer userId) {
+    /** Adds a GP invoice to the payment. The status is recalculated and written to the history. */
+    public PaymentDetails addGp(Integer idPayment, PaymentDetailsFormDto form, Integer userId) {
         validate(form);
         String gpId = form.getGpId().trim();
 
-        SpreadsheetMatchingDto group = matchingService.loadGroup(idSpreadsheet);
+        PaymentMatchingDto group = matchingService.loadGroup(idPayment);
         checkCanAddGp(group);
-        checkGpIdIsFree(idSpreadsheet, gpId);
+        checkGpIdIsFree(idPayment, gpId);
 
-        SpreadsheetDetails detail = new SpreadsheetDetails();
-        detail.setSpreadsheet(spreadsheetRepository.getReferenceById(idSpreadsheet));
+        PaymentDetails detail = new PaymentDetails();
+        detail.setPayment(paymentRepository.getReferenceById(idPayment));
         detail.setGpId(gpId);
         detail.setAmount(form.getAmount());
         detail.setCurrency(findCurrency(form.getCurrencyId()));
         detailsRepository.save(detail);
 
-        matchingService.recordHistory(group.getSpreadsheetIds(), idSpreadsheet, detail, true, form.getNote(), userId);
+        matchingService.recordHistory(group.getPaymentIds(), idPayment, detail, true, form.getNote(), userId);
         return detail;
     }
 
-    /** Changes the amount (and currency) of one GP invoice of the spreadsheet. Always allowed. */
-    public void updateGp(Integer idSpreadsheet, Integer idDetail, SpreadsheetDetailsFormDto form, Integer userId) {
-        SpreadsheetDetails detail = findDetailInGroup(idSpreadsheet, idDetail);
+    /** Changes the amount (and currency) of one GP invoice of the payment. Always allowed. */
+    public void updateGp(Integer idPayment, Integer idDetail, PaymentDetailsFormDto form, Integer userId) {
+        PaymentDetails detail = findDetailInGroup(idPayment, idDetail);
         form.setGpId(detail.getGpId());
         validate(form);
 
         detail.setAmount(form.getAmount());
         detail.setCurrency(findCurrency(form.getCurrencyId()));
 
-        Set<Integer> affected = matchingService.loadGroup(idSpreadsheet).getSpreadsheetIds();
-        matchingService.recordHistory(affected, detail.getSpreadsheet().getIdSpreadsheet(), detail, false,
+        Set<Integer> affected = matchingService.loadGroup(idPayment).getPaymentIds();
+        matchingService.recordHistory(affected, detail.getPayment().getIdPayment(), detail, false,
                 form.getNote(), userId);
     }
 
     /** Removes one GP invoice; history entries attached to it are deleted with it. Always allowed. */
-    public void deleteDetail(Integer idSpreadsheet, Integer idDetail, Integer userId) {
-        SpreadsheetDetails detail = findDetailInGroup(idSpreadsheet, idDetail);
-        Set<Integer> affected = matchingService.loadGroup(idSpreadsheet).getSpreadsheetIds();
-        Integer owner = detail.getSpreadsheet().getIdSpreadsheet();
+    public void deleteDetail(Integer idPayment, Integer idDetail, Integer userId) {
+        PaymentDetails detail = findDetailInGroup(idPayment, idDetail);
+        Set<Integer> affected = matchingService.loadGroup(idPayment).getPaymentIds();
+        Integer owner = detail.getPayment().getIdPayment();
 
-        historyRepository.deleteBySpreadsheetDetails_IdSpreadsheetDetails(idDetail);
+        historyRepository.deleteByPaymentDetails_IdPaymentDetails(idDetail);
         detailsRepository.delete(detail);
         detailsRepository.flush();
 
         matchingService.recordHistory(affected, owner, null, false, null, userId);
     }
 
-    public void addNote(Integer idSpreadsheet, String note, Integer userId) {
+    public void addNote(Integer idPayment, String note, Integer userId) {
         if (note == null || note.isBlank()) {
             throw new IllegalArgumentException("The note cannot be empty");
         }
-        matchingService.recordHistory(List.of(), idSpreadsheet, null, false, note, userId);
+        matchingService.recordHistory(List.of(), idPayment, null, false, note, userId);
     }
 
     /** A GP invoice can be added only while part of the received amount is still to allocate. */
-    private void checkCanAddGp(SpreadsheetMatchingDto group) {
+    private void checkCanAddGp(PaymentMatchingDto group) {
         if (group.canAddGp()) {
             return;
         }
@@ -117,19 +117,19 @@ public class SpreadsheetDetailsService {
                 + "Update or delete a GP invoice to change it.");
     }
 
-    /** A GP invoice id (compared without regard to case) belongs to one spreadsheet only. */
-    private void checkGpIdIsFree(Integer idSpreadsheet, String gpId) {
+    /** A GP invoice id (compared without regard to case) belongs to one payment only. */
+    private void checkGpIdIsFree(Integer idPayment, String gpId) {
         detailsRepository.findFirstByGpIdIgnoreCase(gpId).ifPresent(existing -> {
-            Spreadsheet owner = existing.getSpreadsheet();
-            if (owner.getIdSpreadsheet().equals(idSpreadsheet)) {
+            Payment owner = existing.getPayment();
+            if (owner.getIdPayment().equals(idPayment)) {
                 throw new IllegalArgumentException("GP invoice " + existing.getGpId()
                         + " is already linked to this payment. Use Edit in the GP invoice links to change it.");
             }
-            throw new GpAlreadyUsedException(existing.getGpId(), owner.getIdSpreadsheet(), owner.getInvoiceId());
+            throw new GpAlreadyUsedException(existing.getGpId(), owner.getIdPayment(), owner.getInvoiceId());
         });
     }
 
-    private void validate(SpreadsheetDetailsFormDto form) {
+    private void validate(PaymentDetailsFormDto form) {
         if (form.getGpId() == null || form.getGpId().isBlank()) {
             throw new IllegalArgumentException("GP invoice is required");
         }

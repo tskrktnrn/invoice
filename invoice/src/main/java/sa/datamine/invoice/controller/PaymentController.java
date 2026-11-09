@@ -30,31 +30,31 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.ActiveFilterDto;
-import sa.datamine.invoice.dto.SpreadsheetDetailsFormDto;
-import sa.datamine.invoice.dto.SpreadsheetFormDto;
-import sa.datamine.invoice.dto.SpreadsheetMatchingDto;
+import sa.datamine.invoice.dto.PaymentDetailsFormDto;
+import sa.datamine.invoice.dto.PaymentFormDto;
+import sa.datamine.invoice.dto.PaymentMatchingDto;
 import sa.datamine.invoice.entity.Client;
 import sa.datamine.invoice.entity.Country;
-import sa.datamine.invoice.entity.Spreadsheet;
-import sa.datamine.invoice.entity.SpreadsheetStatus;
+import sa.datamine.invoice.entity.Payment;
+import sa.datamine.invoice.entity.PaymentStatus;
 import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.AuditService;
 import sa.datamine.invoice.service.AuditSnapshot;
 import sa.datamine.invoice.service.ClientService;
 import sa.datamine.invoice.service.CurrencyService;
-import sa.datamine.invoice.service.SpreadsheetMatchingService;
-import sa.datamine.invoice.service.SpreadsheetService;
+import sa.datamine.invoice.service.PaymentMatchingService;
+import sa.datamine.invoice.service.PaymentService;
 
-/** Spreadsheet list (with filters), form, view page, attachments and deletion. Every change is written to the audit log. */
+/** Payment list (with filters), form, view page, attachments and deletion. Every change is written to the audit log. */
 @Controller
-@RequestMapping("/spreadsheets")
+@RequestMapping("/payments")
 @RequiredArgsConstructor
-public class SpreadsheetController {
+public class PaymentController {
 
-    private final SpreadsheetService spreadsheetService;
+    private final PaymentService paymentService;
     private final ClientService clientService;
     private final CurrencyService currencyService;
-    private final SpreadsheetMatchingService matchingService;
+    private final PaymentMatchingService matchingService;
     private final AuditService auditService;
 
     @GetMapping
@@ -67,20 +67,20 @@ public class SpreadsheetController {
             @RequestParam(defaultValue = "0") int page,
             Model model) {
 
-        Page<Spreadsheet> result = spreadsheetService.search(
+        Page<Payment> result = paymentService.search(
                 clientIds, countryIds, statusCode,
                 dateFrom == null ? null : dateFrom.atStartOfDay(),
                 dateTo == null ? null : dateTo.plusDays(1).atStartOfDay(),
                 page);
-        var spreadsheets = result.getContent();
+        var payments = result.getContent();
 
         model.addAttribute("page", result);
-        model.addAttribute("spreadsheets", spreadsheets);
-        model.addAttribute("latestHistoryBySpreadsheet",
-                spreadsheetService.findLatestHistoryBySpreadsheet(spreadsheets));
-        model.addAttribute("attachmentsBySpreadsheet",
-                spreadsheetService.findAttachmentsBySpreadsheet(spreadsheets));
-        var statuses = spreadsheetService.findStatuses();
+        model.addAttribute("payments", payments);
+        model.addAttribute("latestHistoryByPayment",
+                paymentService.findLatestHistoryByPayment(payments));
+        model.addAttribute("attachmentsByPayment",
+                paymentService.findAttachmentsByPayment(payments));
+        var statuses = paymentService.findStatuses();
         var clients = clientService.findAll();
         var countries = clientService.getCountries();
 
@@ -116,7 +116,7 @@ public class SpreadsheetController {
                         listUrl(clientIds, rest, statusCode, dateFrom, dateTo)));
             }
         }
-        for (SpreadsheetStatus status : statuses) {
+        for (PaymentStatus status : statuses) {
             if (status.getCode().equals(statusCode)) {
                 activeFilters.add(new ActiveFilterDto("Status: " + status.getValue(),
                         listUrl(clientIds, countryIds, null, dateFrom, dateTo)));
@@ -132,13 +132,13 @@ public class SpreadsheetController {
         }
         model.addAttribute("activeFilters", activeFilters);
 
-        return "spreadsheet/list";
+        return "payment/list";
     }
 
-    /** URL of the spreadsheet list with the given filters (and no page number). */
+    /** URL of the payment list with the given filters (and no page number). */
     private String listUrl(List<Integer> clientIds, List<Integer> countryIds, String statusCode,
             LocalDate dateFrom, LocalDate dateTo) {
-        UriComponentsBuilder uri = UriComponentsBuilder.fromPath("/spreadsheets");
+        UriComponentsBuilder uri = UriComponentsBuilder.fromPath("/payments");
         if (clientIds != null && !clientIds.isEmpty()) {
             uri.queryParam("clientIds", clientIds);
         }
@@ -159,7 +159,7 @@ public class SpreadsheetController {
 
     @GetMapping("/attachments/{id}")
     public ResponseEntity<Resource> previewAttachment(@PathVariable Integer id) {
-        var attachment = spreadsheetService.findAttachment(id);
+        var attachment = paymentService.findAttachment(id);
         Path path = Paths.get(attachment.getPath()).toAbsolutePath().normalize();
 
         try {
@@ -184,18 +184,18 @@ public class SpreadsheetController {
 
     @GetMapping("/new")
     public String create(Model model) {
-        SpreadsheetFormDto form = new SpreadsheetFormDto();
+        PaymentFormDto form = new PaymentFormDto();
         form.setDateAdd(LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES));
-        model.addAttribute("spreadsheet", form);
+        model.addAttribute("payment", form);
         loadReferences(model);
-        return "spreadsheet/form";
+        return "payment/form";
     }
 
     @GetMapping("/edit/{id}")
     public String edit(@PathVariable Integer id, Model model) {
-        model.addAttribute("spreadsheet", toForm(spreadsheetService.findById(id)));
+        model.addAttribute("payment", toForm(paymentService.findById(id)));
         loadReferences(model);
-        return "spreadsheet/form";
+        return "payment/form";
     }
 
     @GetMapping("/view/{id}")
@@ -204,78 +204,78 @@ public class SpreadsheetController {
             @RequestParam(defaultValue = "0") int gpPage,
             @RequestParam(defaultValue = "0") int historyPage,
             Model model) {
-        Spreadsheet spreadsheet = spreadsheetService.findById(id);
-        auditService.record("VIEW", "Spreadsheet", id, "Payment viewed",
+        Payment payment = paymentService.findById(id);
+        auditService.record("VIEW", "Payment", id, "Payment viewed",
                 null, null, "SUCCESS", Map.of("sensitive", true));
-        SpreadsheetMatchingDto matching = matchingService.loadGroup(id);
+        PaymentMatchingDto matching = matchingService.loadGroup(id);
 
-        SpreadsheetDetailsFormDto detailsForm = new SpreadsheetDetailsFormDto();
-        if (spreadsheet.getReceivedCurrency() != null) {
-            detailsForm.setCurrencyId(spreadsheet.getReceivedCurrency().getIdCurrency());
+        PaymentDetailsFormDto detailsForm = new PaymentDetailsFormDto();
+        if (payment.getReceivedCurrency() != null) {
+            detailsForm.setCurrencyId(payment.getReceivedCurrency().getIdCurrency());
         }
 
         var gpLinks = matchingService.findLinksPage(matching, gpPage);
         var histories = matchingService.findHistoryPage(id, historyPage);
 
-        model.addAttribute("spreadsheet", spreadsheet);
+        model.addAttribute("payment", payment);
         model.addAttribute("matching", matching);
         model.addAttribute("gpLinks", gpLinks);
         model.addAttribute("histories", histories);
         // Each pager keeps the page of the other table.
-        model.addAttribute("gpPageBase", "/spreadsheets/view/" + id + "?historyPage=" + histories.getNumber() + "&");
-        model.addAttribute("historyPageBase", "/spreadsheets/view/" + id + "?gpPage=" + gpLinks.getNumber() + "&");
-        model.addAttribute("attachments", spreadsheetService.findAttachments(id));
+        model.addAttribute("gpPageBase", "/payments/view/" + id + "?historyPage=" + histories.getNumber() + "&");
+        model.addAttribute("historyPageBase", "/payments/view/" + id + "?gpPage=" + gpLinks.getNumber() + "&");
+        model.addAttribute("attachments", paymentService.findAttachments(id));
         model.addAttribute("currencies", currencyService.findAll());
         model.addAttribute("detailsForm", detailsForm);
-        return "spreadsheet/view";
+        return "payment/view";
     }
 
     @PostMapping("/save")
     public String save(
-            @ModelAttribute SpreadsheetFormDto spreadsheet,
+            @ModelAttribute PaymentFormDto payment,
             @AuthenticationPrincipal CustomUserDetails principal,
             Model model) {
-        // The "before" values are read before the save: the save updates the loaded spreadsheet in place.
-        boolean creating = spreadsheet.getIdSpreadsheet() == null;
+        // The "before" values are read before the save: the save updates the loaded payment in place.
+        boolean creating = payment.getIdPayment() == null;
         try {
             Map<String, Object> before = creating ? null
-                    : AuditSnapshot.spreadsheet(spreadsheetService.findById(spreadsheet.getIdSpreadsheet()));
-            Spreadsheet saved = spreadsheetService.save(spreadsheet, principal.getId());
-            auditService.record(creating ? "CREATE" : "UPDATE", "Spreadsheet", saved.getIdSpreadsheet(),
+                    : AuditSnapshot.payment(paymentService.findById(payment.getIdPayment()));
+            Payment saved = paymentService.save(payment, principal.getId());
+            auditService.record(creating ? "CREATE" : "UPDATE", "Payment", saved.getIdPayment(),
                     creating ? "Payment created" : "Payment updated",
-                    before, AuditSnapshot.spreadsheet(saved), "SUCCESS", null);
-            return "redirect:/spreadsheets";
+                    before, AuditSnapshot.payment(saved), "SUCCESS", null);
+            return "redirect:/payments";
         } catch (IllegalArgumentException exception) {
             // Back to the form with what was typed (the attachment is chosen again) and the reason.
-            model.addAttribute("spreadsheet", spreadsheet);
+            model.addAttribute("payment", payment);
             model.addAttribute("error", exception.getMessage());
             loadReferences(model);
-            return "spreadsheet/form";
+            return "payment/form";
         }
     }
 
-    /** POST (with the CSRF token), not GET: deleting a spreadsheet is not a link that can be followed by accident. */
+    /** POST (with the CSRF token), not GET: deleting a payment is not a link that can be followed by accident. */
     @PostMapping("/delete/{id}")
     public String delete(
             @PathVariable Integer id,
             @AuthenticationPrincipal CustomUserDetails principal) {
-        Map<String, Object> before = AuditSnapshot.spreadsheet(spreadsheetService.findById(id));
-        spreadsheetService.delete(id, principal.getId());
-        auditService.record("DELETE", "Spreadsheet", id, "Payment deleted", before, null, "SUCCESS", null);
-        return "redirect:/spreadsheets";
+        Map<String, Object> before = AuditSnapshot.payment(paymentService.findById(id));
+        paymentService.delete(id, principal.getId());
+        auditService.record("DELETE", "Payment", id, "Payment deleted", before, null, "SUCCESS", null);
+        return "redirect:/payments";
     }
 
-    private SpreadsheetFormDto toForm(Spreadsheet spreadsheet) {
-        SpreadsheetFormDto form = new SpreadsheetFormDto();
-        form.setIdSpreadsheet(spreadsheet.getIdSpreadsheet());
-        form.setDateAdd(spreadsheet.getDateAdd());
-        form.setClientId(spreadsheet.getClient().getIdClient());
-        form.setDescription(spreadsheet.getDescription());
-        form.setInvoiceId(spreadsheet.getInvoiceId());
-        form.setInvoiceAmount(spreadsheet.getInvoiceAmount());
-        form.setReceivedAmount(spreadsheet.getReceivedAmount());
-        if (spreadsheet.getReceivedCurrency() != null) {
-            form.setReceivedCurrencyId(spreadsheet.getReceivedCurrency().getIdCurrency());
+    private PaymentFormDto toForm(Payment payment) {
+        PaymentFormDto form = new PaymentFormDto();
+        form.setIdPayment(payment.getIdPayment());
+        form.setDateAdd(payment.getDateAdd());
+        form.setClientId(payment.getClient().getIdClient());
+        form.setDescription(payment.getDescription());
+        form.setInvoiceId(payment.getInvoiceId());
+        form.setInvoiceAmount(payment.getInvoiceAmount());
+        form.setReceivedAmount(payment.getReceivedAmount());
+        if (payment.getReceivedCurrency() != null) {
+            form.setReceivedCurrencyId(payment.getReceivedCurrency().getIdCurrency());
         }
         return form;
     }
@@ -284,7 +284,7 @@ public class SpreadsheetController {
         model.addAttribute("clients", clientService.findAll());
         // Received currency: the currencies of the two banks only (USD, ZAR).
         model.addAttribute("currencies", currencyService.findReceivedCurrencies());
-        // Shown read-only: the invoice currency itself is set by SpreadsheetService.
+        // Shown read-only: the invoice currency itself is set by PaymentService.
         model.addAttribute("invoiceCurrency", currencyService.findUsd());
     }
 }

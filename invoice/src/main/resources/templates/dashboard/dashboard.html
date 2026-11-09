@@ -21,7 +21,7 @@
         </div>
 
         <div class="header-actions">
-            <a class="btn btn-new" th:href="@{/spreadsheets/new}">
+            <a class="btn btn-new" th:href="@{/payments/new}">
                 <i class="bi bi-plus-lg me-2"></i>New payment
             </a>
         </div>
@@ -31,7 +31,7 @@
     <section class="kpi-grid">
         <article class="kpi-tile">
             <div class="kpi-label"><i class="bi bi-receipt-cutoff"></i>Payments</div>
-            <div class="kpi-value" th:text="${dashboard.spreadsheetCount}">0</div>
+            <div class="kpi-value" th:text="${dashboard.paymentCount}">0</div>
             <div class="kpi-caption" th:text="|${dashboard.clientCount} clients|">0 clients</div>
         </article>
 
@@ -73,7 +73,7 @@
 
             <div id="statusTableView" class="link-list">
                 <a class="link-row" th:each="status : ${dashboard.statusCounts}"
-                   th:href="@{/spreadsheets(statusCode=${status.code})}"
+                   th:href="@{/payments(statusCode=${status.code})}"
                    th:title="|Show ${status.label} payments|">
                     <span class="status-badge" th:text="${status.label}">Not matched</span>
                     <span class="link-row-count" th:text="${status.count}">0</span>
@@ -100,7 +100,7 @@
 
             <div class="table-footer">
                 <span>A group is complete when its received total equals its GP total.</span>
-                <a class="btn-action btn-view" th:href="@{/spreadsheets}">
+                <a class="btn-action btn-view" th:href="@{/payments}">
                     <i class="bi bi-list-ul"></i>Open list
                 </a>
             </div>
@@ -131,7 +131,7 @@
                         <td class="client-id" th:text="${stat.count}">1</td>
                         <td>
                             <a class="invoice-number"
-                               th:href="@{/spreadsheets(clientIds=${client.id})}"
+                               th:href="@{/payments(clientIds=${client.id})}"
                                th:title="|Show the payments of ${client.name}|"
                                th:text="${client.name}">Client name</a>
                         </td>

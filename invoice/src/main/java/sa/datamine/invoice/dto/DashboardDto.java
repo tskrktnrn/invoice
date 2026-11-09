@@ -10,7 +10,7 @@ import lombok.Getter;
 @AllArgsConstructor
 public class DashboardDto {
 
-    private final long spreadsheetCount;
+    private final long paymentCount;
     private final long clientCount;
     private final BigDecimal invoicedTotal;
     private final BigDecimal receivedTotal;
@@ -18,14 +18,14 @@ public class DashboardDto {
     /** Sum of the GP invoice amounts of every matching group (a GP invoice is counted once). */
     private final BigDecimal gpTotal;
 
-    /** Number of distinct GP invoices linked to at least one spreadsheet. */
+    /** Number of distinct GP invoices linked to at least one payment. */
     private final long gpInvoiceCount;
 
     /** Received money not yet covered by GP invoices, and the number of groups concerned. */
     private final BigDecimal unallocatedTotal;
     private final long unallocatedGroupCount;
 
-    /** Number of spreadsheets per status, always one entry per status, in display order. */
+    /** Number of payments per status, always one entry per status, in display order. */
     private final List<StatusCount> statusCounts;
 
     private final List<ClientSummary> topClients;

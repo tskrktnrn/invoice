@@ -3,9 +3,9 @@ package sa.datamine.invoice.dto;
 import java.math.BigDecimal;
 import lombok.Data;
 
-/** Form used to link a GP (internal) invoice to a spreadsheet, or to edit a GP amount. */
+/** Form used to link a GP (internal) invoice to a payment, or to edit a GP amount. */
 @Data
-public class SpreadsheetDetailsFormDto {
+public class PaymentDetailsFormDto {
 
     private String gpId;
 

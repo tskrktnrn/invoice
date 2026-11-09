@@ -18,28 +18,28 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
 @Entity
-@Table(name = "spreadsheet_details")
+@Table(name = "payment_details")
 @Getter
 @Setter
 @NoArgsConstructor
-public class SpreadsheetDetails {
+public class PaymentDetails {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id_spreadsheet_details")
-    private Integer idSpreadsheetDetails;
+    @Column(name = "id_payment_details")
+    private Integer idPaymentDetails;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "spreadsheet_id", nullable = false,
-            foreignKey = @ForeignKey(name = "FK_spreadsheet_details_spreadsheet"))
-    private Spreadsheet spreadsheet;
+    @JoinColumn(name = "payment_id", nullable = false,
+            foreignKey = @ForeignKey(name = "FK_payment_details_payment"))
+    private Payment payment;
 
     @Column(name = "amount", nullable = false, precision = 18, scale = 2)
     private BigDecimal amount;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "currency_id", nullable = false,
-            foreignKey = @ForeignKey(name = "FK_spreadsheet_details_currency"))
+            foreignKey = @ForeignKey(name = "FK_payment_details_currency"))
     private Currency currency;
 
     @CreationTimestamp

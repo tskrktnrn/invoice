@@ -20,46 +20,46 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Value;
 
 import lombok.RequiredArgsConstructor;
-import sa.datamine.invoice.entity.Spreadsheet;
-import sa.datamine.invoice.entity.SpreadsheetAttachments;
-import sa.datamine.invoice.entity.SpreadsheetHistory;
-import sa.datamine.invoice.entity.SpreadsheetStatus;
+import sa.datamine.invoice.entity.Payment;
+import sa.datamine.invoice.entity.PaymentAttachments;
+import sa.datamine.invoice.entity.PaymentHistory;
+import sa.datamine.invoice.entity.PaymentStatus;
 import sa.datamine.invoice.repository.ClientRepository;
 import sa.datamine.invoice.repository.CurrencyRepository;
-import sa.datamine.invoice.repository.SpreadsheetRepository;
-import sa.datamine.invoice.dto.SpreadsheetFormDto;
-import sa.datamine.invoice.repository.SpreadsheetAttachmentsRepository;
-import sa.datamine.invoice.repository.SpreadsheetDetailsRepository;
-import sa.datamine.invoice.repository.SpreadsheetHistoryRepository;
-import sa.datamine.invoice.repository.SpreadsheetStatusRepository;
+import sa.datamine.invoice.repository.PaymentRepository;
+import sa.datamine.invoice.dto.PaymentFormDto;
+import sa.datamine.invoice.repository.PaymentAttachmentsRepository;
+import sa.datamine.invoice.repository.PaymentDetailsRepository;
+import sa.datamine.invoice.repository.PaymentHistoryRepository;
+import sa.datamine.invoice.repository.PaymentStatusRepository;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class SpreadsheetService {
+public class PaymentService {
 
-    /** Rows per page of the spreadsheet list. */
+    /** Rows per page of the payment list. */
     public static final int LIST_PAGE_SIZE = 10;
 
-    private final SpreadsheetRepository spreadsheetRepository;
+    private final PaymentRepository paymentRepository;
     private final ClientRepository clientRepository;
     private final CurrencyRepository currencyRepository;
-    private final SpreadsheetAttachmentsRepository attachmentsRepository;
-    private final SpreadsheetDetailsRepository detailsRepository;
-    private final SpreadsheetHistoryRepository historyRepository;
-    private final SpreadsheetStatusRepository statusRepository;
-    private final SpreadsheetMatchingService matchingService;
+    private final PaymentAttachmentsRepository attachmentsRepository;
+    private final PaymentDetailsRepository detailsRepository;
+    private final PaymentHistoryRepository historyRepository;
+    private final PaymentStatusRepository statusRepository;
+    private final PaymentMatchingService matchingService;
 
     @Value("${invoice.upload-dir:uploads}")
     private String uploadDirectory;
 
-    public List<Spreadsheet> findAll() {
-        return spreadsheetRepository.findAll();
+    public List<Payment> findAll() {
+        return paymentRepository.findAll();
     }
 
-    /** One page of the spreadsheet list, filtered by the selected clients and countries (empty = all). */
+    /** One page of the payment list, filtered by the selected clients and countries (empty = all). */
     @Transactional(readOnly = true)
-    public Page<Spreadsheet> search(List<Integer> clientIds, List<Integer> countryIds,
+    public Page<Payment> search(List<Integer> clientIds, List<Integer> countryIds,
                                     String statusCode,
                                     LocalDateTime dateFrom, LocalDateTime dateTo, int page) {
         boolean filterClients = clientIds != null && !clientIds.isEmpty();
@@ -68,52 +68,52 @@ public class SpreadsheetService {
         List<Integer> countries = filterCountries ? countryIds : List.of(-1);
         String status = statusCode == null || statusCode.isBlank() ? null : statusCode;
 
-        return PageSupport.query(page, LIST_PAGE_SIZE, pageable -> spreadsheetRepository.search(
+        return PageSupport.query(page, LIST_PAGE_SIZE, pageable -> paymentRepository.search(
                 filterClients, clients, filterCountries, countries,
                 status, dateFrom, dateTo, pageable));
     }
 
-    public List<SpreadsheetStatus> findStatuses() {
+    public List<PaymentStatus> findStatuses() {
         return statusRepository.findAll();
     }
 
-    public Spreadsheet findById(Integer id) {
-        return spreadsheetRepository.findByIdWithRelations(id)
+    public Payment findById(Integer id) {
+        return paymentRepository.findByIdWithRelations(id)
                 .orElseThrow(() ->
                         new NoSuchElementException("Payment not found"));
     }
 
-    public Map<Integer, SpreadsheetHistory> findLatestHistoryBySpreadsheet(List<Spreadsheet> spreadsheets) {
-        Map<Integer, SpreadsheetHistory> histories = new HashMap<>();
-        for (Spreadsheet spreadsheet : spreadsheets) {
-            historyRepository.findFirstBySpreadsheet_IdSpreadsheetOrderByDateAddDescIdSpreadsheetHistoryDesc(
-                    spreadsheet.getIdSpreadsheet())
-                    .ifPresent(history -> histories.put(spreadsheet.getIdSpreadsheet(), history));
+    public Map<Integer, PaymentHistory> findLatestHistoryByPayment(List<Payment> payments) {
+        Map<Integer, PaymentHistory> histories = new HashMap<>();
+        for (Payment payment : payments) {
+            historyRepository.findFirstByPayment_IdPaymentOrderByDateAddDescIdPaymentHistoryDesc(
+                    payment.getIdPayment())
+                    .ifPresent(history -> histories.put(payment.getIdPayment(), history));
         }
         return histories;
     }
 
-    public List<SpreadsheetAttachments> findAttachments(Integer idSpreadsheet) {
-        return attachmentsRepository.findBySpreadsheet_IdSpreadsheetOrderByDateAddDesc(idSpreadsheet);
+    public List<PaymentAttachments> findAttachments(Integer idPayment) {
+        return attachmentsRepository.findByPayment_IdPaymentOrderByDateAddDesc(idPayment);
     }
 
-    public Map<Integer, List<SpreadsheetAttachments>> findAttachmentsBySpreadsheet(List<Spreadsheet> spreadsheets) {
-        Map<Integer, List<SpreadsheetAttachments>> attachments = new HashMap<>();
-        for (Spreadsheet spreadsheet : spreadsheets) {
-            attachments.put(spreadsheet.getIdSpreadsheet(),
-                    attachmentsRepository.findBySpreadsheet_IdSpreadsheetOrderByDateAddDesc(
-                            spreadsheet.getIdSpreadsheet()));
+    public Map<Integer, List<PaymentAttachments>> findAttachmentsByPayment(List<Payment> payments) {
+        Map<Integer, List<PaymentAttachments>> attachments = new HashMap<>();
+        for (Payment payment : payments) {
+            attachments.put(payment.getIdPayment(),
+                    attachmentsRepository.findByPayment_IdPaymentOrderByDateAddDesc(
+                            payment.getIdPayment()));
         }
         return attachments;
     }
 
-    public SpreadsheetAttachments findAttachment(Integer id) {
+    public PaymentAttachments findAttachment(Integer id) {
         return attachmentsRepository.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Attachment not found"));
     }
 
-    public Spreadsheet save(SpreadsheetFormDto form, Integer userId) {
-        boolean creating = form.getIdSpreadsheet() == null;
+    public Payment save(PaymentFormDto form, Integer userId) {
+        boolean creating = form.getIdPayment() == null;
         if (creating && (form.getAttachment() == null || form.getAttachment().isEmpty())) {
             throw new IllegalArgumentException("An attachment is required when creating a payment");
         }
@@ -121,54 +121,54 @@ public class SpreadsheetService {
             throw new IllegalArgumentException("Creation date is required");
         }
 
-        Spreadsheet spreadsheet = creating
-                ? new Spreadsheet()
-                : findById(form.getIdSpreadsheet());
+        Payment payment = creating
+                ? new Payment()
+                : findById(form.getIdPayment());
 
-        spreadsheet.setClient(clientRepository.findById(form.getClientId())
+        payment.setClient(clientRepository.findById(form.getClientId())
             .orElseThrow(() -> new NoSuchElementException("Client not found")));
-        spreadsheet.setInvoiceCurrency(currencyRepository.findByCode("USD")
+        payment.setInvoiceCurrency(currencyRepository.findByCode("USD")
             .orElseThrow(() -> new RuntimeException("USD currency not found")));
-        spreadsheet.setReceivedCurrency(form.getReceivedCurrencyId() == null
+        payment.setReceivedCurrency(form.getReceivedCurrencyId() == null
             ? null
             : currencyRepository.findById(form.getReceivedCurrencyId())
                 .orElseThrow(() -> new IllegalArgumentException("Received currency not found")));
         // The banks receive in USD or in ZAR only.
-        if (spreadsheet.getReceivedCurrency() != null
-                && !CurrencyService.RECEIVED_CODES.contains(spreadsheet.getReceivedCurrency().getCode().toUpperCase())) {
+        if (payment.getReceivedCurrency() != null
+                && !CurrencyService.RECEIVED_CODES.contains(payment.getReceivedCurrency().getCode().toUpperCase())) {
             throw new IllegalArgumentException("The received currency must be "
                     + String.join(" or ", CurrencyService.RECEIVED_CODES));
         }
-        spreadsheet.setDescription(form.getDescription());
-        spreadsheet.setInvoiceId(form.getInvoiceId());
-        spreadsheet.setInvoiceAmount(form.getInvoiceAmount());
-        spreadsheet.setReceivedAmount(form.getReceivedAmount());
-        spreadsheet.setDateAdd(form.getDateAdd());
+        payment.setDescription(form.getDescription());
+        payment.setInvoiceId(form.getInvoiceId());
+        payment.setInvoiceAmount(form.getInvoiceAmount());
+        payment.setReceivedAmount(form.getReceivedAmount());
+        payment.setDateAdd(form.getDateAdd());
 
         if ((form.getReceivedAmount() == null) != (form.getReceivedCurrencyId() == null)) {
             throw new IllegalArgumentException("Received amount and currency must be supplied together");
         }
 
-        Spreadsheet savedSpreadsheet = spreadsheetRepository.save(spreadsheet);
+        Payment savedPayment = paymentRepository.save(payment);
         Path storedPath = null;
 
         try {
             if (form.getAttachment() != null && !form.getAttachment().isEmpty()) {
                 storedPath = storeAttachment(form.getAttachment());
 
-                SpreadsheetAttachments attachment = new SpreadsheetAttachments();
-                attachment.setSpreadsheet(savedSpreadsheet);
+                PaymentAttachments attachment = new PaymentAttachments();
+                attachment.setPayment(savedPayment);
                 attachment.setName(form.getAttachment().getOriginalFilename());
                 attachment.setPath(storedPath.toString());
                 attachmentsRepository.save(attachment);
             }
 
-            // New spreadsheet: no GP link yet, so NOT MATCHED. Edit: received amount may change the whole group.
-            Integer id = savedSpreadsheet.getIdSpreadsheet();
-            matchingService.recordHistory(matchingService.loadGroup(id).getSpreadsheetIds(), id, null, false,
+            // New payment: no GP link yet, so NOT MATCHED. Edit: received amount may change the whole group.
+            Integer id = savedPayment.getIdPayment();
+            matchingService.recordHistory(matchingService.loadGroup(id).getPaymentIds(), id, null, false,
                     form.getNote(), userId);
 
-            return savedSpreadsheet;
+            return savedPayment;
         } catch (IOException | RuntimeException exception) {
             if (storedPath != null) {
                 try {
@@ -205,16 +205,16 @@ public class SpreadsheetService {
     }
 
     public void delete(Integer id, Integer userId) {
-        Set<Integer> linked = new HashSet<>(matchingService.loadGroup(id).getSpreadsheetIds());
+        Set<Integer> linked = new HashSet<>(matchingService.loadGroup(id).getPaymentIds());
         linked.remove(id);
 
-        historyRepository.deleteBySpreadsheet_IdSpreadsheet(id);
-        attachmentsRepository.deleteBySpreadsheet_IdSpreadsheet(id);
-        detailsRepository.deleteBySpreadsheet_IdSpreadsheet(id);
-        spreadsheetRepository.deleteById(id);
-        spreadsheetRepository.flush();
+        historyRepository.deleteByPayment_IdPayment(id);
+        attachmentsRepository.deleteByPayment_IdPayment(id);
+        detailsRepository.deleteByPayment_IdPayment(id);
+        paymentRepository.deleteById(id);
+        paymentRepository.flush();
 
-        // Spreadsheets that were matched with the deleted one get their status recalculated.
+        // Payments that were matched with the deleted one get their status recalculated.
         if (!linked.isEmpty()) {
             matchingService.recordHistory(linked, null, null, false, null, userId);
         }

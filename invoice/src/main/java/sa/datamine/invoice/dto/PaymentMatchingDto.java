@@ -8,39 +8,39 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
-import sa.datamine.invoice.entity.Spreadsheet;
-import sa.datamine.invoice.entity.SpreadsheetDetails;
-import sa.datamine.invoice.entity.SpreadsheetStatus;
+import sa.datamine.invoice.entity.Payment;
+import sa.datamine.invoice.entity.PaymentDetails;
+import sa.datamine.invoice.entity.PaymentStatus;
 
 /**
- * Matching group: every spreadsheet and GP invoice connected through spreadsheet_details.
- * Opening any spreadsheet of the group shows the same group, and the status is shared by all of them.
+ * Matching group: every payment and GP invoice connected through payment_details.
+ * Opening any payment of the group shows the same group, and the status is shared by all of them.
  */
 @Getter
 @AllArgsConstructor
-public class SpreadsheetMatchingDto {
+public class PaymentMatchingDto {
 
-    private final List<Spreadsheet> spreadsheets;
+    private final List<Payment> payments;
 
-    private final List<SpreadsheetDetails> details;
+    private final List<PaymentDetails> details;
 
-    /** One amount per distinct GP id: a GP invoice is counted once even when linked to several spreadsheets. */
+    /** One amount per distinct GP id: a GP invoice is counted once even when linked to several payments. */
     private final Map<String, BigDecimal> gpAmounts;
 
     private final BigDecimal receivedTotal;
 
     private final BigDecimal gpTotal;
 
-    private final SpreadsheetStatus status;
+    private final PaymentStatus status;
 
-    public Set<Integer> getSpreadsheetIds() {
-        return spreadsheets.stream()
-                .map(Spreadsheet::getIdSpreadsheet)
+    public Set<Integer> getPaymentIds() {
+        return payments.stream()
+                .map(Payment::getIdPayment)
                 .collect(Collectors.toSet());
     }
 
-    public boolean contains(Integer idSpreadsheet) {
-        return getSpreadsheetIds().contains(idSpreadsheet);
+    public boolean contains(Integer idPayment) {
+        return getPaymentIds().contains(idPayment);
     }
 
     public boolean hasDetails() {
@@ -52,7 +52,7 @@ public class SpreadsheetMatchingDto {
         return receivedTotal.subtract(gpTotal).max(BigDecimal.ZERO);
     }
 
-    /** GP amount above the received amount (the spreadsheet is NOT RESOLVED). */
+    /** GP amount above the received amount (the payment is NOT RESOLVED). */
     public BigDecimal getExcess() {
         return gpTotal.subtract(receivedTotal).max(BigDecimal.ZERO);
     }

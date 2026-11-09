@@ -21,14 +21,14 @@ BEGIN
 END;
 GO
 
-IF OBJECT_ID(N'dbo.spreadsheet_status', N'U') IS NULL
+IF OBJECT_ID(N'dbo.payment_status', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.spreadsheet_status (
-        id_spreadsheet_status INT IDENTITY(1,1) NOT NULL,
+    CREATE TABLE dbo.payment_status (
+        id_payment_status INT IDENTITY(1,1) NOT NULL,
         code                  NVARCHAR(30)      NOT NULL,
         value                 NVARCHAR(100)     NOT NULL,
-        CONSTRAINT PK_spreadsheet_status PRIMARY KEY CLUSTERED (id_spreadsheet_status),
-        CONSTRAINT UQ_spreadsheet_status_code UNIQUE (code)
+        CONSTRAINT PK_payment_status PRIMARY KEY CLUSTERED (id_payment_status),
+        CONSTRAINT UQ_payment_status_code UNIQUE (code)
     );
 END;
 GO
@@ -142,13 +142,13 @@ END;
 GO
 
 -- ---------------------------------------------------------------------
--- 3. Spreadsheet (bank payment) and its matching with GP invoices
+-- 3. Payment (money received at the bank) and its matching with GP invoices
 -- ---------------------------------------------------------------------
 
-IF OBJECT_ID(N'dbo.spreadsheet', N'U') IS NULL
+IF OBJECT_ID(N'dbo.payment', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.spreadsheet (
-        id_spreadsheet       INT IDENTITY(1,1) NOT NULL,
+    CREATE TABLE dbo.payment (
+        id_payment       INT IDENTITY(1,1) NOT NULL,
         date_add             DATETIME2(0)      NOT NULL,  -- entered by the user, no default
         client_id            INT               NOT NULL,
         description          NVARCHAR(500)     NULL,
@@ -157,101 +157,101 @@ BEGIN
         invoice_currency_id  INT               NOT NULL,
         received_amount      DECIMAL(18,2)     NULL,
         received_currency_id INT               NULL,
-        CONSTRAINT PK_spreadsheet PRIMARY KEY CLUSTERED (id_spreadsheet),
-        CONSTRAINT FK_spreadsheet_client
+        CONSTRAINT PK_payment PRIMARY KEY CLUSTERED (id_payment),
+        CONSTRAINT FK_payment_client
             FOREIGN KEY (client_id) REFERENCES dbo.client (id_client),
-        CONSTRAINT FK_spreadsheet_invoice_currency
+        CONSTRAINT FK_payment_invoice_currency
             FOREIGN KEY (invoice_currency_id) REFERENCES dbo.currency (id_currency),
-        CONSTRAINT FK_spreadsheet_received_currency
+        CONSTRAINT FK_payment_received_currency
             FOREIGN KEY (received_currency_id) REFERENCES dbo.currency (id_currency),
-        CONSTRAINT CK_spreadsheet_invoice_amount CHECK (invoice_amount >= 0),
-        CONSTRAINT CK_spreadsheet_received_amount CHECK (received_amount IS NULL OR received_amount >= 0),
+        CONSTRAINT CK_payment_invoice_amount CHECK (invoice_amount >= 0),
+        CONSTRAINT CK_payment_received_amount CHECK (received_amount IS NULL OR received_amount >= 0),
         -- received amount and received currency go together
-        CONSTRAINT CK_spreadsheet_received_pair CHECK (
+        CONSTRAINT CK_payment_received_pair CHECK (
             (received_amount IS NULL AND received_currency_id IS NULL)
             OR (received_amount IS NOT NULL AND received_currency_id IS NOT NULL)
         )
     );
 
-    CREATE NONCLUSTERED INDEX IX_spreadsheet_client_id            ON dbo.spreadsheet (client_id);
-    CREATE NONCLUSTERED INDEX IX_spreadsheet_invoice_id           ON dbo.spreadsheet (invoice_id);
-    CREATE NONCLUSTERED INDEX IX_spreadsheet_invoice_currency_id  ON dbo.spreadsheet (invoice_currency_id);
-    CREATE NONCLUSTERED INDEX IX_spreadsheet_received_currency_id ON dbo.spreadsheet (received_currency_id)
+    CREATE NONCLUSTERED INDEX IX_payment_client_id            ON dbo.payment (client_id);
+    CREATE NONCLUSTERED INDEX IX_payment_invoice_id           ON dbo.payment (invoice_id);
+    CREATE NONCLUSTERED INDEX IX_payment_invoice_currency_id  ON dbo.payment (invoice_currency_id);
+    CREATE NONCLUSTERED INDEX IX_payment_received_currency_id ON dbo.payment (received_currency_id)
         WHERE received_currency_id IS NOT NULL;
 END;
 GO
 
-IF OBJECT_ID(N'dbo.spreadsheet_details', N'U') IS NULL
+IF OBJECT_ID(N'dbo.payment_details', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.spreadsheet_details (
-        id_spreadsheet_details INT IDENTITY(1,1) NOT NULL,
-        spreadsheet_id         INT               NOT NULL,
+    CREATE TABLE dbo.payment_details (
+        id_payment_details INT IDENTITY(1,1) NOT NULL,
+        payment_id         INT               NOT NULL,
         amount                 DECIMAL(18,2)     NOT NULL,
         currency_id            INT               NOT NULL,
         date_add               DATETIME2(0)      NOT NULL
-            CONSTRAINT DF_spreadsheet_details_date_add DEFAULT (SYSDATETIME()),
+            CONSTRAINT DF_payment_details_date_add DEFAULT (SYSDATETIME()),
         gp_id                  NVARCHAR(50)      NULL,  -- GP invoice identifier (not a foreign key)
-        CONSTRAINT PK_spreadsheet_details PRIMARY KEY CLUSTERED (id_spreadsheet_details),
-        CONSTRAINT FK_spreadsheet_details_spreadsheet
-            FOREIGN KEY (spreadsheet_id) REFERENCES dbo.spreadsheet (id_spreadsheet),
-        CONSTRAINT FK_spreadsheet_details_currency
+        CONSTRAINT PK_payment_details PRIMARY KEY CLUSTERED (id_payment_details),
+        CONSTRAINT FK_payment_details_payment
+            FOREIGN KEY (payment_id) REFERENCES dbo.payment (id_payment),
+        CONSTRAINT FK_payment_details_currency
             FOREIGN KEY (currency_id) REFERENCES dbo.currency (id_currency),
-        CONSTRAINT CK_spreadsheet_details_amount CHECK (amount >= 0)
+        CONSTRAINT CK_payment_details_amount CHECK (amount >= 0)
     );
 
-    CREATE NONCLUSTERED INDEX IX_spreadsheet_details_spreadsheet_id ON dbo.spreadsheet_details (spreadsheet_id, date_add);
-    CREATE NONCLUSTERED INDEX IX_spreadsheet_details_currency_id    ON dbo.spreadsheet_details (currency_id);
-    -- A GP invoice id belongs to ONE spreadsheet only (case-insensitive with the default collation).
-    CREATE UNIQUE NONCLUSTERED INDEX UX_spreadsheet_details_gp_id ON dbo.spreadsheet_details (gp_id)
+    CREATE NONCLUSTERED INDEX IX_payment_details_payment_id ON dbo.payment_details (payment_id, date_add);
+    CREATE NONCLUSTERED INDEX IX_payment_details_currency_id    ON dbo.payment_details (currency_id);
+    -- A GP invoice id belongs to ONE payment only (case-insensitive with the default collation).
+    CREATE UNIQUE NONCLUSTERED INDEX UX_payment_details_gp_id ON dbo.payment_details (gp_id)
         WHERE gp_id IS NOT NULL;
 END;
 GO
 
-IF OBJECT_ID(N'dbo.spreadsheet_history', N'U') IS NULL
+IF OBJECT_ID(N'dbo.payment_history', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.spreadsheet_history (
-        id_spreadsheet_history INT IDENTITY(1,1) NOT NULL,
-        spreadsheet_id         INT               NOT NULL,
-        spreadsheet_status_id  INT               NOT NULL,
-        spreadsheet_details_id INT               NULL,
+    CREATE TABLE dbo.payment_history (
+        id_payment_history INT IDENTITY(1,1) NOT NULL,
+        payment_id         INT               NOT NULL,
+        payment_status_id  INT               NOT NULL,
+        payment_details_id INT               NULL,
         user_id                INT               NOT NULL,
         note                   NVARCHAR(MAX)     NULL,
         date_add               DATETIME2(0)      NOT NULL
-            CONSTRAINT DF_spreadsheet_history_date_add DEFAULT (SYSDATETIME()),
-        CONSTRAINT PK_spreadsheet_history PRIMARY KEY CLUSTERED (id_spreadsheet_history),
-        CONSTRAINT FK_spreadsheet_history_spreadsheet
-            FOREIGN KEY (spreadsheet_id) REFERENCES dbo.spreadsheet (id_spreadsheet),
-        CONSTRAINT FK_spreadsheet_history_status
-            FOREIGN KEY (spreadsheet_status_id) REFERENCES dbo.spreadsheet_status (id_spreadsheet_status),
-        CONSTRAINT FK_spreadsheet_history_details
-            FOREIGN KEY (spreadsheet_details_id) REFERENCES dbo.spreadsheet_details (id_spreadsheet_details),
-        CONSTRAINT FK_spreadsheet_history_user
+            CONSTRAINT DF_payment_history_date_add DEFAULT (SYSDATETIME()),
+        CONSTRAINT PK_payment_history PRIMARY KEY CLUSTERED (id_payment_history),
+        CONSTRAINT FK_payment_history_payment
+            FOREIGN KEY (payment_id) REFERENCES dbo.payment (id_payment),
+        CONSTRAINT FK_payment_history_status
+            FOREIGN KEY (payment_status_id) REFERENCES dbo.payment_status (id_payment_status),
+        CONSTRAINT FK_payment_history_details
+            FOREIGN KEY (payment_details_id) REFERENCES dbo.payment_details (id_payment_details),
+        CONSTRAINT FK_payment_history_user
             FOREIGN KEY (user_id) REFERENCES dbo.app_user (id_user)
     );
 
-    CREATE NONCLUSTERED INDEX IX_spreadsheet_history_spreadsheet_id         ON dbo.spreadsheet_history (spreadsheet_id, date_add);
-    CREATE NONCLUSTERED INDEX IX_spreadsheet_history_spreadsheet_status_id  ON dbo.spreadsheet_history (spreadsheet_status_id);
-    CREATE NONCLUSTERED INDEX IX_spreadsheet_history_spreadsheet_details_id ON dbo.spreadsheet_history (spreadsheet_details_id)
-        WHERE spreadsheet_details_id IS NOT NULL;
-    CREATE NONCLUSTERED INDEX IX_spreadsheet_history_user_id                ON dbo.spreadsheet_history (user_id);
+    CREATE NONCLUSTERED INDEX IX_payment_history_payment_id         ON dbo.payment_history (payment_id, date_add);
+    CREATE NONCLUSTERED INDEX IX_payment_history_payment_status_id  ON dbo.payment_history (payment_status_id);
+    CREATE NONCLUSTERED INDEX IX_payment_history_payment_details_id ON dbo.payment_history (payment_details_id)
+        WHERE payment_details_id IS NOT NULL;
+    CREATE NONCLUSTERED INDEX IX_payment_history_user_id                ON dbo.payment_history (user_id);
 END;
 GO
 
-IF OBJECT_ID(N'dbo.spreadsheet_attachments', N'U') IS NULL
+IF OBJECT_ID(N'dbo.payment_attachments', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.spreadsheet_attachments (
-        id_spreadsheet_attachments INT IDENTITY(1,1) NOT NULL,
-        spreadsheet_id             INT               NOT NULL,
+    CREATE TABLE dbo.payment_attachments (
+        id_payment_attachments INT IDENTITY(1,1) NOT NULL,
+        payment_id             INT               NOT NULL,
         name                       NVARCHAR(255)     NOT NULL,
         path                       NVARCHAR(500)     NOT NULL,
         date_add                   DATETIME2(0)      NOT NULL
-            CONSTRAINT DF_spreadsheet_attachments_date_add DEFAULT (SYSDATETIME()),
-        CONSTRAINT PK_spreadsheet_attachments PRIMARY KEY CLUSTERED (id_spreadsheet_attachments),
-        CONSTRAINT FK_spreadsheet_attachments_spreadsheet
-            FOREIGN KEY (spreadsheet_id) REFERENCES dbo.spreadsheet (id_spreadsheet)
+            CONSTRAINT DF_payment_attachments_date_add DEFAULT (SYSDATETIME()),
+        CONSTRAINT PK_payment_attachments PRIMARY KEY CLUSTERED (id_payment_attachments),
+        CONSTRAINT FK_payment_attachments_payment
+            FOREIGN KEY (payment_id) REFERENCES dbo.payment (id_payment)
     );
 
-    CREATE NONCLUSTERED INDEX IX_spreadsheet_attachments_spreadsheet_id ON dbo.spreadsheet_attachments (spreadsheet_id);
+    CREATE NONCLUSTERED INDEX IX_payment_attachments_payment_id ON dbo.payment_attachments (payment_id);
 END;
 GO
 
@@ -307,8 +307,8 @@ FROM (VALUES (N'ZAR', N'South African Rand')) AS v(code, value)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.currency c WHERE c.code = v.code);
 GO
 
--- Statuses of a spreadsheet (computed by the application, never typed by hand).
-INSERT INTO dbo.spreadsheet_status (code, value)
+-- Statuses of a payment (computed by the application, never typed by hand).
+INSERT INTO dbo.payment_status (code, value)
 SELECT v.code, v.value
 FROM (VALUES
     (N'NOT MATCHED', N'Not matched'),
@@ -316,7 +316,7 @@ FROM (VALUES
     (N'NOT RESOLVED',     N'Not resolved'),
     (N'COMPLETED',   N'Completed')
 ) AS v(code, value)
-WHERE NOT EXISTS (SELECT 1 FROM dbo.spreadsheet_status s WHERE s.code = v.code);
+WHERE NOT EXISTS (SELECT 1 FROM dbo.payment_status s WHERE s.code = v.code);
 GO
 
 -- Countries of the world: the 193 UN member states, the Holy See, Palestine, Kosovo and Taiwan.

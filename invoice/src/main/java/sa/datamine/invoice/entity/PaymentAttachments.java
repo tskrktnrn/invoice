@@ -17,21 +17,21 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
 @Entity
-@Table(name = "spreadsheet_attachments")
+@Table(name = "payment_attachments")
 @Getter
 @Setter
 @NoArgsConstructor
-public class SpreadsheetAttachments {
+public class PaymentAttachments {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id_spreadsheet_attachments")
-    private Integer idSpreadsheetAttachments;
+    @Column(name = "id_payment_attachments")
+    private Integer idPaymentAttachments;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "spreadsheet_id", nullable = false,
-            foreignKey = @ForeignKey(name = "FK_spreadsheet_attachments_spreadsheet"))
-    private Spreadsheet spreadsheet;
+    @JoinColumn(name = "payment_id", nullable = false,
+            foreignKey = @ForeignKey(name = "FK_payment_attachments_payment"))
+    private Payment payment;
 
     @Column(name = "name", nullable = false, length = 255)
     private String name;
