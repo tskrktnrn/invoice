@@ -52,6 +52,10 @@
             </div>
             <dl class="kv">
                 <div>
+                    <dt>Account number</dt>
+                    <dd th:text="${spreadsheet.client.accountNumber}">ACC-1001</dd>
+                </div>
+                <div>
                     <dt>Client</dt>
                     <dd th:text="${spreadsheet.client.name}">Client</dd>
                 </div>
@@ -212,7 +216,7 @@
                 </div>
                 <div class="mb-3">
                     <label for="gpNote" class="form-label">Note <span class="optional-label">Optional</span></label>
-                    <textarea id="gpNote" class="form-control" rows="2" th:field="*{note}"></textarea>
+                    <input type="text" id="gpNote" class="form-control" th:field="*{note}">
                 </div>
                 <button type="submit" class="btn btn-primary">
                     <i class="bi bi-plus-lg me-2"></i>New GP invoice
@@ -229,7 +233,7 @@
             <form th:action="@{/spreadsheets/view/{id}/notes(id=${spreadsheet.idSpreadsheet})}" method="post">
                 <div class="mb-3">
                     <label for="note" class="form-label">Note</label>
-                    <textarea id="note" name="note" class="form-control" rows="2" required></textarea>
+                    <input type="text" id="note" name="note" class="form-control" required>
                 </div>
                 <button type="submit" class="btn btn-primary">
                     <i class="bi bi-plus-lg me-2"></i>New note

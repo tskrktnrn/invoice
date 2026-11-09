@@ -1374,8 +1374,16 @@ textarea.form-control {
     color: #8E2A20;
 }
 
-.audit-details-body {
-    padding: 16px;
+/* Details row: opens right under its audit row, wraps its text (the cells of the table do not). */
+.audit-table tbody tr.audit-detail-row,
+.audit-table tbody tr.audit-detail-row:hover {
+    background: var(--surface-alt);
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.audit-table tbody td.audit-details-body {
+    padding: 14px 16px;
+    white-space: normal;
 }
 
 .audit-summary {
@@ -1390,7 +1398,9 @@ textarea.form-control {
     padding: 12px;
     max-height: 360px;
     overflow: auto;
-    background: var(--surface-alt);
+    white-space: pre-wrap;
+    word-break: break-word;
+    background: var(--surface);
     border: 1px solid var(--border-soft);
     border-radius: var(--radius);
     color: var(--ink);

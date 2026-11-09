@@ -58,16 +58,16 @@
 
             <form class="filter-form" method="get" th:action="@{/spreadsheets}">
 
-                <!-- Row 1: Account numbers | Countries | Status -->
+                <!-- Row 1: Clients (account number - name) | Countries | Status -->
                 <div class="filter-row">
                     <div>
-                        <label for="clientIds">Account numbers</label>
+                        <label for="clientIds">Clients</label>
                         <input type="search" class="select-search" data-select-search="clientIds"
-                               placeholder="Search account numbers..." aria-label="Search account numbers">
+                               placeholder="Search account numbers or names..." aria-label="Search account numbers or names">
                         <select id="clientIds" name="clientIds" multiple size="4">
                             <option th:each="c : ${clients}"
                                     th:value="${c.idClient}"
-                                    th:text="${c.accountNumber}"
+                                    th:text="|${c.accountNumber} - ${c.name}|"
                                     th:selected="${#lists.contains(selectedClientIds, c.idClient)}">
                             </option>
                         </select>
@@ -187,9 +187,10 @@
                             </span>
                         </td>
 
-                        <!-- Client account number (the client name is shown in the details of the payment) -->
+                        <!-- Client account number (the client name appears on hover and in the details of the payment) -->
                         <td>
                             <span class="client-name"
+                                    th:title="${s.client.name}"
                                     th:text="${s.client.accountNumber}">
                                 ACC-1001
                             </span>

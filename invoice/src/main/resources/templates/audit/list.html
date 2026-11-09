@@ -130,20 +130,11 @@
             </span>
         </div>
     </section>
-
-    <!-- Details of the selected row; a second click on that row closes it -->
-    <section id="details" class="content-card d-none">
-        <div class="card-toolbar"><h2>Audit details</h2></div>
-        <div class="audit-details-body">
-            <p id="detailSummary" class="audit-summary"></p>
-            <pre id="detailValues" class="audit-values"></pre>
-        </div>
-    </section>
 </main>
 <script th:inline="javascript">
 (() => {
   const api = /*[[@{/api/audit-logs}]]*/ '/api/audit-logs';
-  const form = document.getElementById('filters'), rows = document.getElementById('rows'), details = document.getElementById('details');
+  const form = document.getElementById('filters'), rows = document.getElementById('rows');
   const previous = document.getElementById('previous'), next = document.getElementById('next');
   let current = 0, last;
   // The audit stores the time in UTC: shown in local time, like the other dates of the app (yyyy-MM-dd HH:mm).
@@ -160,7 +151,7 @@
   const moduleLabel = code => MODULE_LABELS[code] || code;
   document.querySelectorAll('#entity option').forEach(option => { if (option.value) option.textContent = moduleLabel(option.value); });
   async function load(page = 0) {
-    current = page; details.classList.add('d-none'); const params = new URLSearchParams(new FormData(form)); params.set('page', page);
+    current = page; const params = new URLSearchParams(new FormData(form)); params.set('page', page);
     [...params].forEach(([key, value]) => { if (!value) params.delete(key); });
     try {
       const response = await fetch(api + '?' + params); if (!response.ok) throw new Error('Could not load the audit logs');
@@ -178,17 +169,23 @@
   form.addEventListener('submit', event => { event.preventDefault(); load(0); });
   rows.addEventListener('click', async event => {
     const row = event.target.closest('tr[data-id]'); if (!row) return;
-    // Clicking the selected row again unselects it and closes the details.
+    // The details open right under their row, and any number of rows can stay open. A second click closes them.
     if (row.classList.contains('is-selected')) {
-      row.classList.remove('is-selected'); details.classList.add('d-none'); return;
+      row.classList.remove('is-selected');
+      if (row.nextElementSibling?.classList.contains('audit-detail-row')) row.nextElementSibling.remove();
+      return;
     }
-    rows.querySelectorAll('tr.is-selected').forEach(other => other.classList.remove('is-selected'));
     row.classList.add('is-selected');
-    const response = await fetch(api + '/' + row.dataset.id); if (!response.ok) return;
+    const response = await fetch(api + '/' + row.dataset.id);
+    if (!response.ok) { row.classList.remove('is-selected'); return; }
+    // Closed again (or the list reloaded) while the details were loading: nothing to show.
+    if (!row.isConnected || !row.classList.contains('is-selected')) return;
     const item = await response.json();
-    details.classList.remove('d-none');
-    document.getElementById('detailSummary').textContent = `${item.description} | ${item.username || 'Anonymous'} | ${formatDate(item.timestamp)} | ${item.ipAddress || ''} | ${item.userAgent || ''}`;
-    document.getElementById('detailValues').textContent = JSON.stringify({oldValues: item.oldValues ? JSON.parse(item.oldValues) : null, newValues: item.newValues ? JSON.parse(item.newValues) : null, additionalData: item.additionalData ? JSON.parse(item.additionalData) : null}, null, 2);
+    const detail = document.createElement('tr'); detail.className = 'audit-detail-row';
+    detail.innerHTML = `<td colspan="8" class="audit-details-body"><p class="audit-summary"></p><pre class="audit-values"></pre></td>`;
+    detail.querySelector('.audit-summary').textContent = `${item.description} | ${item.username || 'Anonymous'} | ${formatDate(item.timestamp)} | ${item.ipAddress || ''} | ${item.userAgent || ''}`;
+    detail.querySelector('.audit-values').textContent = JSON.stringify({oldValues: item.oldValues ? JSON.parse(item.oldValues) : null, newValues: item.newValues ? JSON.parse(item.newValues) : null, additionalData: item.additionalData ? JSON.parse(item.additionalData) : null}, null, 2);
+    row.after(detail);
   });
   previous.onclick = () => { if (last && !last.first) load(current - 1); };
   next.onclick = () => { if (last && !last.last) load(current + 1); };
