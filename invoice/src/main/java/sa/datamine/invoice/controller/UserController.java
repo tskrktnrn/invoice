@@ -1,5 +1,7 @@
 package sa.datamine.invoice.controller;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import sa.datamine.invoice.dto.ActiveFilterDto;
 import sa.datamine.invoice.dto.UserFormDto;
 import sa.datamine.invoice.exception.EmailAlreadyUsedException;
 import sa.datamine.invoice.security.CustomUserDetails;
@@ -43,23 +46,45 @@ public class UserController {
 
     @GetMapping
     public String list(
-            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String name,
+            @RequestParam(required = false) String email,
             @RequestParam(defaultValue = "0") int page,
             @AuthenticationPrincipal CustomUserDetails principal,
             Model model) {
-        var result = appUserService.findPage(q, page);
+        var result = appUserService.findPage(name, email, page);
 
         model.addAttribute("page", result);
         model.addAttribute("users", result.getContent());
-        model.addAttribute("q", q);
+        model.addAttribute("name", name);
+        model.addAttribute("email", email);
         model.addAttribute("currentUserId", principal.getId());
 
-        // Pager links keep the search text.
-        String base = UriComponentsBuilder.fromPath("/users")
-                .queryParamIfPresent("q", Optional.ofNullable(q).filter(text -> !text.isBlank()))
-                .build().encode().toUriString();
+        // Pager links keep both search texts.
+        String base = listUrl(name, email);
         model.addAttribute("pageBase", base + (base.contains("?") ? "&" : "?"));
+
+        // One removable chip per active filter.
+        List<ActiveFilterDto> activeFilters = new ArrayList<>();
+        if (hasText(name)) {
+            activeFilters.add(new ActiveFilterDto("Name: " + name.trim(), listUrl(null, email)));
+        }
+        if (hasText(email)) {
+            activeFilters.add(new ActiveFilterDto("Email: " + email.trim(), listUrl(name, null)));
+        }
+        model.addAttribute("activeFilters", activeFilters);
         return "user/list";
+    }
+
+    /** URL of the user list with the given search texts (and no page number). */
+    private String listUrl(String name, String email) {
+        return UriComponentsBuilder.fromPath("/users")
+                .queryParamIfPresent("name", Optional.ofNullable(name).filter(this::hasText).map(String::trim))
+                .queryParamIfPresent("email", Optional.ofNullable(email).filter(this::hasText).map(String::trim))
+                .build().encode().toUriString();
+    }
+
+    private boolean hasText(String text) {
+        return text != null && !text.isBlank();
     }
 
     @GetMapping("/new")

@@ -26,11 +26,15 @@ public class ClientService {
         return clientRepository.findAll();
     }
 
-    /** One page of clients whose name contains the search text (empty search = all clients). */
-    public Page<Client> findPage(String search, int page) {
-        String text = search == null ? "" : search.trim();
+    /**
+     * One page of the clients whose name contains the first text OR whose account number contains the
+     * second one (a blank text is ignored; both blank = all clients).
+     */
+    public Page<Client> findPage(String name, String account, int page) {
+        String namePattern = PageSupport.containsPattern(name);
+        String accountPattern = PageSupport.containsPattern(account);
         return PageSupport.query(page, LIST_PAGE_SIZE,
-                pageable -> clientRepository.findByNameContainingIgnoreCaseOrderByNameAsc(text, pageable));
+                pageable -> clientRepository.search(namePattern, accountPattern, pageable));
     }
 
     public Client findById(Integer id) {

@@ -93,13 +93,16 @@
                     <div class="mb-4">
                         <label for="accountNumber" class="form-label">
                             Account Number
+                            <span class="required">*</span>
                         </label>
                         <input id="accountNumber"
                                type="text"
                                th:field="*{accountNumber}"
                                class="form-control"
                                maxlength="100"
+                               required
                                placeholder="Enter the account number">
+                        <p class="field-error" th:if="${#fields.hasErrors('accountNumber')}" th:errors="*{accountNumber}"></p>
                     </div>
 
                     <!-- Country -->

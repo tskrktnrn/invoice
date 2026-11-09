@@ -103,7 +103,7 @@ public class SpreadsheetController {
             if (clientIds != null && clientIds.contains(client.getIdClient())) {
                 List<Integer> rest = new ArrayList<>(clientIds);
                 rest.remove(client.getIdClient());
-                activeFilters.add(new ActiveFilterDto("Client: " + client.getName(),
+                activeFilters.add(new ActiveFilterDto("Account number: " + client.getAccountNumber(),
                         listUrl(rest, countryIds, statusCode, dateFrom, dateTo)));
             }
         }

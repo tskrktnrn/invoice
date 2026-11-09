@@ -39,14 +39,39 @@
                 User list
                 <span class="record-count" th:text="${page.totalElements}">0</span>
             </h2>
-
-            <!-- The search runs on the server so it covers every page, not only the one shown. -->
-            <form class="search-box" method="get" th:action="@{/users}">
-                <i class="bi bi-search"></i>
-                <input type="search" name="q" class="search-input" th:value="${q}"
-                       placeholder="Search by name or email..." aria-label="Search users">
-            </form>
         </div>
+
+        <!-- The search runs in the database, so it covers every page, not only the one shown. -->
+        <form class="filter-form" method="get" th:action="@{/users}">
+
+            <!-- Name | Email | buttons -->
+            <div class="filter-row filter-row-end">
+                <div>
+                    <label for="name">Name</label>
+                    <input id="name" name="name" type="search" th:value="${name}"
+                           placeholder="Search names...">
+                </div>
+
+                <div>
+                    <label for="email">Email</label>
+                    <input id="email" name="email" type="search" th:value="${email}"
+                           placeholder="Search emails...">
+                </div>
+
+                <div class="filter-actions">
+                    <button class="filter-button" type="submit">
+                        <i class="bi bi-funnel me-1"></i>
+                        Filter
+                    </button>
+                    <a class="reset-button" th:href="@{/users}">
+                        Reset
+                    </a>
+                </div>
+            </div>
+        </form>
+
+        <!-- Result count and active filters: click a chip to remove that filter -->
+        <div th:replace="~{fragments/filter :: summary(${page}, ${activeFilters}, '/users')}"></div>
 
         <div class="table-responsive">
             <table class="table">
@@ -86,7 +111,7 @@
                     </td>
                 </tr>
 
-                <tr th:if="${page.totalElements == 0 and q == null}">
+                <tr th:if="${page.totalElements == 0 and #lists.isEmpty(activeFilters)}">
                     <td colspan="7" class="empty-state">
                         <div class="empty-icon"><i class="bi bi-people"></i></div>
                         <h3>No users yet</h3>
@@ -97,11 +122,11 @@
                     </td>
                 </tr>
 
-                <tr th:if="${page.totalElements == 0 and q != null}">
+                <tr th:if="${page.totalElements == 0 and !#lists.isEmpty(activeFilters)}">
                     <td colspan="7" class="empty-state">
                         <div class="empty-icon"><i class="bi bi-search"></i></div>
                         <h3>No results</h3>
-                        <p>No users match your search.</p>
+                        <p>No users match your filters.</p>
                     </td>
                 </tr>
                 </tbody>

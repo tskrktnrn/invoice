@@ -304,34 +304,6 @@ a:hover {
 
 /* ---------- Search and filters ---------- */
 
-.search-box {
-    position: relative;
-    width: 100%;
-    max-width: 300px;
-}
-
-.search-box i {
-    position: absolute;
-    left: 11px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--faint);
-}
-
-.search-input {
-    width: 100%;
-    padding: 8px 12px 8px 34px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    outline: none;
-    background: var(--surface);
-}
-
-.search-input:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(96, 139, 166, 0.18);
-}
-
 .filter-form {
     display: flex;
     flex-direction: column;
@@ -1041,10 +1013,6 @@ textarea.form-control {
 
     .card-toolbar {
         padding: 12px 14px;
-    }
-
-    .search-box {
-        max-width: none;
     }
 
     .filter-row {

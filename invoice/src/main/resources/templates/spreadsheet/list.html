@@ -58,16 +58,16 @@
 
             <form class="filter-form" method="get" th:action="@{/spreadsheets}">
 
-                <!-- Row 1: Clients | Countries | Status -->
+                <!-- Row 1: Account numbers | Countries | Status -->
                 <div class="filter-row">
                     <div>
-                        <label for="clientIds">Clients</label>
+                        <label for="clientIds">Account numbers</label>
                         <input type="search" class="select-search" data-select-search="clientIds"
-                               placeholder="Search clients..." aria-label="Search clients">
+                               placeholder="Search account numbers..." aria-label="Search account numbers">
                         <select id="clientIds" name="clientIds" multiple size="4">
                             <option th:each="c : ${clients}"
                                     th:value="${c.idClient}"
-                                    th:text="${c.name}"
+                                    th:text="${c.accountNumber}"
                                     th:selected="${#lists.contains(selectedClientIds, c.idClient)}">
                             </option>
                         </select>
@@ -99,7 +99,7 @@
                     </div>
                 </div>
 
-                <!-- Row 2: Date min (under Clients) | Date max (under Countries) | buttons (under Status) -->
+                <!-- Row 2: Date min (under Account numbers) | Date max (under Countries) | buttons (under Status) -->
                 <div class="filter-row filter-row-end">
                     <div>
                         <label for="dateFrom">Date min</label>
@@ -126,23 +126,7 @@
             </form>
 
             <!-- Result count and active filters: click a chip to remove that filter -->
-            <div class="filter-summary">
-                <span class="filter-count">
-                    <strong th:text="${page.totalElements}">0</strong>
-                    <span th:text="${page.totalElements == 1} ? 'result' : 'results'">results</span>
-                </span>
-
-                <a class="filter-chip" th:each="filter : ${activeFilters}"
-                   th:href="@{${filter.removeUrl}}"
-                   th:title="|Remove filter ${filter.label}|">
-                    <span th:text="${filter.label}">Client: Acme</span>
-                    <i class="bi bi-x-lg"></i>
-                </a>
-
-                <a class="filter-clear" th:if="${#lists.size(activeFilters) > 1}" th:href="@{/spreadsheets}">
-                    Clear all
-                </a>
-            </div>
+            <div th:replace="~{fragments/filter :: summary(${page}, ${activeFilters}, '/spreadsheets')}"></div>
 
             <!-- Table -->
             <div class="table-responsive">
@@ -154,7 +138,7 @@
                         <th>Invoice</th>
                         <th>Description</th>
                         <th>Created</th>
-                        <th>Client</th>
+                        <th>Account Number</th>
                         <th>Country</th>
                         <th class="num">Invoiced Amount</th>
                         <th class="num">Amount Received</th>
@@ -203,11 +187,11 @@
                             </span>
                         </td>
 
-                        <!-- Client -->
+                        <!-- Client account number (the client name is shown in the details of the payment) -->
                         <td>
                             <span class="client-name"
-                                    th:text="${s.client != null ? s.client.name : 'Not provided'}">
-                                Customer name
+                                    th:text="${s.client.accountNumber}">
+                                ACC-1001
                             </span>
                         </td>
 

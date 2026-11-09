@@ -1,5 +1,7 @@
 package sa.datamine.invoice.controller;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import lombok.RequiredArgsConstructor;
+import sa.datamine.invoice.dto.ActiveFilterDto;
 import sa.datamine.invoice.entity.Client;
 import sa.datamine.invoice.service.AuditService;
 import sa.datamine.invoice.service.AuditSnapshot;
@@ -31,21 +34,43 @@ public class ClientController {
 
     @GetMapping
     public String list(
-            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String name,
+            @RequestParam(required = false) String account,
             @RequestParam(defaultValue = "0") int page,
             Model model) {
-        var result = clientService.findPage(q, page);
+        var result = clientService.findPage(name, account, page);
 
         model.addAttribute("page", result);
         model.addAttribute("clients", result.getContent());
-        model.addAttribute("q", q);
+        model.addAttribute("name", name);
+        model.addAttribute("account", account);
 
-        // Pager links keep the search text.
-        String base = UriComponentsBuilder.fromPath("/clients")
-                .queryParamIfPresent("q", Optional.ofNullable(q).filter(text -> !text.isBlank()))
-                .build().encode().toUriString();
+        // Pager links keep both search texts.
+        String base = listUrl(name, account);
         model.addAttribute("pageBase", base + (base.contains("?") ? "&" : "?"));
+
+        // One removable chip per active filter.
+        List<ActiveFilterDto> activeFilters = new ArrayList<>();
+        if (hasText(name)) {
+            activeFilters.add(new ActiveFilterDto("Name: " + name.trim(), listUrl(null, account)));
+        }
+        if (hasText(account)) {
+            activeFilters.add(new ActiveFilterDto("Account number: " + account.trim(), listUrl(name, null)));
+        }
+        model.addAttribute("activeFilters", activeFilters);
         return "client/list";
+    }
+
+    /** URL of the client list with the given search texts (and no page number). */
+    private String listUrl(String name, String account) {
+        return UriComponentsBuilder.fromPath("/clients")
+                .queryParamIfPresent("name", Optional.ofNullable(name).filter(this::hasText).map(String::trim))
+                .queryParamIfPresent("account", Optional.ofNullable(account).filter(this::hasText).map(String::trim))
+                .build().encode().toUriString();
+    }
+
+    private boolean hasText(String text) {
+        return text != null && !text.isBlank();
     }
 
     @GetMapping("/new")
@@ -73,6 +98,12 @@ public class ClientController {
 
     @PostMapping("/save")
     public String save(@ModelAttribute Client client, BindingResult result, Model model) {
+        // The account number is required (NOT NULL in the database) and stored without surrounding spaces.
+        if (!hasText(client.getAccountNumber())) {
+            result.rejectValue("accountNumber", "required", "Account number is required");
+        } else {
+            client.setAccountNumber(client.getAccountNumber().trim());
+        }
         if (result.hasErrors()) {
             model.addAttribute("countries", clientService.getCountries());
             return "client/form";

@@ -26,6 +26,20 @@ public final class PageSupport {
         return result;
     }
 
+    /**
+     * LIKE pattern of a "contains" search, in lower case (to compare with lower(column)), or null when the
+     * text is blank, so that an empty search bar is ignored. The characters that mean something in LIKE are
+     * escaped with '!': the query must say {@code escape '!'}.
+     */
+    public static String containsPattern(String text) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        String escaped = text.trim().toLowerCase()
+                .replace("!", "!!").replace("%", "!%").replace("_", "!_").replace("[", "![");
+        return "%" + escaped + "%";
+    }
+
     /** One page of a list that is already in memory (for example a computed matching group). */
     public static <T> Page<T> of(List<T> items, int page, int size) {
         int totalPages = Math.max(1, (int) Math.ceil(items.size() / (double) size));

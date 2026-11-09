@@ -68,13 +68,16 @@ public class AppUserService {
         return userStatusRepository.findByCode(UserStatus.ACTIVE).map(UserStatus::getIdUserStatus).orElse(null);
     }
 
-    /** One page of users whose name or email contains the search text (empty search = every user). */
+    /**
+     * One page of the users whose name contains the first text OR whose email contains the second one
+     * (a blank text is ignored; both blank = every user).
+     */
     @Transactional(readOnly = true)
-    public Page<AppUser> findPage(String search, int page) {
-        String text = search == null ? "" : search.trim();
+    public Page<AppUser> findPage(String name, String email, int page) {
+        String namePattern = PageSupport.containsPattern(name);
+        String emailPattern = PageSupport.containsPattern(email);
         return PageSupport.query(page, LIST_PAGE_SIZE,
-                pageable -> appUserRepository.findByNameContainingIgnoreCaseOrEmailContainingIgnoreCaseOrderByNameAsc(
-                        text, text, pageable));
+                pageable -> appUserRepository.search(namePattern, emailPattern, pageable));
     }
 
     /** One page of the history of a user, newest first. */

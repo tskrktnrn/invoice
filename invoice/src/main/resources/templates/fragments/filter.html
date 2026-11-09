@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  Result count and active filters of a list: click a chip to remove that filter.
+  page     : the Spring Data Page
+  filters  : list of ActiveFilterDto (label + URL of the list without that filter)
+  resetUrl : URL of the list without any filter (the "Clear all" link)
+-->
+<div th:fragment="summary(page, filters, resetUrl)" class="filter-summary">
+    <span class="filter-count">
+        <strong th:text="${page.totalElements}">0</strong>
+        <span th:text="${page.totalElements == 1} ? 'result' : 'results'">results</span>
+    </span>
+
+    <a class="filter-chip" th:each="filter : ${filters}"
+       th:href="@{${filter.removeUrl}}"
+       th:title="|Remove filter ${filter.label}|">
+        <span th:text="${filter.label}">Name: Acme</span>
+        <i class="bi bi-x-lg"></i>
+    </a>
+
+    <a class="filter-clear" th:if="${#lists.size(filters) > 1}" th:href="@{${resetUrl}}">
+        Clear all
+    </a>
+</div>
+
+</body>
+</html>

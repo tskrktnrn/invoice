@@ -32,7 +32,7 @@ public class Client {
     @Column(name = "billing_address", length = 500)
     private String billingAddress;
 
-    @Column(name = "account_number", length = 100)
+    @Column(name = "account_number", nullable = false, length = 100)
     private String accountNumber;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
