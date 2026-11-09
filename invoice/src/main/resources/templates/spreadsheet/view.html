@@ -53,11 +53,11 @@
             <dl class="kv">
                 <div>
                     <dt>Account number</dt>
-                    <dd th:text="${spreadsheet.client != null ? spreadsheet.client.accountNumber : 'Pas encore de client'}">ACC-1001</dd>
+                    <dd th:text="${spreadsheet.client != null ? spreadsheet.client.accountNumber : 'Not Assigned to a Client'}">ACC-1001</dd>
                 </div>
                 <div>
                     <dt>Client</dt>
-                    <dd th:text="${spreadsheet.client != null ? spreadsheet.client.name : 'Pas encore de client'}">Client</dd>
+                    <dd th:text="${spreadsheet.client != null ? spreadsheet.client.name : 'Not Assigned to a Client'}">Client</dd>
                 </div>
                 <div>
                     <dt>Invoice amount</dt>
