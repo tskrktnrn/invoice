@@ -5,8 +5,8 @@ import java.util.Map;
 
 import sa.datamine.invoice.entity.Client;
 import sa.datamine.invoice.entity.Currency;
-import sa.datamine.invoice.entity.Spreadsheet;
-import sa.datamine.invoice.entity.SpreadsheetDetails;
+import sa.datamine.invoice.entity.Payment;
+import sa.datamine.invoice.entity.PaymentDetails;
 
 public final class AuditSnapshot {
     private AuditSnapshot() {}
@@ -25,9 +25,9 @@ public final class AuditSnapshot {
         return Map.of("id", value.getIdCurrency(), "code", value.getCode(), "value", value.getValue());
     }
 
-    public static Map<String, Object> spreadsheet(Spreadsheet value) {
+    public static Map<String, Object> payment(Payment value) {
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("id", value.getIdSpreadsheet());
+        result.put("id", value.getIdPayment());
         result.put("invoiceId", value.getInvoiceId());
         result.put("description", value.getDescription());
         result.put("invoiceAmount", value.getInvoiceAmount());
@@ -37,8 +37,8 @@ public final class AuditSnapshot {
         return result;
     }
 
-    public static Map<String, Object> detail(SpreadsheetDetails value) {
-        return Map.of("id", value.getIdSpreadsheetDetails(), "gpId", value.getGpId(),
+    public static Map<String, Object> detail(PaymentDetails value) {
+        return Map.of("id", value.getIdPaymentDetails(), "gpId", value.getGpId(),
                 "amount", value.getAmount(), "currency", value.getCurrency().getCode());
     }
 }

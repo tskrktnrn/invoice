@@ -17,36 +17,36 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
 @Entity
-@Table(name = "spreadsheet_history")
+@Table(name = "payment_history")
 @Getter
 @Setter
 @NoArgsConstructor
-public class SpreadsheetHistory {
+public class PaymentHistory {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id_spreadsheet_history")
-    private Integer idSpreadsheetHistory;
+    @Column(name = "id_payment_history")
+    private Integer idPaymentHistory;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "spreadsheet_id", nullable = false,
-            foreignKey = @ForeignKey(name = "FK_spreadsheet_history_spreadsheet"))
-    private Spreadsheet spreadsheet;
+    @JoinColumn(name = "payment_id", nullable = false,
+            foreignKey = @ForeignKey(name = "FK_payment_history_payment"))
+    private Payment payment;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "spreadsheet_status_id", nullable = false,
-            foreignKey = @ForeignKey(name = "FK_spreadsheet_history_status"))
-    private SpreadsheetStatus spreadsheetStatus;
+    @JoinColumn(name = "payment_status_id", nullable = false,
+            foreignKey = @ForeignKey(name = "FK_payment_history_status"))
+    private PaymentStatus paymentStatus;
 
     /** Nullable: not every history entry is linked to a GP invoice. */
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "spreadsheet_details_id",
-            foreignKey = @ForeignKey(name = "FK_spreadsheet_history_details"))
-    private SpreadsheetDetails spreadsheetDetails;
+    @JoinColumn(name = "payment_details_id",
+            foreignKey = @ForeignKey(name = "FK_payment_history_details"))
+    private PaymentDetails paymentDetails;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false,
-            foreignKey = @ForeignKey(name = "FK_spreadsheet_history_user"))
+            foreignKey = @ForeignKey(name = "FK_payment_history_user"))
     private AppUser user;
 
     @Column(name = "note", columnDefinition = "NVARCHAR(MAX)")

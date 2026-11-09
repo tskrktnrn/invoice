@@ -12,17 +12,17 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "spreadsheet_status",
-        uniqueConstraints = @UniqueConstraint(name = "UQ_spreadsheet_status_code", columnNames = "code"))
+@Table(name = "payment_status",
+        uniqueConstraints = @UniqueConstraint(name = "UQ_payment_status_code", columnNames = "code"))
 @Getter
 @Setter
 @NoArgsConstructor
-public class SpreadsheetStatus {
+public class PaymentStatus {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id_spreadsheet_status")
-    private Integer idSpreadsheetStatus;
+    @Column(name = "id_payment_status")
+    private Integer idPaymentStatus;
 
     @Column(name = "code", nullable = false, length = 30)
     private String code;

@@ -921,7 +921,7 @@ textarea.form-control {
     color: var(--faint);
 }
 
-/* ---------- Spreadsheet view: key / value list ---------- */
+/* ---------- Payment view: key / value list ---------- */
 
 .kv {
     margin: 0;
@@ -1069,7 +1069,7 @@ textarea.form-control {
     }
 }
 
-/* ---------- Spreadsheet view: top row and pagination ---------- */
+/* ---------- Payment view: top row and pagination ---------- */
 
 .top-grid {
     display: grid;

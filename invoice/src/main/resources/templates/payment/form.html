@@ -16,9 +16,9 @@
             <i class="bi bi-house-door me-1"></i>
             <a th:href="@{/}">Home</a>
             <i class="bi bi-chevron-right mx-2"></i>
-            <a th:href="@{/spreadsheets}">Payments</a>
+            <a th:href="@{/payments}">Payments</a>
             <i class="bi bi-chevron-right mx-2"></i>
-            <span class="text-dark fw-semibold" th:text="${spreadsheet.idSpreadsheet == null} ? 'New' : 'Edit'">New</span>
+            <span class="text-dark fw-semibold" th:text="${payment.idPayment == null} ? 'New' : 'Edit'">New</span>
         </div>
 
         <!-- Form card -->
@@ -30,7 +30,7 @@
                     <i class="bi bi-file-earmark-spreadsheet"></i>
                 </div>
 
-                <h1 th:text="${spreadsheet.idSpreadsheet == null}
+                <h1 th:text="${payment.idPayment == null}
                                 ? 'New payment'
                                 : 'Edit payment'">
                             New payment
@@ -48,12 +48,12 @@
             </div>
 
             <!-- Form -->
-            <form th:action="@{/spreadsheets/save}"
-                  th:object="${spreadsheet}"
+            <form th:action="@{/payments/save}"
+                  th:object="${payment}"
                 method="post"
                 enctype="multipart/form-data">
 
-                <input type="hidden" th:field="*{idSpreadsheet}">
+                <input type="hidden" th:field="*{idPayment}">
 
                 <div class="form-body">
 
@@ -72,7 +72,7 @@
                             <input id="dateAdd"
                                    type="datetime-local"
                                    name="dateAdd"
-                                   th:value="${spreadsheet.dateAddInput}"
+                                   th:value="${payment.dateAddInput}"
                                    class="form-control"
                                    required>
                             <div class="form-text">
@@ -225,15 +225,15 @@
                         <div class="col-12">
                             <label for="attachment" class="form-label">
                                 Attachment
-                                <span class="required" th:if="${spreadsheet.idSpreadsheet == null}">*</span>
-                                <span class="optional-label" th:if="${spreadsheet.idSpreadsheet != null}">Optional</span>
+                                <span class="required" th:if="${payment.idPayment == null}">*</span>
+                                <span class="optional-label" th:if="${payment.idPayment != null}">Optional</span>
                             </label>
 
                             <input type="file"
                                    id="attachment"
                                    name="attachment"
                                    class="form-control"
-                                   th:required="${spreadsheet.idSpreadsheet == null}">
+                                   th:required="${payment.idPayment == null}">
 
                             <div class="form-text">
                                 Upload the document associated with this invoice.
@@ -333,7 +333,7 @@
                 <!-- Actions -->
                 <div class="form-footer">
 
-                    <a th:href="@{/spreadsheets}"
+                    <a th:href="@{/payments}"
                        class="btn btn-light text-decoration-none">
                         <i class="bi bi-x-circle me-2"></i>
                         Cancel

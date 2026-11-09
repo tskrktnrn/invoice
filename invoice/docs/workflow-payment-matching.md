@@ -1,0 +1,151 @@
+# Rapprochement des payments avec les factures GP
+
+Ce document décrit comment un payment (argent reçu de la banque) est rapproché des factures internes GP, et comment son statut évolue.
+
+## 1. Vocabulaire
+
+| Terme | Description |
+|---|---|
+| **Payment** | Information reçue de la banque, liée à une facture client (`invoice_id`, `invoice_amount`). Le montant utilisé pour le rapprochement est le **`received_amount`**. |
+| **Facture GP** | Facture du système interne, identifiée par son `gp_id`, avec son montant et sa devise. |
+| **Ligne GP** (`payment_details`) | Une facture GP rattachée à un payment. |
+| **Historique** (`payment_history`) | Journal des statuts et des notes d'un payment. |
+
+La relation est **un payment pour plusieurs factures GP** :
+- un payment peut avoir plusieurs factures GP ;
+- une facture GP appartient à **un seul** payment. Il n'est pas possible de relier un autre payment.
+
+> La devise est saisie, enregistrée et affichée, mais **aucune règle de calcul ne l'utilise**. Tous les montants sont comparés tels quels.
+
+## 2. Calcul du statut
+
+Le statut ne dépend que du payment ouvert. On compare :
+
+- **Total received** = le `received_amount` du payment ;
+- **Total GP** = la somme des montants de ses factures GP.
+
+| Situation | Statut | Ajouter un GP | Modifier ou supprimer un GP |
+|---|---|---|---|
+| Aucune facture GP | **NOT MATCHED** | oui, si le montant reçu est renseigné | — |
+| Total GP < Total received | **PARTIAL** | oui | oui |
+| Total GP = Total received | **COMPLETED** | non | oui |
+| Total GP > Total received | **NOT RESOLVED** | **non** | **oui, seule option** |
+
+Le statut est **toujours recalculé**, jamais saisi à la main.
+
+```mermaid
+stateDiagram-v2
+    [*] --> NOT_MATCHED : création du payment
+    NOT_MATCHED --> PARTIAL : ajout GP (total < reçu)
+    NOT_MATCHED --> COMPLETED : ajout GP (total = reçu)
+    NOT_MATCHED --> NOT_RESOLVED : ajout GP (total > reçu)
+    PARTIAL --> PARTIAL : ajout GP (total < reçu)
+    PARTIAL --> COMPLETED : ajout GP (total = reçu)
+    PARTIAL --> NOT_RESOLVED : ajout GP (total > reçu)
+    NOT_RESOLVED --> PARTIAL : modification ou suppression (total < reçu)
+    NOT_RESOLVED --> COMPLETED : modification ou suppression (total = reçu)
+    COMPLETED --> PARTIAL : modification ou suppression
+    COMPLETED --> NOT_RESOLVED : modification
+    PARTIAL --> NOT_MATCHED : suppression du dernier GP
+    COMPLETED --> NOT_MATCHED : suppression du dernier GP
+```
+
+## 3. Déroulement
+
+### 3.1 Création d'un payment
+Le payment est créé **sans facture GP**. Son statut est **NOT MATCHED** et une première entrée d'historique est écrite avec la note éventuelle.
+
+### 3.2 Ajouter une facture GP
+Sur la page du payment, le panneau **Add GP invoice** demande le `gp_id`, le montant, la devise et une note facultative.
+
+L'ajout est refusé, avec un message, dans ces cas :
+- le montant reçu du payment n'est pas renseigné ;
+- le payment est déjà **COMPLETED** (tout est rapproché) ;
+- le payment est **NOT RESOLVED** (les GP dépassent le montant reçu) : il faut d'abord modifier ou supprimer un GP ;
+- le `gp_id` **existe déjà** (voir 3.3).
+
+L'ajout est le geste sensible : un GP qui fait dépasser le montant reçu est enregistré, et le payment passe aussitôt en **NOT RESOLVED**. Quand l'ajout n'est pas possible, le panneau n'est pas affiché et la page explique pourquoi.
+
+### 3.3 GP ID déjà utilisé
+Un `gp_id` ne peut appartenir qu'à un seul payment. La comparaison ignore la casse (`s005` et `S005` sont le même GP).
+- Si le GP appartient à **un autre payment** : message « GP invoice S005 is already used by payment INV-002 » avec un lien **Open INV-002** vers sa page.
+- Si le GP est déjà sur **ce** payment : message qui renvoie vers **Edit** dans le tableau des GP.
+
+Une contrainte unique en base (`UX_payment_details_gp_id`) garantit la même règle.
+
+### 3.4 Modifier ou supprimer une facture GP (« U/D »)
+Toujours possible, quel que soit le statut.
+- **Edit** change le montant et la devise de cette ligne.
+- **Delete** (avec confirmation du navigateur) supprime la ligne. Les entrées d'historique rattachées à cette ligne sont supprimées avec elle.
+
+Le statut est recalculé après chaque action. C'est la seule issue d'un payment **NOT RESOLVED**.
+
+### 3.5 Notes et payment
+- Une note peut être ajoutée à tout moment depuis **Add note**.
+- **Modifier** un payment (par exemple son montant reçu) recalcule son statut.
+- **Supprimer** un payment supprime aussi son historique, ses pièces jointes (les lignes en base) et ses GP.
+
+## 4. Règles de l'historique
+
+Une entrée est créée quand il y a :
+1. **une note** ;
+2. **un GP ajouté** (`payment_details_id` renseigné) ;
+3. **un changement de statut**.
+
+L'historique n'est jamais modifié : les anciens statuts restent visibles. Chaque entrée garde la date, le statut, le GP concerné, la note et **l'utilisateur connecté**.
+
+## 5. Exemple
+
+Payment **INV-001**, montant reçu **1 000**.
+
+| # | Action | Total GP | Statut | Ajout possible |
+|---|---|---|---|---|
+| 1 | Création | 0 | NOT MATCHED | oui |
+| 2 | Ajout de S005 = 600 | 600 | PARTIAL (reste 400) | oui |
+| 3 | Ajout de S006 = 700 | 1 300 | **NOT RESOLVED** (dépasse de 300) | **non** |
+| 4 | Edit de S006 : 700 → 400 | 1 000 | COMPLETED | non |
+| 5 | Delete de S005 | 400 | PARTIAL (reste 600) | oui |
+
+## 6. Où le statut apparaît
+
+| Écran | Ce qu'on y voit |
+|---|---|
+| **Page du payment** | Résumé : statut, total reçu, puis *Allocated / Unallocated*, *Over-allocated by* ou *Fully matched* ; tableau des GP (5 par page) ; historique (5 par page) |
+| **Liste des payments** | Colonne statut ; filtre par client, pays, statut et dates ; 10 lignes par page |
+| **Tableau de bord** | Panneau *Matching status* : le nombre de payments par statut. Chaque ligne ouvre la liste filtrée sur ce statut |
+
+## 7. Écrans et routes
+
+| Écran | Route | Rôle |
+|---|---|---|
+| `payment/view.html` | `GET /payments/view/{id}` | Fiche, résumé du rapprochement, GP, panneaux, historique |
+| — | `POST /payments/view/{id}/details` | Ajouter une facture GP |
+| `payment/gp-form.html` | `GET /payments/view/{id}/details/{detailId}/edit` | Formulaire de modification d'un GP |
+| — | `POST /payments/view/{id}/details/{detailId}/update` | Enregistrer la modification |
+| — | `POST /payments/view/{id}/details/{detailId}/delete` | Supprimer un GP |
+| — | `POST /payments/view/{id}/notes` | Ajouter une note |
+
+## 8. Composants techniques
+
+| Composant | Rôle |
+|---|---|
+| `PaymentMatchingService` | Calcul des totaux et du statut ; écriture de l'historique ; pagination du tableau des GP et de l'historique |
+| `PaymentDetailsService` | Ajout, modification et suppression des GP ; règles d'ajout ; unicité du GP ID |
+| `PaymentDetailsController` | Routes `/payments/view/{id}/...` ; message d'erreur avec lien pour un GP déjà utilisé |
+| `PaymentMatchingDto` | Totaux, statut, indicateurs `canAddGp()` et `isOverAllocated()`, couleur de chaque GP |
+| `GpAlreadyUsedException` | Porte le payment qui utilise déjà le GP, pour construire le lien |
+| `fragments/matching.html` | Tuiles du résumé, badge de statut, puce colorée du GP ID |
+
+## 9. Scripts de base de données (`database/`)
+
+| Fichier | Rôle |
+|---|---|
+| `init.sql` | Crée la base `invoice_db`, le login et l'utilisateur `invoice_app` avec leurs droits (à lancer une fois, en administrateur) |
+| `table.sql` | Schéma complet, données de référence (devises USD et ZAR, statuts, pays) et données de démonstration |
+| `reset.sql` | Supprime tous les payments et leurs données liées (historique, pièces jointes, GP). **Base de développement uniquement** |
+| `006-migration_unique_gp_id.sql` | Pour une base existante : crée le statut NOT RESOLVED et l'index unique sur le GP ID |
+| `000` à `005` | Anciennes étapes de création et de migration, remplacées par `table.sql` pour une base neuve |
+
+## 10. Prérequis
+
+La table `payment_status` doit contenir les quatre statuts `NOT MATCHED`, `PARTIAL`, `NOT RESOLVED` et `COMPLETED`. Sinon le calcul du statut échoue.

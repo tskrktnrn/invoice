@@ -147,7 +147,7 @@
   };
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   // Modules are stored with their technical names; they are shown with the names used on the screens.
-  const MODULE_LABELS = {Spreadsheet: 'Payment', SpreadsheetDetails: 'GP invoice', SpreadsheetHistory: 'Payment history'};
+  const MODULE_LABELS = {PaymentDetails: 'GP invoice', PaymentHistory: 'Payment history'};
   const moduleLabel = code => MODULE_LABELS[code] || code;
   document.querySelectorAll('#entity option').forEach(option => { if (option.value) option.textContent = moduleLabel(option.value); });
   async function load(page = 0) {

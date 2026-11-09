@@ -8,9 +8,9 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.multipart.MultipartFile;
 
 @Data
-public class SpreadsheetFormDto {
+public class PaymentFormDto {
 
-    private Integer idSpreadsheet;
+    private Integer idPayment;
 
     /** Minute precision, the format of a datetime-local input: it shows the stored value (edit) and the default (new). */
     @DateTimeFormat(pattern = "yyyy-MM-dd'T'HH:mm")

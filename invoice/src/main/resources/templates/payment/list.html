@@ -35,7 +35,7 @@
                 </p>
             </div>
 
-            <a th:href="@{/spreadsheets/new}" class="btn btn-new">
+            <a th:href="@{/payments/new}" class="btn btn-new">
                 <i class="bi bi-plus-lg me-2"></i>
                 New payment
             </a>
@@ -56,7 +56,7 @@
 
             </div>
 
-            <form class="filter-form" method="get" th:action="@{/spreadsheets}">
+            <form class="filter-form" method="get" th:action="@{/payments}">
 
                 <!-- Row 1: Clients (account number - name) | Countries | Status -->
                 <div class="filter-row">
@@ -118,7 +118,7 @@
                             <i class="bi bi-funnel me-1"></i>
                             Filter
                         </button>
-                        <a class="reset-button" th:href="@{/spreadsheets}">
+                        <a class="reset-button" th:href="@{/payments}">
                             Reset
                         </a>
                     </div>
@@ -126,12 +126,12 @@
             </form>
 
             <!-- Result count and active filters: click a chip to remove that filter -->
-            <div th:replace="~{fragments/filter :: summary(${page}, ${activeFilters}, '/spreadsheets')}"></div>
+            <div th:replace="~{fragments/filter :: summary(${page}, ${activeFilters}, '/payments')}"></div>
 
             <!-- Table -->
             <div class="table-responsive">
 
-                <table class="table" id="spreadsheetsTable">
+                <table class="table" id="paymentsTable">
 
                     <thead>
                     <tr>
@@ -150,13 +150,13 @@
 
                     <tbody>
 
-                    <tr th:each="s : ${spreadsheets}"
-                        class="spreadsheet-row">
+                    <tr th:each="s : ${payments}"
+                        class="payment-row">
 
                         <!-- Invoice -->
                         <td>
                             <a class="invoice-number"
-                               th:href="@{/spreadsheets/view/{id}(id=${s.idSpreadsheet})}"
+                               th:href="@{/payments/view/{id}(id=${s.idPayment})}"
                                title="View payment"
                                   th:text="${s.invoiceId}">
                                 INV-001
@@ -231,12 +231,12 @@
 
                         <!-- Status -->
                         <td>
-                            <span th:if="${latestHistoryBySpreadsheet[s.idSpreadsheet] != null}"
+                            <span th:if="${latestHistoryByPayment[s.idPayment] != null}"
                                   class="status-badge"
-                                  th:text="${latestHistoryBySpreadsheet[s.idSpreadsheet].spreadsheetStatus.value}">
+                                  th:text="${latestHistoryByPayment[s.idPayment].paymentStatus.value}">
                                 Partial
                             </span>
-                            <span th:if="${latestHistoryBySpreadsheet[s.idSpreadsheet] == null}"
+                            <span th:if="${latestHistoryByPayment[s.idPayment] == null}"
                                   class="text-secondary">
                                 Not available
                             </span>
@@ -245,20 +245,20 @@
                         <!-- Attachments -->
                         <td>
                             <div class="attachment-list"
-                                 th:if="${attachmentsBySpreadsheet[s.idSpreadsheet] != null
-                                          and !#lists.isEmpty(attachmentsBySpreadsheet[s.idSpreadsheet])}">
-                                <a th:each="attachment : ${attachmentsBySpreadsheet[s.idSpreadsheet]}"
+                                 th:if="${attachmentsByPayment[s.idPayment] != null
+                                          and !#lists.isEmpty(attachmentsByPayment[s.idPayment])}">
+                                <a th:each="attachment : ${attachmentsByPayment[s.idPayment]}"
                                    class="attachment-link"
                                    target="_blank"
                                    rel="noopener"
-                                   th:href="@{/spreadsheets/attachments/{id}(id=${attachment.idSpreadsheetAttachments})}"
+                                   th:href="@{/payments/attachments/{id}(id=${attachment.idPaymentAttachments})}"
                                    th:title="${attachment.name}">
                                     <i class="bi bi-paperclip me-1"></i>
                                     <span th:text="${attachment.name}">invoice.pdf</span>
                                 </a>
                             </div>
-                            <span th:if="${attachmentsBySpreadsheet[s.idSpreadsheet] == null
-                                          or #lists.isEmpty(attachmentsBySpreadsheet[s.idSpreadsheet])}"
+                            <span th:if="${attachmentsByPayment[s.idPayment] == null
+                                          or #lists.isEmpty(attachmentsByPayment[s.idPayment])}"
                                   class="text-secondary">
                                 None
                             </span>
@@ -269,14 +269,14 @@
                         <td>
                             <div class="action-buttons">
 
-                                <a th:href="@{/spreadsheets/edit/{id}(id=${s.idSpreadsheet})}"
+                                <a th:href="@{/payments/edit/{id}(id=${s.idPayment})}"
                                    class="btn-action btn-edit"
                                    title="Edit payment">
                                     <i class="bi bi-pencil-square"></i>
                                     Edit
                                 </a>
 
-                                <form th:action="@{/spreadsheets/delete/{id}(id=${s.idSpreadsheet})}"
+                                <form th:action="@{/payments/delete/{id}(id=${s.idPayment})}"
                                       method="post"
                                       th:attr="data-confirm=|Delete payment ${s.invoiceId}? Its GP invoices, history and attachments are deleted too.|">
                                     <button type="submit" class="btn-action btn-delete" title="Delete payment">
@@ -291,7 +291,7 @@
                     </tr>
 
                     <!-- Empty list -->
-                    <tr th:if="${#lists.isEmpty(spreadsheets)}">
+                    <tr th:if="${#lists.isEmpty(payments)}">
                         <td colspan="10" class="empty-state">
 
                             <div class="empty-icon">
@@ -304,7 +304,7 @@
                                 Create the first payment.
                             </p>
 
-                            <a th:href="@{/spreadsheets/new}"
+                            <a th:href="@{/payments/new}"
                                class="btn btn-new">
                                 <i class="bi bi-plus-lg me-2"></i>
                                 New payment
