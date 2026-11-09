@@ -62,19 +62,21 @@
                 <div>
                     <dt>Invoice amount</dt>
                     <dd>
-                        <span class="amount" th:text="${spreadsheet.invoiceAmount}">1500.00</span>
-                        <span class="currency-badge" th:text="${spreadsheet.invoiceCurrency.code}">USD</span>
+                        <div class="money">
+                            <span class="amount" th:text="${spreadsheet.invoiceAmount}">1500.00</span>
+                            <span class="currency-badge" th:text="${spreadsheet.invoiceCurrency.code}">USD</span>
+                        </div>
                     </dd>
                 </div>
                 <div>
                     <dt>Received amount</dt>
                     <dd>
-                        <th:block th:if="${spreadsheet.receivedAmount != null}">
+                        <div class="money" th:if="${spreadsheet.receivedAmount != null}">
                             <span class="received-amount" th:text="${spreadsheet.receivedAmount}">1000.00</span>
                             <span th:if="${spreadsheet.receivedCurrency != null}"
                                   class="currency-badge"
                                   th:text="${spreadsheet.receivedCurrency.code}">USD</span>
-                        </th:block>
+                        </div>
                         <span th:if="${spreadsheet.receivedAmount == null}" class="no-description">Not provided</span>
                     </dd>
                 </div>
@@ -141,9 +143,11 @@
                         <span th:replace="~{fragments/matching :: gpChip(${detail.gpId}, ${matching.colorClass(detail.gpId)})}"></span>
                     </td>
                     <td class="num">
-                        <span class="amount"
-                              th:text="${#numbers.formatDecimal(detail.amount, 1, 'COMMA', 2, 'POINT')}">1,000.00</span>
-                        <span class="currency-badge" th:text="${detail.currency.code}">USD</span>
+                        <div class="money">
+                            <span class="amount"
+                                  th:text="${#numbers.formatDecimal(detail.amount, 1, 'COMMA', 2, 'POINT')}">1,000.00</span>
+                            <span class="currency-badge" th:text="${detail.currency.code}">USD</span>
+                        </div>
                     </td>
                     <td th:text="${#temporals.format(detail.dateAdd, 'yyyy-MM-dd HH:mm')}">2026-01-01 00:00</td>
                     <td>

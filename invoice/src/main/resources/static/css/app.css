@@ -478,8 +478,18 @@ a:hover {
     font-variant-numeric: tabular-nums;
 }
 
-.currency-badge {
-    margin-left: 4px;
+/* Amount + currency: one flex box, centred on the same line, pushed to the right edge of its cell,
+   with the same gap and badges of the same width everywhere, so amounts end at the same place. */
+.money {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.money .currency-badge {
+    min-width: 3.25rem;
+    text-align: center;
 }
 
 .received-amount {

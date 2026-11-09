@@ -206,31 +206,23 @@
 
                         <!-- Invoice amount -->
                         <td class="num">
-                            <span class="amount"
-                                  th:text="${s.invoiceAmount}">
-                                1500.00
-                            </span>
-
-                            <span class="currency-badge"
-                                    th:text="${s.invoiceCurrency != null ? s.invoiceCurrency.code : ''}">
-                                USD
-                            </span>
+                            <div class="money">
+                                <span class="amount"
+                                      th:text="${s.invoiceAmount}">1500.00</span>
+                                <span class="currency-badge"
+                                      th:text="${s.invoiceCurrency != null ? s.invoiceCurrency.code : ''}">USD</span>
+                            </div>
                         </td>
 
                         <!-- Received amount -->
                         <td class="num">
-                            <th:block th:if="${s.receivedAmount != null}">
+                            <div class="money" th:if="${s.receivedAmount != null}">
                                 <span class="received-amount"
-                                      th:text="${s.receivedAmount}">
-                                    1000.00
-                                </span>
-
+                                      th:text="${s.receivedAmount}">1000.00</span>
                                 <span th:if="${s.receivedCurrency != null}"
                                       class="currency-badge"
-                                      th:text="${s.receivedCurrency.code}">
-                                    USD
-                                </span>
-                            </th:block>
+                                      th:text="${s.receivedCurrency.code}">USD</span>
+                            </div>
 
                             <span th:if="${s.receivedAmount == null}"
                                   class="text-secondary">
