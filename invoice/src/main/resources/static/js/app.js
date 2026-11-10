@@ -86,3 +86,14 @@ document.addEventListener("submit", function (event) {
         });
     });
 })();
+
+/*
+ * File chooser of the import page: the label shows the name of the chosen file.
+ */
+document.addEventListener("change", function (event) {
+    const input = event.target.closest(".import-file input[type=file]");
+    const label = input && input.parentElement.querySelector("[data-file-name]");
+    if (label && input.files.length > 0) {
+        label.textContent = input.files[0].name;
+    }
+});

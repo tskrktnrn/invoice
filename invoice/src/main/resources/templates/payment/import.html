@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('Import payments')}"></head>
+<body>
+<nav th:replace="~{fragments/navbar :: nav}"></nav>
+
+<main class="page-container">
+
+    <div class="breadcrumb-custom">
+        <i class="bi bi-house-door me-1"></i>
+        <a th:href="@{/}">Home</a>
+        <i class="bi bi-chevron-right mx-2"></i>
+        <a th:href="@{/payments}">Payments</a>
+        <i class="bi bi-chevron-right mx-2"></i>
+        <span class="text-dark fw-semibold">Import</span>
+    </div>
+
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">
+                <span class="title-icon"><i class="bi bi-upload"></i></span>
+                Import payments
+            </h1>
+            <p class="page-description">
+                Create payments from a bank file (CSV or Excel): preview the rows, then import them.
+            </p>
+        </div>
+        <a th:href="@{/payments}" class="btn btn-light">
+            <i class="bi bi-arrow-left me-2"></i>Back
+        </a>
+    </div>
+
+    <div th:if="${error}" class="alert alert-danger">
+        <i class="bi bi-exclamation-circle me-2"></i><span th:text="${error}">Error</span>
+    </div>
+
+    <!-- 1. File: nothing is saved by the preview -->
+    <section class="content-card">
+        <div class="card-toolbar">
+            <h2><i class="bi bi-file-earmark-arrow-up"></i>Choose the file</h2>
+        </div>
+        <form class="import-upload" th:action="@{/payments/import/preview}" method="post"
+              enctype="multipart/form-data">
+            <label class="import-file">
+                <i class="bi bi-paperclip"></i>
+                <span data-file-name>Choose a CSV or Excel file</span>
+                <input type="file" name="file" accept=".csv,.xls,.xlsx" required aria-label="CSV or Excel file">
+            </label>
+            <button type="submit" class="btn btn-import">
+                <i class="bi bi-eye me-2"></i>Preview
+            </button>
+            <!-- Same as the Import button under the preview (form="import-form"): no need to scroll down -->
+            <button th:if="${preview != null and preview.imported > 0}" type="submit" form="import-form"
+                    class="btn btn-primary">
+                <i class="bi bi-check-lg me-2"></i>Import
+            </button>
+            <span class="form-text">.csv, .xls or .xlsx, 20 MB maximum. Nothing is saved before Import.</span>
+        </form>
+    </section>
+
+    <!-- 3. Preview of the rows that will be imported -->
+    <section class="content-card" th:if="${preview != null}">
+        <div class="card-toolbar">
+            <h2>
+                Preview
+                <span class="record-count" th:text="${preview.imported}">0</span>
+            </h2>
+        </div>
+        <p class="import-summary">
+            <strong th:text="${preview.fileName}">bank.csv</strong>
+            (<span th:text="${preview.format}">Standard CSV</span>):
+            <span th:text="|${preview.rowsRead} row${preview.rowsRead == 1 ? '' : 's'} read|">3 rows read</span>,
+            <strong th:text="|${preview.imported} payment${preview.imported == 1 ? '' : 's'} to import|">2 payments to import</strong>,
+            <span th:text="|${preview.ignored} row${preview.ignored == 1 ? '' : 's'} ignored|">1 row ignored</span>
+            (no date, or no credit amount in an HSBC file).
+        </p>
+
+        <!-- The rows of the file as they are, with its own column names; the ignored rows are greyed -->
+        <div class="table-responsive" th:if="${preview.rowsRead > 0}">
+            <table class="table table-compact">
+                <thead>
+                <tr>
+                    <th>#</th>
+                    <th th:each="header : ${preview.headers}" th:text="${header}">Date</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="values, row : ${preview.rows}"
+                    th:classappend="${preview.ignoredRows.contains(row.index) ? 'import-ignored' : ''}">
+                    <td class="client-id" th:text="${row.count}">1</td>
+                    <td th:each="value : ${values}">
+                        <span th:if="${#strings.length(value) > 40}" class="description-text"
+                              th:text="${#strings.abbreviate(value, 40)}" th:title="${value}">Long text</span>
+                        <span th:unless="${#strings.length(value) > 40}" th:text="${value}">Value</span>
+                    </td>
+                    <td>
+                        <span th:if="${preview.ignoredRows.contains(row.index)}" class="status-badge">Ignored</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="form-footer">
+            <a th:href="@{/payments/import}" class="btn btn-light">Cancel</a>
+            <form th:if="${preview.imported > 0}" id="import-form" th:action="@{/payments/import}" method="post"
+                  class="m-0">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-check-lg me-2"></i>
+                    <span th:text="|Import ${preview.imported} payment${preview.imported == 1 ? '' : 's'}|">Import 2 payments</span>
+                </button>
+            </form>
+        </div>
+    </section>
+
+    <!-- 2. What the file must contain and where each column goes -->
+    <section class="content-card">
+        <div class="card-toolbar">
+            <h2><i class="bi bi-table"></i>Expected columns</h2>
+        </div>
+        <div class="import-help">
+            <p>
+                The first row is the header. Its names decide the layout: an HSBC file is recognised by its header,
+                every other file is read as a standard file. A row with an invalid date or amount stops the import
+                and its number is given; nothing is saved then.
+            </p>
+
+            <h3>Standard file (CSV, or Excel from the second sheet on: the first sheet is not read)</h3>
+            <div class="table-responsive">
+                <table class="table table-compact">
+                    <thead>
+                    <tr><th>Column</th><th>Header</th><th>Required</th><th>Format</th><th>Saved in</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr><td>A</td><td>Date</td><td>Yes</td><td>M/d/yyyy or M/d/yy (11/3/2026)</td><td>Created</td></tr>
+                    <tr><td>B</td><td>Amount</td><td>Yes</td><td>1250.50, 1,250.50 or 1.250,50</td><td>Invoiced amount and Amount received</td></tr>
+                    <tr><td>C</td><td>DESCRIPTION</td><td>No</td><td>Text</td><td>Description</td></tr>
+                    <tr><td>D</td><td>REFERENCE</td><td>No</td><td>Text</td><td>Invoice (generated when empty)</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="form-text">Currency: ZAR. Rows without a date are ignored.</p>
+
+            <h3>HSBC file (CSV, or Excel with one sheet)</h3>
+            <div class="table-responsive">
+                <table class="table table-compact">
+                    <thead>
+                    <tr><th>Column</th><th>Header</th><th>Required</th><th>Format</th><th>Saved in</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr><td>A</td><td>Credit Amount</td><td>Yes</td><td>1250.50, 1,250.50 or 1.250,50</td><td>Invoiced amount and Amount received</td></tr>
+                    <tr><td>B</td><td>Debit Amount</td><td>No</td><td>-</td><td>Not imported</td></tr>
+                    <tr><td>C</td><td>Post Date</td><td>Yes</td><td>dd/MM/yyyy (03/11/2026)</td><td>Created</td></tr>
+                    <tr><td>D</td><td>Narrative</td><td>No</td><td>Text</td><td>Description</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="form-text">Currency: USD. The invoice identifier is generated. Rows without a credit amount are ignored.</p>
+
+            <p class="form-text">In both layouts the client is not assigned: choose it afterwards with Edit payment.</p>
+        </div>
+    </section>
+</main>
+</body>
+</html>

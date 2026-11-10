@@ -8,12 +8,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
-import org.apache.poi.openxml4j.exceptions.InvalidFormatException;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -29,11 +29,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.ActiveFilterDto;
 import sa.datamine.invoice.dto.PaymentDetailsFormDto;
 import sa.datamine.invoice.dto.PaymentFormDto;
+import sa.datamine.invoice.dto.PaymentImportDto;
 import sa.datamine.invoice.dto.PaymentMatchingDto;
 import sa.datamine.invoice.entity.Client;
 import sa.datamine.invoice.entity.Country;
@@ -258,17 +261,81 @@ public class PaymentController {
         }
     }
 
-    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public String importCsv(@RequestParam("file") MultipartFile file) throws IOException {
-        csvImportService.loadCsv(file);
-        return "redirect:/payments";
+    /** Session keys of the file waiting between its preview and its import. */
+    private static final String IMPORT_FILE = "paymentImportFile";
+    private static final String IMPORT_NAME = "paymentImportName";
+
+    /** Import page: choose a CSV or Excel file. Opening it forgets a file previewed earlier. */
+    @GetMapping("/import")
+    public String importPage(HttpSession session) {
+        session.removeAttribute(IMPORT_FILE);
+        session.removeAttribute(IMPORT_NAME);
+        return "payment/import";
     }
 
-    @PostMapping(value = "/import-excel", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-        public String importExcel(@RequestParam("file") MultipartFile file)
-            throws IOException, InvalidFormatException {
-        csvImportService.loadExcel(file);
-        return "redirect:/payments";
+    /** Reads the chosen file without saving and shows the rows it gives; the file waits in the session. */
+    @PostMapping(value = "/import/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public String previewImport(@RequestParam("file") MultipartFile file, HttpSession session, Model model) {
+        try {
+            byte[] content = file.getBytes();
+            model.addAttribute("preview", csvImportService.preview(file.getOriginalFilename(), content));
+            session.setAttribute(IMPORT_FILE, content);
+            session.setAttribute(IMPORT_NAME, file.getOriginalFilename());
+        } catch (IOException | RuntimeException exception) {
+            session.removeAttribute(IMPORT_FILE);
+            session.removeAttribute(IMPORT_NAME);
+            model.addAttribute("error", importError(exception));
+        }
+        return "payment/import";
+    }
+
+    /** Saves the payments of the previewed file, writes the audit log and says how many rows were taken. */
+    @PostMapping("/import")
+    public String importPayments(HttpSession session, RedirectAttributes redirectAttributes) {
+        byte[] content = (byte[]) session.getAttribute(IMPORT_FILE);
+        String name = (String) session.getAttribute(IMPORT_NAME);
+        if (content == null) {
+            redirectAttributes.addFlashAttribute("error", "Choose a file and preview it before importing");
+            return "redirect:/payments/import";
+        }
+        try {
+            PaymentImportDto result = csvImportService.importFile(name, content);
+            session.removeAttribute(IMPORT_FILE);
+            session.removeAttribute(IMPORT_NAME);
+            auditService.record("IMPORT", "Payment", null, "Payments imported", null, importSummary(result),
+                    "SUCCESS", null);
+            redirectAttributes.addFlashAttribute("success", "Import done: " + count(result.getRowsRead(), "row")
+                    + " read, " + count(result.getImported(), "payment") + " imported, "
+                    + count(result.getIgnored(), "row") + " ignored");
+            return "redirect:/payments";
+        } catch (IOException | RuntimeException exception) {
+            auditService.record("IMPORT", "Payment", null, "Payment import failed", null,
+                    Map.of("file", String.valueOf(name)), "FAILURE", Map.of("error", importError(exception)));
+            redirectAttributes.addFlashAttribute("error", importError(exception));
+            return "redirect:/payments/import";
+        }
+    }
+
+    private static String count(int number, String word) {
+        return number + " " + word + (number == 1 ? "" : "s");
+    }
+
+    private static Map<String, Object> importSummary(PaymentImportDto result) {
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("file", result.getFileName());
+        summary.put("format", result.getFormat());
+        summary.put("rowsRead", result.getRowsRead());
+        summary.put("imported", result.getImported());
+        summary.put("ignored", result.getIgnored());
+        return summary;
+    }
+
+    /** Message of a file that cannot be read (a message of the service, or the reason given by the reader). */
+    private static String importError(Exception exception) {
+        String message = exception.getMessage();
+        return exception instanceof IOException || message == null || message.isBlank()
+                ? "The file cannot be read: check that it is a valid CSV or Excel file"
+                : message;
     }
 
     /** POST (with the CSRF token), not GET: deleting a payment is not a link that can be followed by accident. */

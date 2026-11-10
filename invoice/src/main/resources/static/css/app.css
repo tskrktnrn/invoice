@@ -253,26 +253,14 @@ a:hover {
     color: var(--ink);
 }
 
-.import-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-.import-form {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0;
-}
-
+/* Import page: file chooser (the input is hidden, its label is the button), summary and column help. */
 .import-file {
     display: inline-flex;
+    position: relative;
     align-items: center;
     gap: 7px;
     min-height: 38px;
-    max-width: 175px;
+    max-width: 320px;
     padding: 7px 11px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -302,6 +290,36 @@ a:hover {
     width: 1px;
     height: 1px;
     opacity: 0;
+}
+
+.import-upload {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 16px 20px;
+}
+
+.import-summary {
+    margin: 0;
+    padding: 14px 20px;
+    font-size: 0.88rem;
+}
+
+.import-help {
+    padding: 16px 20px;
+    font-size: 0.88rem;
+}
+
+.import-help h3 {
+    margin: 18px 0 8px;
+    font-size: 0.92rem;
+    font-weight: 600;
+}
+
+/* A row of the file that the import ignores (no date, or no credit amount in an HSBC file). */
+.import-ignored td {
+    color: var(--muted);
 }
 
 .btn-import {
@@ -1083,20 +1101,6 @@ textarea.form-control {
 
     .page-header .btn {
         width: 100%;
-    }
-
-    .import-actions,
-    .import-form {
-        width: 100%;
-    }
-
-    .import-file {
-        flex: 1;
-        max-width: none;
-    }
-
-    .import-form .btn-import {
-        width: auto;
     }
 
     .card-toolbar {

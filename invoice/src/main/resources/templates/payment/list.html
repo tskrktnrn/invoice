@@ -35,41 +35,24 @@
                 </p>
             </div>
 
-            <a th:href="@{/payments/new}" class="btn btn-new">
-                <i class="bi bi-plus-lg me-2"></i>
-                New payment
-            </a>
-
-            <div class="import-actions" aria-label="Import payments">
-                <form th:action="@{/payments/import}" method="post"
-                      enctype="multipart/form-data" class="import-form">
-                    <label class="import-file">
-                        <i class="bi bi-filetype-csv"></i>
-                        <span>Choose CSV</span>
-                        <input type="file" name="file" accept=".csv,text/csv" required
-                               aria-label="CSV file">
-                    </label>
-                    <button type="submit" class="btn btn-import">
-                        <i class="bi bi-upload me-1"></i>
-                        Import CSV
-                    </button>
-                </form>
-
-                <form th:action="@{/payments/import-excel}" method="post"
-                      enctype="multipart/form-data" class="import-form">
-                    <label class="import-file">
-                        <i class="bi bi-file-earmark-spreadsheet"></i>
-                        <span>Choose Excel</span>
-                        <input type="file" name="file" accept=".xls,.xlsx" required
-                               aria-label="Excel file">
-                    </label>
-                    <button type="submit" class="btn btn-import">
-                        <i class="bi bi-upload me-1"></i>
-                        Import Excel
-                    </button>
-                </form>
+            <div class="header-actions">
+                <a th:href="@{/payments/import}" class="btn btn-import">
+                    <i class="bi bi-upload me-2"></i>
+                    Import
+                </a>
+                <a th:href="@{/payments/new}" class="btn btn-new">
+                    <i class="bi bi-plus-lg me-2"></i>
+                    New payment
+                </a>
             </div>
 
+        </div>
+
+        <div th:if="${success}" class="alert alert-success">
+            <i class="bi bi-check-circle me-2"></i><span th:text="${success}">Success</span>
+        </div>
+        <div th:if="${error}" class="alert alert-danger">
+            <i class="bi bi-exclamation-circle me-2"></i><span th:text="${error}">Error</span>
         </div>
 
         <!-- Payment list -->
