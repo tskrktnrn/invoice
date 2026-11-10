@@ -150,7 +150,7 @@ BEGIN
     CREATE TABLE dbo.payment (
         id_payment       INT IDENTITY(1,1) NOT NULL,
         date_add             DATETIME2(0)      NOT NULL,  -- entered by the user, no default
-        client_id            INT               NOT NULL,
+        client_id            INT               NULL,      -- NULL for an imported payment until a client is selected
         description          NVARCHAR(500)     NULL,
         invoice_id           NVARCHAR(50)      NOT NULL,  -- invoice identifier (not a foreign key)
         invoice_amount       DECIMAL(18,2)     NOT NULL,

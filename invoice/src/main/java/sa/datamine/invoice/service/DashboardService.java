@@ -45,11 +45,14 @@ public class DashboardService {
             invoicedTotal = invoicedTotal.add(valueOrZero(payment.getInvoiceAmount()));
             receivedTotal = receivedTotal.add(valueOrZero(payment.getReceivedAmount()));
 
-            ClientAccumulator client = clients.computeIfAbsent(
-                    payment.getClient().getIdClient(),
-                    key -> new ClientAccumulator(payment.getClient().getName()));
-            client.invoiceCount++;
-            client.invoicedTotal = client.invoicedTotal.add(valueOrZero(payment.getInvoiceAmount()));
+            // An imported payment has no client until one is selected.
+            if (payment.getClient() != null) {
+                ClientAccumulator client = clients.computeIfAbsent(
+                        payment.getClient().getIdClient(),
+                        key -> new ClientAccumulator(payment.getClient().getName()));
+                client.invoiceCount++;
+                client.invoicedTotal = client.invoicedTotal.add(valueOrZero(payment.getInvoiceAmount()));
+            }
 
             PaymentMatchingDto group = matchingService.loadGroup(payment.getIdPayment());
             groups.putIfAbsent(groupKey(group), group);

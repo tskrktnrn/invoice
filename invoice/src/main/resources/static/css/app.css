@@ -253,6 +253,71 @@ a:hover {
     color: var(--ink);
 }
 
+.import-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.import-form {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+}
+
+.import-file {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 38px;
+    max-width: 175px;
+    padding: 7px 11px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    overflow: hidden;
+}
+
+.import-file:hover,
+.import-file:focus-within {
+    border-color: var(--accent);
+    color: var(--accent-hover);
+    background: var(--surface-alt);
+}
+
+.import-file span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.import-file input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.btn-import {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--ink);
+    white-space: nowrap;
+}
+
+.btn-import:hover,
+.btn-import:focus {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+
 /* ---------- Cards ---------- */
 
 .content-card,
@@ -1018,6 +1083,20 @@ textarea.form-control {
 
     .page-header .btn {
         width: 100%;
+    }
+
+    .import-actions,
+    .import-form {
+        width: 100%;
+    }
+
+    .import-file {
+        flex: 1;
+        max-width: none;
+    }
+
+    .import-form .btn-import {
+        width: auto;
     }
 
     .card-toolbar {

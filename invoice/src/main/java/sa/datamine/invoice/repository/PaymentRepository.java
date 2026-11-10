@@ -37,15 +37,15 @@ public interface PaymentRepository extends JpaRepository<Payment, Integer> {
 
     @Query(value = """
             select s from Payment s
-            join fetch s.client c
-            join fetch c.country co
+            left join fetch s.client c
+            left join fetch c.country co
             join fetch s.invoiceCurrency
             left join fetch s.receivedCurrency
             """ + SEARCH_FILTER + " order by s.dateAdd desc, s.idPayment desc",
            countQuery = """
             select count(s) from Payment s
-            join s.client c
-            join c.country co
+            left join s.client c
+            left join c.country co
             """ + SEARCH_FILTER)
     Page<Payment> search(
             @Param("filterClients") boolean filterClients,

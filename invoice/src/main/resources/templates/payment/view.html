@@ -53,11 +53,12 @@
             <dl class="kv">
                 <div>
                     <dt>Account number</dt>
-                    <dd th:text="${payment.client.accountNumber != null ? payment.client.accountNumber : 'Not provided'}">CID001</dd>
+                    <dd th:text="${payment.client == null ? 'Not Assigned to a Client'
+                            : (payment.client.accountNumber != null ? payment.client.accountNumber : 'Not provided')}">CID001</dd>
                 </div>
                 <div>
                     <dt>Client</dt>
-                    <dd th:text="${payment.client.name}">Client</dd>
+                    <dd th:text="${payment.client != null ? payment.client.name : 'Not Assigned to a Client'}">Client</dd>
                 </div>
                 <div>
                     <dt>Invoice amount</dt>

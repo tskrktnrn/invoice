@@ -31,8 +31,9 @@ public class Payment {
         @Column(name = "date_add", nullable = false)
         private LocalDateTime dateAdd;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "client_id", nullable = false,
+    /** Null for an imported payment until a client is selected. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "client_id",
             foreignKey = @ForeignKey(name = "FK_payment_client"))
     private Client client;
 

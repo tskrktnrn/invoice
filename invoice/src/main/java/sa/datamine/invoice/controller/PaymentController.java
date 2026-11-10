@@ -13,6 +13,7 @@ import java.util.Map;
 
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
+import org.apache.poi.openxml4j.exceptions.InvalidFormatException;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.multipart.MultipartFile;
 
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.ActiveFilterDto;
@@ -44,6 +46,7 @@ import sa.datamine.invoice.service.ClientService;
 import sa.datamine.invoice.service.CurrencyService;
 import sa.datamine.invoice.service.PaymentMatchingService;
 import sa.datamine.invoice.service.PaymentService;
+import sa.datamine.invoice.service.PaymentCsvImportService;
 
 /** Payment list (with filters), form, view page, attachments and deletion. Every change is written to the audit log. */
 @Controller
@@ -56,6 +59,7 @@ public class PaymentController {
     private final CurrencyService currencyService;
     private final PaymentMatchingService matchingService;
     private final AuditService auditService;
+    private final PaymentCsvImportService csvImportService;
 
     @GetMapping
     public String list(
@@ -254,6 +258,19 @@ public class PaymentController {
         }
     }
 
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public String importCsv(@RequestParam("file") MultipartFile file) throws IOException {
+        csvImportService.loadCsv(file);
+        return "redirect:/payments";
+    }
+
+    @PostMapping(value = "/import-excel", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+        public String importExcel(@RequestParam("file") MultipartFile file)
+            throws IOException, InvalidFormatException {
+        csvImportService.loadExcel(file);
+        return "redirect:/payments";
+    }
+
     /** POST (with the CSRF token), not GET: deleting a payment is not a link that can be followed by accident. */
     @PostMapping("/delete/{id}")
     public String delete(
@@ -269,7 +286,9 @@ public class PaymentController {
         PaymentFormDto form = new PaymentFormDto();
         form.setIdPayment(payment.getIdPayment());
         form.setDateAdd(payment.getDateAdd());
-        form.setClientId(payment.getClient().getIdClient());
+        if (payment.getClient() != null) {
+            form.setClientId(payment.getClient().getIdClient());
+        }
         form.setDescription(payment.getDescription());
         form.setInvoiceId(payment.getInvoiceId());
         form.setInvoiceAmount(payment.getInvoiceAmount());
