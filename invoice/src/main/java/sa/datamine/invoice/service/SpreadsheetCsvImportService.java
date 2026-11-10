@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -40,9 +41,11 @@ import sa.datamine.invoice.repository.SpreadsheetRepository;
 @RequiredArgsConstructor
 public class SpreadsheetCsvImportService {
 
-    private static final int DEFAULT_CURRENCY_ID = 2;
+    private static final int STANDARD_CURRENCY_ID = 2;
+    private static final int HSBC_CURRENCY_ID = 1;
     private static final DateTimeFormatter CSV_DATE_FORMAT = DateTimeFormatter.ofPattern("M/d/uuuu");
     private static final DateTimeFormatter SHORT_CSV_DATE_FORMAT = DateTimeFormatter.ofPattern("M/d/uu");
+    private static final DateTimeFormatter HSBC_DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/uuuu");
 
     private final SpreadsheetRepository spreadsheetRepository;
     private final CurrencyRepository currencyRepository;
@@ -92,7 +95,7 @@ public class SpreadsheetCsvImportService {
     }
 
     public Spreadsheet transformRow(String row) {
-        return transformRow(parseCsvRow(row), defaultCurrency());
+        return transformRow(parseCsvRow(row), currency(STANDARD_CURRENCY_ID));
     }
 
     @Transactional
@@ -101,7 +104,6 @@ public class SpreadsheetCsvImportService {
             throw new IllegalArgumentException("A non-empty CSV file is required");
         }
 
-        Currency currency = defaultCurrency();
         List<Spreadsheet> payments = new ArrayList<>();
 
         try (BufferedReader reader = new BufferedReader(
@@ -110,16 +112,23 @@ public class SpreadsheetCsvImportService {
             if (header == null || parseCsvRow(header).size() < 4) {
                 throw new IllegalArgumentException("CSV header must contain Date, Amount, DESCRIPTION and REFERENCE");
             }
+            boolean hsbc = isHsbcHeader(parseCsvRow(header));
+            Currency currency = currency(hsbc ? HSBC_CURRENCY_ID : STANDARD_CURRENCY_ID);
 
             String row;
             int lineNumber = 1;
             while ((row = reader.readLine()) != null) {
                 lineNumber++;
-                if (row.isBlank() || parseCsvRow(row).get(0).isBlank()) {
+                List<String> columns = parseCsvRow(row);
+                int dateIndex = hsbc ? 2 : 0;
+                if (row.isBlank() || columns.size() <= dateIndex || columns.get(dateIndex).isBlank()
+                        || (hsbc && (columns.size() <= 0 || columns.get(0).isBlank()))) {
                     continue;
                 }
                 try {
-                    payments.add(transformRow(parseCsvRow(row), currency));
+                    payments.add(hsbc
+                            ? transformHsbcRow(columns, currency)
+                            : transformRow(columns, currency));
                 } catch (IllegalArgumentException exception) {
                     throw new IllegalArgumentException("Invalid CSV row " + lineNumber + ": "
                             + exception.getMessage(), exception);
@@ -131,7 +140,7 @@ public class SpreadsheetCsvImportService {
     }
 
     public Spreadsheet transformRow(List<String> columns) {
-        return transformRow(columns, defaultCurrency());
+        return transformRow(columns, currency(STANDARD_CURRENCY_ID));
     }
 
     private Spreadsheet transformRow(List<String> columns, Currency currency) {
@@ -152,9 +161,50 @@ public class SpreadsheetCsvImportService {
         return payment;
     }
 
-    private Currency defaultCurrency() {
-        return currencyRepository.findById(DEFAULT_CURRENCY_ID)
-                .orElseThrow(() -> new NoSuchElementException("Default currency 2 not found"));
+    private Spreadsheet transformHsbcRow(List<String> columns, Currency currency) {
+        if (columns.size() < 4) {
+            throw new IllegalArgumentException("expected at least four columns");
+        }
+
+        Spreadsheet payment = new Spreadsheet();
+        payment.setDateAdd(transformHsbcDate(columns.get(2)));
+        BigDecimal amount = transformAmount(columns.get(0));
+        payment.setInvoiceAmount(amount);
+        payment.setReceivedAmount(amount);
+        payment.setDescription(columns.get(3));
+        payment.setInvoiceId(UUID.randomUUID().toString());
+        payment.setInvoiceCurrency(currency);
+        payment.setReceivedCurrency(currency);
+        return payment;
+    }
+
+    private LocalDateTime transformHsbcDate(String value) {
+        try {
+            return LocalDate.parse(value.trim(), HSBC_DATE_FORMAT).atStartOfDay();
+        } catch (DateTimeParseException exception) {
+            throw new IllegalArgumentException("Invalid HSBC date: " + value, exception);
+        }
+    }
+
+    private Currency currency(int id) {
+        return currencyRepository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Currency " + id + " not found"));
+    }
+
+    private boolean isHsbcHeader(List<String> headers) {
+        if (headers.size() < 4) {
+            return false;
+        }
+        return normalize(headers.get(0)).equals("creditamount")
+                && normalize(headers.get(1)).equals("debitamount")
+                && normalize(headers.get(2)).equals("postdate")
+                && normalize(headers.get(3)).equals("narrative");
+    }
+
+    private String normalize(String value) {
+        return value == null ? "" : value.replace("\uFEFF", "")
+                .replaceAll("\\s+", "")
+                .toLowerCase(Locale.ROOT);
     }
 
     @Transactional
@@ -163,27 +213,37 @@ public class SpreadsheetCsvImportService {
             throw new IllegalArgumentException("A non-empty Excel file is required");
         }
 
-        Currency currency = defaultCurrency();
         List<Spreadsheet> payments = new ArrayList<>();
         DataFormatter formatter = new DataFormatter();
 
         try (Workbook workbook = WorkbookFactory.create(file.getInputStream())) {
-            for (int sheetIndex = 1; sheetIndex < workbook.getNumberOfSheets(); sheetIndex++) {
+            boolean hsbc = workbook.getNumberOfSheets() == 1
+                    && isHsbcHeader(excelHeader(workbook.getSheetAt(0), formatter));
+            Currency currency = currency(hsbc ? HSBC_CURRENCY_ID : STANDARD_CURRENCY_ID);
+            int firstSheet = hsbc ? 0 : 1;
+            for (int sheetIndex = firstSheet; sheetIndex < workbook.getNumberOfSheets(); sheetIndex++) {
                 Sheet sheet = workbook.getSheetAt(sheetIndex);
                 for (Row row : sheet) {
-                    Cell dateCell = row.getCell(0);
-                    String date = cellValue(dateCell, formatter);
-                    if (date.isBlank() || date.equalsIgnoreCase("date")) {
+                    int dateIndex = hsbc ? 2 : 0;
+                    Cell dateCell = row.getCell(dateIndex);
+                    String date = dateCellValue(dateCell, formatter, hsbc);
+                    if (date.isBlank() || date.equalsIgnoreCase("date")
+                            || date.equalsIgnoreCase("post date")
+                            || (hsbc && cellValue(row.getCell(0), formatter).isBlank())) {
                         continue;
                     }
 
-                    List<String> columns = List.of(
-                            date,
-                            cellValue(row.getCell(1), formatter),
-                            cellValue(row.getCell(2), formatter),
-                            cellValue(row.getCell(3), formatter));
+                    List<String> columns = hsbc
+                            ? List.of(cellValue(row.getCell(0), formatter),
+                                    cellValue(row.getCell(1), formatter), date,
+                                    cellValue(row.getCell(3), formatter))
+                            : List.of(date, cellValue(row.getCell(1), formatter),
+                                    cellValue(row.getCell(2), formatter),
+                                    cellValue(row.getCell(3), formatter));
                     try {
-                        payments.add(transformRow(columns, currency));
+                        payments.add(hsbc
+                                ? transformHsbcRow(columns, currency)
+                                : transformRow(columns, currency));
                     } catch (IllegalArgumentException exception) {
                         throw new IllegalArgumentException("Invalid Excel row " + (row.getRowNum() + 1)
                                 + " in sheet " + sheet.getSheetName() + ": "
@@ -194,6 +254,18 @@ public class SpreadsheetCsvImportService {
         }
 
         return spreadsheetRepository.saveAll(payments);
+    }
+
+    private List<String> excelHeader(Sheet sheet, DataFormatter formatter) {
+        Row header = sheet.getRow(sheet.getFirstRowNum());
+        if (header == null) {
+            return List.of();
+        }
+        List<String> values = new ArrayList<>();
+        for (int index = 0; index < 4; index++) {
+            values.add(cellValue(header.getCell(index), formatter));
+        }
+        return values;
     }
 
     private String cellValue(Cell cell, DataFormatter formatter) {
@@ -207,6 +279,15 @@ public class SpreadsheetCsvImportService {
             return cell.getLocalDateTimeCellValue().toLocalDate().format(CSV_DATE_FORMAT);
         }
         return formatter.formatCellValue(cell).trim();
+    }
+
+    private String dateCellValue(Cell cell, DataFormatter formatter, boolean hsbc) {
+        if (cell != null && cell.getCellType() == CellType.NUMERIC
+                && DateUtil.isCellDateFormatted(cell)) {
+            DateTimeFormatter format = hsbc ? HSBC_DATE_FORMAT : CSV_DATE_FORMAT;
+            return cell.getLocalDateTimeCellValue().toLocalDate().format(format);
+        }
+        return cellValue(cell, formatter);
     }
 
     private List<String> parseCsvRow(String row) {
