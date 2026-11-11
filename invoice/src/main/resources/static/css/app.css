@@ -601,9 +601,24 @@ a:hover {
     gap: 8px;
 }
 
-/* A cell over two columns (the buttons under the last two filters of the row above). */
-.filter-wide {
-    grid-column: span 2;
+/* A check box filter ("Without client"): on the bottom line of its row, as high as a field. */
+.filter-form label.filter-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--control-height);
+    margin: 0;
+    color: var(--ink);
+    font-size: 0.85rem;
+    letter-spacing: 0;
+    text-transform: none;
+    cursor: pointer;
+}
+
+.filter-form .filter-check input {
+    width: auto;
+    min-height: 0;
+    accent-color: var(--accent);
 }
 
 .filter-button,
@@ -1411,6 +1426,13 @@ textarea.form-control {
     color: var(--accent);
 }
 
+/* Explanation of a figure: shown when the icon is hovered or focused (title). */
+.kpi-label .kpi-help {
+    margin-left: auto;
+    color: var(--muted);
+    cursor: help;
+}
+
 /* A headline number uses proportional figures (tabular ones are for the columns of the tables). */
 .kpi-value {
     margin: 6px 0 4px;
@@ -1514,10 +1536,6 @@ textarea.form-control {
 @media (max-width: 576px) {
     .kpi-grid {
         grid-template-columns: 1fr;
-    }
-
-    .filter-wide {
-        grid-column: auto;
     }
 
     .form-header h1 {

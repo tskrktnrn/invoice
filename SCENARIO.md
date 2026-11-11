@@ -147,9 +147,20 @@ Le statut se calcule dans cet ordre ; la première règle vraie gagne :
 - **Dashboard** :
   - période = le mois en cours par défaut (raccourcis This month, Last month, Last 3 months, This year) ;
   - 4 KPI : Payments, Received in USD, Received in ZAR, GP invoices linked ;
+  - 4 KPI de matching en dessous (sur les paiements de la période) :
+    - **Allocated** = somme des GP liées aux paiements qui ont un invoice amount ;
+    - **Unallocated** = somme de ces invoice amounts − Allocated (complémentaires : Allocated + Unallocated = invoice
+      amounts ; négatif si les GP dépassent) ; ces deux montants additionnent toutes les devises telles quelles et
+      s'expliquent au survol de leur icône ⓘ ;
+    - **Without invoice amount** = N (n % des paiements) : matching bloqué ;
+    - **Without client** = N (n % des paiements) : client pas encore choisi ;
+    - ces deux derniers ont un lien « Open payments » vers la liste filtrée (cases correspondantes cochées) ;
   - 3 graphiques avec leur vue table : Matching status (camembert), Top clients, Payments per day/week/month ;
   - un clic sur une barre, une part ou une ligne ouvre la liste des paiements déjà filtrée ;
   - bouton « Open the Power BI report » (`/powerbi/Report.pbix`).
+- **Liste des paiements** : filtres Clients, Countries, Status, Currency received, dates, et deux cases à cocher
+  **Without client** et **Without invoice amount** (sous Status et Currency received) ; un groupe lié apparaît si
+  l'un de ses paiements correspond.
 - **Listes** : filtres en une ligne, chips de filtres actifs, pagination, tri par colonne en JS (page affichée
   seulement), clic sur une ligne pour ouvrir.
 - **Affichage** : montants `1,234.56`, compteurs `1,234`, dates `yyyy-MM-dd` sans heure (affichages et formulaires),
@@ -170,6 +181,7 @@ quelle que soit leur devise :
 | **Received amount**                                                                | USD ou ZAR, jamais converti ; n'entre plus dans le matching                                                              | –                                                                                                       |
 | **WHT**                                                                            | Stocké seulement (devise de l'invoice), n'entre dans aucun calcul                                                       | À décider : invoice amount net ou brut de WHT ?                                                        |
 | **Dashboard**                                                                      | Totaux**séparés par devise reçue** (USD, ZAR), jamais additionnés entre eux                                          | Pas de total consolidé                                                                                  |
+| **Dashboard – Allocated / Unallocated**                                            | Total **brut** : GP et invoice amounts de toutes devises additionnés (choix du 11/11, en attendant le taux)           | Chiffre indicatif seulement ; à convertir dans la devise de référence au sprint du taux de change       |
 | **Liste GP / libellés**                                                           | Montant affiché avec sa devise (`S005 - 1,000.00 USD`)                                                                  | –                                                                                                       |
 
 **Ce qu'il faudra décider pour le sprint du taux de change :**

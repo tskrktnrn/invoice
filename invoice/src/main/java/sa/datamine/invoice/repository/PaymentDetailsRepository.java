@@ -1,5 +1,6 @@
 package sa.datamine.invoice.repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -23,6 +24,14 @@ public interface PaymentDetailsRepository extends JpaRepository<PaymentDetails, 
     /** GP invoices linked to the payments dated in [from, to) (one link per GP invoice). */
     @Query("select count(d) from PaymentDetails d where d.payment.datePayment >= :from and d.payment.datePayment < :to")
     long countInPeriod(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    /**
+     * Total of the GP invoices linked to the payments dated in [from, to) that have an invoice amount (every currency
+     * added as it is: no exchange rate yet).
+     */
+    @Query("select coalesce(sum(d.gpInvoice.amount), 0) from PaymentDetails d where d.payment.invoiceAmount is not null"
+            + " and d.payment.datePayment >= :from and d.payment.datePayment < :to")
+    BigDecimal sumAllocated(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     @EntityGraph(attributePaths = {"payment", "gpInvoice", "gpInvoice.currency", "gpInvoice.status"})
     List<PaymentDetails> findByPayment_IdPaymentIn(Collection<Integer> idPayments);

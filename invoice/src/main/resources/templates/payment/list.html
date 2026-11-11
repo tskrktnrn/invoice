@@ -119,7 +119,8 @@
                     </div>
                 </div>
 
-                <!-- Row 2: Payment date from (under Clients) | to (under Countries) | buttons (under Status and Currency) -->
+                <!-- Row 2: Payment date from (under Clients) | to (under Countries) | Without client (under Status)
+                     | Without invoice amount (under Currency received); the buttons on row 3 -->
                 <div class="filter-row filter-row-end">
                     <div>
                         <label for="dateFrom">Payment date from</label>
@@ -133,7 +134,19 @@
                                th:value="${dateTo}">
                     </div>
 
-                    <div class="filter-actions filter-wide">
+                    <label class="filter-check">
+                        <input type="checkbox" name="withoutClient" value="true" th:checked="${withoutClient}">
+                        Without client
+                    </label>
+
+                    <label class="filter-check">
+                        <input type="checkbox" name="withoutInvoice" value="true" th:checked="${withoutInvoice}">
+                        Without invoice amount
+                    </label>
+                </div>
+
+                <div class="filter-row filter-row-end">
+                    <div class="filter-actions">
                         <button class="filter-button" type="submit">
                             <i class="bi bi-funnel me-1"></i>
                             Filter
