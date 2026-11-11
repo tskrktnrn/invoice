@@ -298,6 +298,7 @@ document.addEventListener("click", function (event) {
     const muted = root.getPropertyValue("--muted").trim();
     const accent = root.getPropertyValue("--accent").trim();
     const grid = root.getPropertyValue("--chart-grid").trim();
+    const surface = root.getPropertyValue("--surface").trim();
     Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
     Chart.defaults.font.size = 12;
     Chart.defaults.color = muted;
@@ -340,7 +341,7 @@ document.addEventListener("click", function (event) {
                     backgroundColor: colors,
                     hoverBackgroundColor: colors,
                     // Pie: a white gap between the slices. Bars: thin, rounded at the end of the value.
-                    borderColor: pie ? "#fff" : undefined,
+                    borderColor: pie ? surface : undefined,
                     borderWidth: pie ? 2 : 0,
                     borderRadius: pie ? 0 : 4,
                     maxBarThickness: 24
