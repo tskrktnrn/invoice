@@ -217,15 +217,17 @@ a:hover {
     font-weight: 600;
 }
 
+/* Main button: every state of Bootstrap (hover, active, focus, disabled) stays in the palette. */
 .btn-primary {
-    border-color: var(--accent);
-    background: var(--accent);
-}
-
-.btn-primary:hover,
-.btn-primary:focus {
-    border-color: var(--accent-hover);
-    background: var(--accent-hover);
+    --bs-btn-bg: var(--accent);
+    --bs-btn-border-color: var(--accent);
+    --bs-btn-hover-bg: var(--accent-hover);
+    --bs-btn-hover-border-color: var(--accent-hover);
+    --bs-btn-active-bg: var(--accent-hover);
+    --bs-btn-active-border-color: var(--accent-hover);
+    --bs-btn-disabled-bg: var(--accent);
+    --bs-btn-disabled-border-color: var(--accent);
+    --bs-btn-focus-shadow-rgb: 96, 139, 166;
 }
 
 /* Secondary buttons (Cancel, Back, Validate...). */
@@ -392,6 +394,11 @@ a:hover {
     font-weight: 600;
     line-height: 1.4;
     white-space: nowrap;
+}
+
+/* A status is always written in capitals. */
+.status-badge {
+    text-transform: uppercase;
 }
 
 /* GP invoice chip: its colour (fixed order, set by PaymentMatchingDto) sits on the border and the dot. */

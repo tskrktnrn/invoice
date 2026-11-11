@@ -235,14 +235,11 @@
 
                         <!-- Status -->
                         <td>
-                            <span th:if="${latestHistoryByPayment[s.idPayment] != null}"
-                                  class="status-badge"
-                                  th:text="${latestHistoryByPayment[s.idPayment].paymentStatus.value}">
-                                Partial
-                            </span>
-                            <span th:if="${latestHistoryByPayment[s.idPayment] == null}"
-                                  class="no-description">
-                                Not available
+                            <!-- No history yet (payment imported before its status was written): NOT MATCHED -->
+                            <span class="status-badge"
+                                  th:text="${latestHistoryByPayment[s.idPayment] != null
+                                          ? latestHistoryByPayment[s.idPayment].paymentStatus.value : 'Not matched'}">
+                                Not matched
                             </span>
                         </td>
 

@@ -31,9 +31,15 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.PaymentImportDto;
 import sa.datamine.invoice.entity.Currency;
+import sa.datamine.invoice.entity.AppUser;
 import sa.datamine.invoice.entity.Payment;
+import sa.datamine.invoice.entity.PaymentHistory;
+import sa.datamine.invoice.entity.PaymentStatus;
+import sa.datamine.invoice.repository.AppUserRepository;
 import sa.datamine.invoice.repository.CurrencyRepository;
+import sa.datamine.invoice.repository.PaymentHistoryRepository;
 import sa.datamine.invoice.repository.PaymentRepository;
+import sa.datamine.invoice.repository.PaymentStatusRepository;
 
 /**
  * Imports payments from a CSV or Excel file of customer receipts. Two layouts are recognised from the header:
@@ -44,6 +50,7 @@ import sa.datamine.invoice.repository.PaymentRepository;
  * </ul>
  * A payment gets its date, its amount received with its currency and its description (null when the file gives
  * none). The client, the invoice amount and currency and the WHT stay null until entered with Edit payment.
+ * Like a payment created with the form, an imported payment starts NOT MATCHED (first row of its history).
  * {@link #preview} reads the file without saving anything; {@link #importFile} reads it the same way and saves.
  */
 @Service
@@ -63,6 +70,9 @@ public class PaymentCsvImportService {
 
     private final PaymentRepository paymentRepository;
     private final CurrencyRepository currencyRepository;
+    private final PaymentStatusRepository statusRepository;
+    private final PaymentHistoryRepository historyRepository;
+    private final AppUserRepository appUserRepository;
 
     /** Reads a CSV (.csv) or Excel (.xls, .xlsx) file and returns the payments it gives, without saving them. */
     public PaymentImportDto preview(String fileName, byte[] content) throws IOException {
@@ -79,11 +89,27 @@ public class PaymentCsvImportService {
         throw new IllegalArgumentException("Only .csv, .xls and .xlsx files can be imported");
     }
 
-    /** Reads the file exactly like the preview, then saves every payment it gives (all or nothing). */
+    /**
+     * Reads the file exactly like the preview, then saves every payment it gives with its first history row,
+     * NOT MATCHED, written by the given user (all or nothing).
+     */
     @Transactional
-    public PaymentImportDto importFile(String fileName, byte[] content) throws IOException {
+    public PaymentImportDto importFile(String fileName, byte[] content, Integer userId) throws IOException {
         PaymentImportDto result = preview(fileName, content);
         paymentRepository.saveAll(result.getPayments());
+
+        PaymentStatus notMatched = statusRepository.findByCode(PaymentMatchingService.NOT_MATCHED)
+                .orElseThrow(() -> new IllegalStateException("Payment status not found: " + PaymentMatchingService.NOT_MATCHED));
+        AppUser user = appUserRepository.getReferenceById(userId);
+        String note = "Imported from " + fileName;
+        historyRepository.saveAll(result.getPayments().stream().map(payment -> {
+            PaymentHistory history = new PaymentHistory();
+            history.setPayment(payment);
+            history.setPaymentStatus(notMatched);
+            history.setUser(user);
+            history.setNote(note);
+            return history;
+        }).toList());
         return result;
     }
 
@@ -91,7 +117,7 @@ public class PaymentCsvImportService {
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(new ByteArrayInputStream(content), StandardCharsets.UTF_8))) {
             String header = reader.readLine();
-            List<String> columns = header == null ? List.of() : parseCsvRow(header.replace("﻿", ""));
+            List<String> columns = header == null ? List.of() : parseCsvRow(header.replace("\uFEFF", ""));
             if (columns.size() < 4) {
                 throw new IllegalArgumentException("The first row must be the header, with at least four columns");
             }
@@ -202,7 +228,7 @@ public class PaymentCsvImportService {
         if (value.isEmpty()) {
             throw new IllegalArgumentException("amount is required");
         }
-        String normalized = value.replace(' ', ' ')
+        String normalized = value.replace('\u00A0', ' ')
                 .replaceAll("\\s+", "")
                 .replaceAll("^[\\[(]+|[\\])]+$", "");
         int comma = normalized.lastIndexOf(',');

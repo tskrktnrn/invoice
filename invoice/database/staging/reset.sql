@@ -27,8 +27,8 @@ BEGIN TRANSACTION;
     DELETE FROM dbo.payment_attachments;
     DELETE FROM dbo.payment_details;
     DELETE FROM dbo.payment;
-    DELETE FROM dbo.clients;
-    DELETE FROM dbo.gp_invoices;
+    DELETE FROM dbo.client;
+    DELETE FROM dbo.gp_invoice;
 
 COMMIT TRANSACTION;
 GO

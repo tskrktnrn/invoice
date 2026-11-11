@@ -296,6 +296,7 @@ public class PaymentController {
     @PostMapping("/import")
     public String importPayments(
             @RequestParam(value = "file", required = false) MultipartFile file,
+            @AuthenticationPrincipal CustomUserDetails principal,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
         boolean chosen = file != null && !file.isEmpty();
@@ -306,7 +307,7 @@ public class PaymentController {
         }
         try {
             byte[] content = chosen ? file.getBytes() : (byte[]) session.getAttribute(IMPORT_FILE);
-            PaymentImportDto result = csvImportService.importFile(name, content);
+            PaymentImportDto result = csvImportService.importFile(name, content, principal.getId());
             session.removeAttribute(IMPORT_FILE);
             session.removeAttribute(IMPORT_NAME);
             auditService.record("IMPORT", "Payment", null, "Payments imported", null, importSummary(result),
