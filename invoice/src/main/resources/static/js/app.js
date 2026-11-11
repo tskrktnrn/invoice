@@ -1,15 +1,7 @@
 /*
  * Shared behaviour, loaded by fragments/header.html.
- * Any link or form with a data-confirm attribute asks for confirmation first
- * (every delete in the application uses it).
+ * A form with a data-confirm attribute asks for confirmation first (every delete in the application uses it).
  */
-document.addEventListener("click", function (event) {
-    const link = event.target.closest("a[data-confirm]");
-    if (link && !window.confirm(link.dataset.confirm)) {
-        event.preventDefault();
-    }
-});
-
 document.addEventListener("submit", function (event) {
     const form = event.target.closest("form[data-confirm]");
     if (form && !window.confirm(form.dataset.confirm)) {
@@ -23,10 +15,9 @@ document.addEventListener("submit", function (event) {
  * (works for single and multiple selects, and the search box itself is never submitted).
  */
 (function () {
-    function setup(select) {
-        if (select._allOptions) {
-            return;
-        }
+    // Remember every option from the start, so every selection and deselection made before searching is kept.
+    document.querySelectorAll("input[data-select-search]").forEach(function (box) {
+        const select = document.getElementById(box.dataset.selectSearch);
         select._allOptions = Array.from(select.options).map(function (option) {
             return { value: option.value, text: option.textContent, selected: option.selected };
         });
@@ -43,14 +34,6 @@ document.addEventListener("submit", function (event) {
                 }
             });
         });
-    }
-
-    // Remember the choices from the start, so every selection and deselection made before searching is kept.
-    document.querySelectorAll("input[data-select-search]").forEach(function (box) {
-        const select = document.getElementById(box.dataset.selectSearch);
-        if (select) {
-            setup(select);
-        }
     });
 
     // Multiple select: a click toggles the option (click again to deselect), no Ctrl needed.
@@ -71,11 +54,6 @@ document.addEventListener("submit", function (event) {
             return;
         }
         const select = document.getElementById(box.dataset.selectSearch);
-        if (!select) {
-            return;
-        }
-        setup(select);
-
         const term = box.value.trim().toLowerCase();
         select.innerHTML = "";
         select._allOptions.forEach(function (option) {
@@ -88,14 +66,20 @@ document.addEventListener("submit", function (event) {
 })();
 
 /*
- * File chooser of the import page: the label shows the name of the chosen file.
+ * Import page: the label shows the name of the chosen file, and the Import button can be clicked once a file
+ * is chosen (or while a previewed file waits: data-import="previewed").
  */
 document.addEventListener("change", function (event) {
     const input = event.target.closest(".import-file input[type=file]");
-    const label = input && input.parentElement.querySelector("[data-file-name]");
-    if (label && input.files.length > 0) {
-        label.textContent = input.files[0].name;
+    if (!input) {
+        return;
     }
+    const chosen = input.files.length > 0;
+    if (chosen) {
+        input.parentElement.querySelector("[data-file-name]").textContent = input.files[0].name;
+    }
+    const importButton = input.form.querySelector("[data-import]");
+    importButton.disabled = !chosen && importButton.dataset.import !== "previewed";
 });
 
 /*

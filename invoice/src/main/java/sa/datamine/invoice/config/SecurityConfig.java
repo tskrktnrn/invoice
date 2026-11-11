@@ -21,7 +21,7 @@ import sa.datamine.invoice.entity.Role;
 @RequiredArgsConstructor
 public class SecurityConfig {
     private final AuditService auditService;
-    @Bean 
+    @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
@@ -39,7 +39,6 @@ public class SecurityConfig {
             .formLogin(form -> form
                 .loginPage("/login")
                 .usernameParameter("email")
-                .passwordParameter("password")
                 // One handler of each kind only (a second call replaces the first): both write the audit,
                 // then redirect (saved page or dashboard on success, unavailable/error on failure).
                 .successHandler(new AuditAuthenticationSuccessHandler(auditService))
@@ -47,16 +46,13 @@ public class SecurityConfig {
                 .permitAll()
             )
             .logout(logout -> logout
-                .logoutUrl("/logout")
-                .logoutSuccessUrl("/login?logout")
                 .addLogoutHandler(new AuditLogoutHandler(auditService))
-                .invalidateHttpSession(true)
                 .deleteCookies("JSESSIONID")
                 .permitAll()
             )
             .sessionManagement(session -> session
                 .sessionFixation(fixation -> fixation.migrateSession())
             );
-        return http.build();    
+        return http.build();
     }
 }

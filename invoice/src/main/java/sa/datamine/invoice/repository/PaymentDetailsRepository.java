@@ -1,14 +1,14 @@
 package sa.datamine.invoice.repository;
 
-import sa.datamine.invoice.entity.PaymentDetails;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
 
-@Repository
+import sa.datamine.invoice.entity.PaymentDetails;
+
 public interface PaymentDetailsRepository extends JpaRepository<PaymentDetails, Integer> {
 
     void deleteByPayment_IdPayment(Integer idPayment);
@@ -24,6 +24,6 @@ public interface PaymentDetailsRepository extends JpaRepository<PaymentDetails, 
     Optional<PaymentDetails> findFirstByGpInvoice_IdGpInvoice(Integer idGpInvoice);
 
     /** The links of several GP invoices (one page of the GP invoice list), with their payment. */
-    @EntityGraph(attributePaths = {"payment", "payment.client", "gpInvoice"})
+    @EntityGraph(attributePaths = {"payment", "payment.client"})
     List<PaymentDetails> findByGpInvoice_IdGpInvoiceIn(Collection<Integer> idGpInvoices);
 }

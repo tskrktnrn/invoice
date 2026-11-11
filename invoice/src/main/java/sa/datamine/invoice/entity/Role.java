@@ -8,15 +8,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
 @Table (name = "role",
         uniqueConstraints = @UniqueConstraint(name = "UQ_role_code", columnNames = "code"))
 @Getter
-@Setter 
-@NoArgsConstructor
+@Setter
 public class Role {
     public static final String ADMINISTRATOR = "ADMINISTRATOR";
     public static final String MEMBER = "MEMBER";
@@ -34,5 +32,5 @@ public class Role {
 
     /** The higher the number, the more privileges. */
     @Column(name = "role_level", nullable = false)
-    private Integer role_level;
+    private Integer roleLevel;
 }

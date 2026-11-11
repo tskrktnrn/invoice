@@ -8,7 +8,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
@@ -16,7 +15,6 @@ import lombok.Setter;
         uniqueConstraints = @UniqueConstraint(name = "UQ_country_name", columnNames = "name"))
 @Getter
 @Setter
-@NoArgsConstructor
 public class Country {
 
     @Id

@@ -9,7 +9,7 @@ import lombok.Setter;
 
 /**
  * Form of the user management screen, used to register a user and to edit one.
- * When editing, a blank password means "keep the current password".
+ * The password is only part of the registration: afterwards only its owner changes it.
  */
 @Getter
 @Setter
@@ -37,7 +37,7 @@ public class UserFormDto {
     @Size(max = 1000, message = "1000 characters maximum")
     private String note;
 
-    /** Required when registering, optional when editing. Checked by the controller (8 to 72 characters). */
+    /** Registration only. Checked by AppUserService.checkNewPassword (8 to 72 characters, typed twice). */
     private String password;
 
     private String confirmPassword;
@@ -45,9 +45,5 @@ public class UserFormDto {
     /** True while registering a new user (no id yet). */
     public boolean isCreation() {
         return idUser == null;
-    }
-
-    public boolean hasPassword() {
-        return password != null && !password.isBlank();
     }
 }

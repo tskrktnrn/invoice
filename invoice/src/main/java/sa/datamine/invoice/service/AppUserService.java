@@ -28,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
  *       of the user, with who did it and an optional note.</li>
  *   <li>A user is never deleted: setting the status to INACTIVE is the way to retire an account.</li>
  *   <li>An administrator cannot change their own role or status: so at least one active administrator always remains.</li>
+ *   <li>A password is chosen at registration; afterwards only its owner changes it (current password required).</li>
  * </ul>
  */
 @Service
@@ -39,6 +40,10 @@ public class AppUserService {
 
     /** Rows per page of the history of a user. */
     public static final int HISTORY_PAGE_SIZE = 5;
+
+    /** Length of a password: 72 is the limit of BCrypt (bytes). */
+    private static final int PASSWORD_MIN = 8;
+    private static final int PASSWORD_MAX = 72;
 
     private final AppUserRepository appUserRepository;
     private final RoleRepository roleRepository;
@@ -148,9 +153,6 @@ public class AppUserService {
         user.setEmail(email);
         user.setRole(role);
         user.setUserStatus(status);
-        if (form.hasPassword()) {
-            user.setPassword(passwordEncoder.encode(form.getPassword()));
-        }
         AppUser saved = persist(user, email);
 
         if (statusChanged) {
@@ -159,11 +161,52 @@ public class AppUserService {
         return saved;
     }
 
+    /** User list button: an ACTIVE user becomes INACTIVE and the other way round. Never your own account. */
+    @Transactional
+    public AppUser switchStatus(Integer idUser, Integer actorId) {
+        if (idUser.equals(actorId)) {
+            throw new IllegalArgumentException("You cannot change your own status.");
+        }
+        AppUser user = appUserRepository.findWithRoleByIdUser(idUser)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        String code = UserStatus.ACTIVE.equals(user.getUserStatus().getCode()) ? UserStatus.INACTIVE : UserStatus.ACTIVE;
+        UserStatus status = userStatusRepository.findByCode(code)
+                .orElseThrow(() -> new IllegalStateException("User status not found: " + code));
+        user.setUserStatus(status);
+        writeHistory(user, status, actorId, null);
+        return user;
+    }
+
+    /** The logged-in user changes their own password: the current one must be given. */
+    @Transactional
+    public void changePassword(Integer idUser, String currentPassword, String newPassword, String confirmPassword) {
+        AppUser user = appUserRepository.findById(idUser)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw new IllegalArgumentException("The current password is incorrect");
+        }
+        checkNewPassword(newPassword, confirmPassword);
+        user.setPassword(passwordEncoder.encode(newPassword));
+    }
+
+    /** Rules of a new password (registration and change): 8 to 72 characters, typed twice. */
+    public static void checkNewPassword(String password, String confirmPassword) {
+        if (password == null || password.isBlank()) {
+            throw new IllegalArgumentException("Password is required");
+        }
+        if (password.length() < PASSWORD_MIN || password.length() > PASSWORD_MAX) {
+            throw new IllegalArgumentException("Between " + PASSWORD_MIN + " and " + PASSWORD_MAX + " characters");
+        }
+        if (!password.equals(confirmPassword)) {
+            throw new IllegalArgumentException("Passwords do not match");
+        }
+    }
+
     private void writeHistory(AppUser user, UserStatus status, Integer actorId, String note) {
         UserHistory entry = new UserHistory();
         entry.setUser(user);
         entry.setUserStatus(status);
-        entry.setChangedBy(actorId == null ? null : appUserRepository.getReferenceById(actorId));
+        entry.setChangedBy(appUserRepository.getReferenceById(actorId));
         entry.setNote(note);
         userHistoryRepository.save(entry);
     }

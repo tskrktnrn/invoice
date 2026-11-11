@@ -44,18 +44,18 @@
         <!-- The search runs in the database, so it covers every page, not only the one shown. -->
         <form class="filter-form" method="get" th:action="@{/clients}">
 
-            <!-- Name | Account number | Country | buttons -->
+            <!-- Client | Account number | Country | buttons -->
             <div class="filter-row filter-row-end">
                 <div>
-                    <label for="name">Name</label>
+                    <label for="name">Client</label>
                     <input id="name" name="name" type="search" th:value="${name}"
-                           placeholder="Search names...">
+                           placeholder="Search names or bank account numbers...">
                 </div>
 
                 <div>
                     <label for="account">Account number</label>
                     <input id="account" name="account" type="search" th:value="${account}"
-                           placeholder="Search account numbers...">
+                           placeholder="Search internal client IDs...">
                 </div>
 
                 <div>
@@ -85,10 +85,9 @@
         <div th:replace="~{fragments/filter :: summary(${page}, ${activeFilters}, '/clients')}"></div>
 
         <div class="table-responsive">
-            <table class="table" id="clientsTable">
+            <table class="table">
                 <thead>
                 <tr>
-                    <th>ID</th>
                     <th>Client</th>
                     <th>Account Number</th>
                     <th>Billing Address</th>
@@ -98,7 +97,6 @@
                 </thead>
                 <tbody>
                 <tr th:each="client : ${clients}">
-                    <td><span class="client-id" th:text="|#${client.idClient}|">#1</span></td>
                     <td>
                         <div class="client-info">
                             <div class="client-avatar"
@@ -108,10 +106,13 @@
                     </td>
                     <td>
                         <span th:if="${client.accountNumber != null}" th:text="${client.accountNumber}">CID001</span>
-                        <span th:if="${client.accountNumber == null}" class="no-description">Not provided</span>
+                        <span th:if="${client.accountNumber == null}" class="no-description">Not entered yet</span>
                     </td>
-                    <td th:text="${client.billingAddress}">Billing address</td>
-                    <td th:text="${client.country != null ? client.country.name : 'Not provided'}">Madagascar</td>
+                    <td>
+                        <span th:if="${client.billingAddress != null}" th:text="${client.billingAddress}">Billing address</span>
+                        <span th:if="${client.billingAddress == null}" class="no-description">Not provided</span>
+                    </td>
+                    <td th:text="${client.country.name}">Madagascar</td>
                     <td>
                         <div class="action-buttons">
                             <a th:href="@{/clients/edit/{id}(id=${client.idClient})}"
@@ -130,7 +131,7 @@
                 </tr>
 
                 <tr th:if="${page.totalElements == 0 and #lists.isEmpty(activeFilters)}">
-                    <td colspan="6" class="empty-state">
+                    <td colspan="5" class="empty-state">
                         <div class="empty-icon"><i class="bi bi-people"></i></div>
                         <h3>No clients yet</h3>
                         <p>Create the first client.</p>
@@ -141,7 +142,7 @@
                 </tr>
 
                 <tr th:if="${page.totalElements == 0 and !#lists.isEmpty(activeFilters)}">
-                    <td colspan="6" class="empty-state">
+                    <td colspan="5" class="empty-state">
                         <div class="empty-icon"><i class="bi bi-search"></i></div>
                         <h3>No results</h3>
                         <p>No clients match your filters.</p>

@@ -39,6 +39,7 @@
         <div class="card-toolbar">
             <h2><i class="bi bi-file-earmark-arrow-up"></i>Choose the file</h2>
         </div>
+        <!-- Preview reads the chosen file; Import saves the chosen file, or the previewed one when none is chosen -->
         <form class="import-upload" th:action="@{/payments/import/preview}" method="post"
               enctype="multipart/form-data">
             <label class="import-file">
@@ -49,9 +50,9 @@
             <button type="submit" class="btn btn-new">
                 <i class="bi bi-eye me-2"></i>Preview
             </button>
-            <!-- Same as the Import button under the preview (form="import-form"): no need to scroll down -->
-            <button th:if="${preview != null and preview.imported > 0}" type="submit" form="import-form"
-                    class="btn btn-primary">
+            <button type="submit" class="btn btn-primary" th:formaction="@{/payments/import}" formnovalidate
+                    th:with="ready=${preview != null and preview.imported > 0}"
+                    th:attr="data-import=${ready} ? 'previewed' : 'none'" th:disabled="${!ready}">
                 <i class="bi bi-check-lg me-2"></i>Import
             </button>
             <span class="form-text">.csv, .xls or .xlsx, 20 MB maximum. Nothing is saved before Import.</span>
@@ -104,8 +105,7 @@
 
         <div class="form-footer">
             <a th:href="@{/payments/import}" class="btn btn-light">Cancel</a>
-            <form th:if="${preview.imported > 0}" id="import-form" th:action="@{/payments/import}" method="post"
-                  class="m-0">
+            <form th:if="${preview.imported > 0}" th:action="@{/payments/import}" method="post" class="m-0">
                 <button type="submit" class="btn btn-primary">
                     <i class="bi bi-check-lg me-2"></i>
                     <span th:text="|Import ${preview.imported} payment${preview.imported == 1 ? '' : 's'}|">Import 2 payments</span>

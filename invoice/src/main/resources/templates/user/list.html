@@ -118,6 +118,17 @@
                                class="btn-action btn-edit" title="Edit user">
                                 <i class="bi bi-pencil-square"></i>Edit
                             </a>
+                            <!-- Active <-> inactive in one click (history written); never on your own account -->
+                            <form th:if="${u.idUser != currentUserId}"
+                                  th:with="active=${u.userStatus.code == 'ACTIVE'}"
+                                  th:action="@{/users/switch-status/{id}(id=${u.idUser})}" method="post"
+                                  th:attr="data-confirm=|${active ? 'Deactivate' : 'Activate'} user ${u.name}?|">
+                                <button type="submit" class="btn-action"
+                                        th:title="${active} ? 'An inactive user cannot log in' : 'The user can log in again'">
+                                    <i class="bi" th:classappend="${active} ? 'bi-toggle-off' : 'bi-toggle-on'"></i>
+                                    <span th:text="${active} ? 'Deactivate' : 'Activate'">Deactivate</span>
+                                </button>
+                            </form>
                         </div>
                     </td>
                 </tr>

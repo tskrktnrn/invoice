@@ -8,7 +8,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /** Status of a GP invoice: every new GP invoice is PENDING VALIDATION, an administrator validates it. */
@@ -17,7 +16,6 @@ import lombok.Setter;
         uniqueConstraints = @UniqueConstraint(name = "UQ_gp_invoice_status_code", columnNames = "code"))
 @Getter
 @Setter
-@NoArgsConstructor
 public class GpInvoiceStatus {
 
     /** Codes stored in the code column: the application relies on them. */

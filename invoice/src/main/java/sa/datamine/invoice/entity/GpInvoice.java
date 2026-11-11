@@ -15,7 +15,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
@@ -25,7 +24,6 @@ import org.hibernate.annotations.CreationTimestamp;
         uniqueConstraints = @UniqueConstraint(name = "UQ_gp_invoice_reference", columnNames = "reference"))
 @Getter
 @Setter
-@NoArgsConstructor
 public class GpInvoice {
 
     @Id

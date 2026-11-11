@@ -18,7 +18,7 @@ public final class AuditSnapshot {
         result.put("name", value.getName());
         result.put("billingAddress", value.getBillingAddress());
         result.put("accountNumber", value.getAccountNumber());
-        result.put("country", value.getCountry() == null ? null : value.getCountry().getName());
+        result.put("country", value.getCountry().getName());
         return result;
     }
 

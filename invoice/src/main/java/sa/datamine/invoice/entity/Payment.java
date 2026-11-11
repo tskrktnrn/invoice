@@ -13,14 +13,12 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
 @Table(name = "payment")
 @Getter
 @Setter
-@NoArgsConstructor
 public class Payment {
 
     @Id
@@ -67,6 +65,6 @@ public class Payment {
     /** How a payment is named on the screens and in the messages (it has no number): client and date. */
     public String getLabel() {
         String who = client == null ? "Not assigned" : client.getName();
-        return datePayment == null ? who : who + " \u00b7 " + datePayment.toLocalDate();
+        return who + " \u00b7 " + datePayment.toLocalDate();
     }
 }

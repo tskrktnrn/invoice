@@ -77,7 +77,9 @@ public class GpInvoiceController {
 
     @GetMapping("/new")
     public String create(Model model) {
-        loadForm(model, new GpInvoiceFormDto(), null, 0);
+        GpInvoiceFormDto form = new GpInvoiceFormDto();
+        form.setCurrencyId(currencyService.findUsd().getIdCurrency());   // USD proposed first
+        loadForm(model, form, null, 0);
         return "gp-invoice/form";
     }
 
@@ -104,19 +106,18 @@ public class GpInvoiceController {
             Model model,
             RedirectAttributes redirectAttributes) {
         boolean creating = form.getIdGpInvoice() == null;
-        boolean admin = isAdmin(principal);
         try {
             GpInvoice saved;
             String message;
             if (creating) {
-                saved = gpInvoiceService.create(form, principal.getId(), admin);
+                saved = gpInvoiceService.create(form, principal.getId());
                 auditService.record("CREATE", MODULE, saved.getIdGpInvoice(), "GP invoice created",
                         null, AuditSnapshot.gpInvoice(saved), "SUCCESS", null);
                 message = "GP invoice " + saved.getReference() + " created: pending validation";
             } else {
                 // The "before" values are read before the update: the update changes the loaded GP invoice in place.
                 Map<String, Object> before = AuditSnapshot.gpInvoice(gpInvoiceService.findById(form.getIdGpInvoice()));
-                saved = gpInvoiceService.update(form.getIdGpInvoice(), form, principal.getId(), admin);
+                saved = gpInvoiceService.update(form.getIdGpInvoice(), form, principal.getId());
                 boolean backToPending = GpInvoiceStatus.VALIDATED.equals(before.get("statusCode")) && !saved.isValidated();
                 String description = backToPending ? "GP invoice updated, back to pending validation" : "GP invoice updated";
                 auditService.record("UPDATE", MODULE, saved.getIdGpInvoice(), description,
@@ -184,10 +185,10 @@ public class GpInvoiceController {
     /** Form, lists and, for an existing GP invoice, its payment and its status history. */
     private void loadForm(Model model, GpInvoiceFormDto form, GpInvoice gpInvoice, int historyPage) {
         model.addAttribute("form", form);
-        model.addAttribute("gpInvoice", gpInvoice);
         model.addAttribute("currencies", currencyService.findAll());
         if (gpInvoice != null) {
             Integer id = gpInvoice.getIdGpInvoice();
+            model.addAttribute("gpInvoice", gpInvoice);
             model.addAttribute("payment", gpInvoiceService.findPayment(id).orElse(null));
             model.addAttribute("history", gpInvoiceService.findHistoryPage(id, historyPage));
             model.addAttribute("historyBase", "/gp-invoices/edit/" + id + "?");
@@ -195,7 +196,7 @@ public class GpInvoiceController {
     }
 
     private static boolean isAdmin(CustomUserDetails principal) {
-        return principal != null && Role.ADMINISTRATOR.equals(principal.getRoleCode());
+        return Role.ADMINISTRATOR.equals(principal.getRoleCode());
     }
 
     /** URL of the list with the given filters (and no page number). */

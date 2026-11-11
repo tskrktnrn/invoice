@@ -39,10 +39,6 @@ public class PaymentMatchingDto {
                 .collect(Collectors.toSet());
     }
 
-    public boolean contains(Integer idPayment) {
-        return getPaymentIds().contains(idPayment);
-    }
-
     public boolean hasDetails() {
         return !details.isEmpty();
     }
@@ -66,20 +62,15 @@ public class PaymentMatchingDto {
         return gpTotal.compareTo(receivedTotal) > 0;
     }
 
-    /** Number of categorical colours available; GP invoices beyond it share the neutral "other" colour. */
-    public static final int PALETTE_SIZE = 8;
+    /** Number of colours available; GP invoices beyond it share the neutral "other" colour. */
+    private static final int PALETTE_SIZE = 8;
 
     /**
-     * Colour slot of a GP invoice: its position in creation order, so the colour follows the invoice
-     * and adding another GP invoice never repaints the existing ones. -1 means "other".
+     * CSS class of the colour of a GP invoice: its position in creation order, so the colour follows the invoice
+     * and adding another GP invoice never repaints the existing ones.
      */
-    public int colorSlot(String gpId) {
-        int index = new ArrayList<>(gpAmounts.keySet()).indexOf(gpId);
-        return index >= 0 && index < PALETTE_SIZE ? index : -1;
-    }
-
     public String colorClass(String gpId) {
-        int slot = colorSlot(gpId);
-        return slot < 0 ? "gp-other" : "gp-c" + slot;
+        int index = new ArrayList<>(gpAmounts.keySet()).indexOf(gpId);
+        return index >= 0 && index < PALETTE_SIZE ? "gp-c" + index : "gp-other";
     }
 }

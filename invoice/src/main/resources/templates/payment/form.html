@@ -64,7 +64,7 @@
                         <div>
                             <label for="clientId" class="form-label">Client <span class="required">*</span></label>
                             <input type="search" class="form-control select-search" data-select-search="clientId"
-                                   placeholder="Search a client..." aria-label="Search a client">
+                                   placeholder="Search a client or an account number..." aria-label="Search a client or an account number">
                             <select id="clientId" th:field="*{clientId}" class="form-select" required>
                                 <option value="">Select a client</option>
                                 <option th:each="c : ${clients}" th:value="${c.idClient}"

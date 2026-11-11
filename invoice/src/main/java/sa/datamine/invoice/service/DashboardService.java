@@ -1,13 +1,13 @@
 package sa.datamine.invoice.service;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,14 +36,15 @@ public class DashboardService {
     @Transactional(readOnly = true)
     public DashboardDto load() {
         List<Payment> payments = paymentService.findAll();
-        Map<String, PaymentMatchingDto> groups = new LinkedHashMap<>();
+        List<PaymentMatchingDto> groups = new ArrayList<>();
+        Set<Integer> grouped = new HashSet<>();
         Map<Integer, ClientAccumulator> clients = new HashMap<>();
         BigDecimal invoicedTotal = BigDecimal.ZERO;
         BigDecimal receivedTotal = BigDecimal.ZERO;
 
         for (Payment payment : payments) {
             invoicedTotal = invoicedTotal.add(valueOrZero(payment.getInvoiceAmount()));
-            receivedTotal = receivedTotal.add(valueOrZero(payment.getReceivedAmount()));
+            receivedTotal = receivedTotal.add(payment.getReceivedAmount());
 
             // An imported payment has no client until one is selected.
             if (payment.getClient() != null) {
@@ -54,8 +55,12 @@ public class DashboardService {
                 client.invoicedTotal = client.invoicedTotal.add(valueOrZero(payment.getInvoiceAmount()));
             }
 
-            PaymentMatchingDto group = matchingService.loadGroup(payment.getIdPayment());
-            groups.putIfAbsent(groupKey(group), group);
+            // A group is loaded once: its other payments are then already grouped.
+            if (grouped.add(payment.getIdPayment())) {
+                PaymentMatchingDto group = matchingService.loadGroup(payment.getIdPayment());
+                grouped.addAll(group.getPaymentIds());
+                groups.add(group);
+            }
         }
 
         Map<String, Long> countByStatus = new HashMap<>();
@@ -64,7 +69,7 @@ public class DashboardService {
         BigDecimal unallocatedTotal = BigDecimal.ZERO;
         long unallocatedGroupCount = 0;
 
-        for (PaymentMatchingDto group : groups.values()) {
+        for (PaymentMatchingDto group : groups) {
             // Every payment of a group shares the status of the group.
             countByStatus.merge(group.getStatus().getCode(), (long) group.getPayments().size(), Long::sum);
             gpTotal = gpTotal.add(group.getGpTotal());
@@ -94,7 +99,7 @@ public class DashboardService {
 
         return new DashboardDto(
                 payments.size(),
-                clientService.findAll().size(),
+                clientService.count(),
                 invoicedTotal,
                 receivedTotal,
                 gpTotal,
@@ -110,12 +115,8 @@ public class DashboardService {
         return index < 0 ? STATUS_ORDER.size() : index;
     }
 
-    private String groupKey(PaymentMatchingDto group) {
-        Set<Integer> ids = new TreeSet<>(group.getPaymentIds());
-        return ids.toString();
-    }
-
-    private BigDecimal valueOrZero(BigDecimal value) {
+    /** The invoice amount is optional. */
+    private static BigDecimal valueOrZero(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
     }
 

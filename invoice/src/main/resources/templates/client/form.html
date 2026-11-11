@@ -20,7 +20,8 @@
         <div class="form-header">
             <div class="header-icon"><i class="bi bi-person-vcard"></i></div>
             <h1 th:text="${client.idClient == null} ? 'New client' : 'Edit client'">New client</h1>
-            <p>Same order as the client list. Only the client and the country are required.</p>
+            <p>Same order as the client list. The client is what the bank gives (name, bank account number...);
+                the account number is the client ID in the internal system and can be entered later.</p>
         </div>
 
         <form th:action="@{/clients/save}" th:object="${client}" method="post">
@@ -34,7 +35,7 @@
                     <div>
                         <label for="name" class="form-label">Client <span class="required">*</span></label>
                         <input type="text" id="name" th:field="*{name}" class="form-control"
-                               maxlength="150" required placeholder="e.g. ACC-1001">
+                               maxlength="150" required placeholder="Name or bank account number, as given by the bank">
                         <p class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
                     </div>
                     <div>
@@ -42,7 +43,7 @@
                             Account number <span class="optional-label">Optional</span>
                         </label>
                         <input type="text" id="accountNumber" th:field="*{accountNumber}" class="form-control"
-                               maxlength="100" placeholder="e.g. CID001">
+                               maxlength="100" placeholder="Client ID in the internal system, can be entered later">
                         <p class="field-error" th:if="${#fields.hasErrors('accountNumber')}" th:errors="*{accountNumber}"></p>
                     </div>
                 </div>

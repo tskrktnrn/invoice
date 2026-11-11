@@ -11,11 +11,11 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.NoSuchElementException;
-import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -38,24 +38,28 @@ import sa.datamine.invoice.repository.PaymentRepository;
 /**
  * Imports payments from a CSV or Excel file of customer receipts. Two layouts are recognised from the header:
  * <ul>
- *   <li>standard: Date, Amount, DESCRIPTION, REFERENCE (in ZAR);</li>
- *   <li>HSBC: Credit Amount, Debit Amount, Post Date, Narrative (in USD; rows without credit are ignored).</li>
+ *   <li>standard: Date, Amount, DESCRIPTION, REFERENCE, received in ZAR (rows without a date are ignored);</li>
+ *   <li>HSBC: Credit Amount, Debit Amount, Post Date, Narrative, received in USD (rows without a date or
+ *       without a credit amount are ignored).</li>
  * </ul>
+ * A payment gets its date, its amount received with its currency and its description (null when the file gives
+ * none). The client, the invoice amount and currency and the WHT stay null until entered with Edit payment.
  * {@link #preview} reads the file without saving anything; {@link #importFile} reads it the same way and saves.
- * The imported payments have no client until one is selected.
  */
 @Service
 @RequiredArgsConstructor
 public class PaymentCsvImportService {
 
-    private static final int STANDARD_CURRENCY_ID = 2;
-    private static final int HSBC_CURRENCY_ID = 1;
-    private static final DateTimeFormatter CSV_DATE_FORMAT = DateTimeFormatter.ofPattern("M/d/uuuu");
-    private static final DateTimeFormatter SHORT_CSV_DATE_FORMAT = DateTimeFormatter.ofPattern("M/d/uu");
+    private static final DateTimeFormatter STANDARD_DATE_FORMAT = DateTimeFormatter.ofPattern("M/d/uuuu");
+    private static final DateTimeFormatter SHORT_STANDARD_DATE_FORMAT = DateTimeFormatter.ofPattern("M/d/uu");
     private static final DateTimeFormatter HSBC_DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/uuuu");
-    /** Column names of the two layouts, shown in the preview of an Excel file. */
+
+    /** Column names of the two layouts: the HSBC one recognises an HSBC file; both name the preview of an Excel file. */
     private static final List<String> STANDARD_HEADERS = List.of("Date", "Amount", "DESCRIPTION", "REFERENCE");
     private static final List<String> HSBC_HEADERS = List.of("Credit Amount", "Debit Amount", "Post Date", "Narrative");
+
+    /** Length of the description column. */
+    private static final int DESCRIPTION_MAX = 500;
 
     private final PaymentRepository paymentRepository;
     private final CurrencyRepository currencyRepository;
@@ -83,151 +87,157 @@ public class PaymentCsvImportService {
         return result;
     }
 
-    public LocalDateTime transformDate(String value) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("CSV date is required");
-        }
-        try {
-            return LocalDate.parse(value.trim(), CSV_DATE_FORMAT).atStartOfDay();
-        } catch (DateTimeParseException exception) {
-            try {
-                return LocalDate.parse(value.trim(), SHORT_CSV_DATE_FORMAT).atStartOfDay();
-            } catch (DateTimeParseException shortFormatException) {
-                throw new IllegalArgumentException("Invalid CSV date: " + value, exception);
-            }
-        }
-    }
-
-    public BigDecimal transformAmount(String value) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("CSV amount is required");
-        }
-        String normalized = value.trim()
-                .replace(' ', ' ')
-                .replaceAll("\\s+", "")
-                .replaceAll("^[\\[\\(]+|[\\]\\)]+$", "");
-        int comma = normalized.lastIndexOf(',');
-        int dot = normalized.lastIndexOf('.');
-        if (comma >= 0 && dot >= 0) {
-            if (comma > dot) {
-                normalized = normalized.replace(".", "").replace(',', '.');
-            } else {
-                normalized = normalized.replace(",", "");
-            }
-        } else if (comma >= 0) {
-            normalized = normalized.replace(',', '.');
-        }
-        try {
-            if (!normalized.matches("[+-]?\\d+(\\.\\d+)?")) {
-                throw new NumberFormatException("unsupported amount format");
-            }
-            return new BigDecimal(normalized);
-        } catch (NumberFormatException exception) {
-            throw new IllegalArgumentException("Invalid CSV amount: " + value, exception);
-        }
-    }
-
-    public Payment transformRow(String row) {
-        return transformRow(parseCsvRow(row), currency(STANDARD_CURRENCY_ID));
-    }
-
-    public Payment transformRow(List<String> columns) {
-        return transformRow(columns, currency(STANDARD_CURRENCY_ID));
-    }
-
     private PaymentImportDto parseCsv(String fileName, byte[] content) throws IOException {
-        List<Payment> payments = new ArrayList<>();
-        List<List<String>> rows = new ArrayList<>();
-        Set<Integer> ignored = new LinkedHashSet<>();
-        List<String> headers;
-        boolean hsbc;
-
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(new ByteArrayInputStream(content), StandardCharsets.UTF_8))) {
             String header = reader.readLine();
-            if (header == null || parseCsvRow(header).size() < 4) {
-                throw new IllegalArgumentException("CSV header must contain Date, Amount, DESCRIPTION and REFERENCE");
+            List<String> columns = header == null ? List.of() : parseCsvRow(header.replace("﻿", ""));
+            if (columns.size() < 4) {
+                throw new IllegalArgumentException("The first row must be the header, with at least four columns");
             }
-            headers = firstFour(parseCsvRow(header.replace("﻿", "")));
-            hsbc = isHsbcHeader(parseCsvRow(header));
-            Currency currency = currency(hsbc ? HSBC_CURRENCY_ID : STANDARD_CURRENCY_ID);
+            List<String> headers = firstFour(columns);
+            boolean hsbc = isHsbcHeader(headers);
+            PaymentImportDto result = emptyResult(fileName, hsbc ? "HSBC CSV" : "Standard CSV", headers);
+            Currency currency = currency(hsbc);
 
-            String row;
+            String line;
             int lineNumber = 1;
-            while ((row = reader.readLine()) != null) {
+            while ((line = reader.readLine()) != null) {
                 lineNumber++;
-                if (row.isBlank()) {
-                    continue;
-                }
-                List<String> columns = parseCsvRow(row);
-                rows.add(firstFour(columns));
-                int dateIndex = hsbc ? 2 : 0;
-                if (columns.size() <= dateIndex || columns.get(dateIndex).isBlank()
-                        || (hsbc && (columns.size() <= 0 || columns.get(0).isBlank()))) {
-                    ignored.add(rows.size() - 1);
-                    continue;
-                }
-                try {
-                    payments.add(hsbc ? transformHsbcRow(columns, currency) : transformRow(columns, currency));
-                } catch (IllegalArgumentException exception) {
-                    throw new IllegalArgumentException("Invalid CSV row " + lineNumber + ": "
-                            + exception.getMessage(), exception);
+                // An empty line is not counted as read.
+                if (!line.isBlank()) {
+                    addRow(result, firstFour(parseCsvRow(line)), hsbc, currency, "CSV row " + lineNumber);
                 }
             }
+            return result;
         }
-        return new PaymentImportDto(fileName, hsbc ? "HSBC CSV" : "Standard CSV", headers, rows, ignored,
-                payments);
     }
 
     private PaymentImportDto parseExcel(String fileName, byte[] content) throws IOException {
-        List<Payment> payments = new ArrayList<>();
-        List<List<String>> rows = new ArrayList<>();
-        Set<Integer> ignored = new LinkedHashSet<>();
-        boolean hsbc;
         DataFormatter formatter = new DataFormatter();
-
         try (Workbook workbook = WorkbookFactory.create(new ByteArrayInputStream(content))) {
-            hsbc = workbook.getNumberOfSheets() == 1
-                    && isHsbcHeader(excelHeader(workbook.getSheetAt(0), formatter));
-            Currency currency = currency(hsbc ? HSBC_CURRENCY_ID : STANDARD_CURRENCY_ID);
-            int firstSheet = hsbc ? 0 : 1;
-            for (int sheetIndex = firstSheet; sheetIndex < workbook.getNumberOfSheets(); sheetIndex++) {
+            // HSBC: one sheet, recognised by its header. Standard: the first sheet is not read.
+            boolean hsbc = workbook.getNumberOfSheets() == 1
+                    && isHsbcHeader(cells(firstRow(workbook.getSheetAt(0)), formatter, HSBC_DATE_FORMAT));
+            List<String> headers = hsbc ? HSBC_HEADERS : STANDARD_HEADERS;
+            PaymentImportDto result = emptyResult(fileName, hsbc ? "HSBC Excel" : "Standard Excel", headers);
+            Currency currency = currency(hsbc);
+            DateTimeFormatter dateFormat = hsbc ? HSBC_DATE_FORMAT : STANDARD_DATE_FORMAT;
+            int dateIndex = hsbc ? 2 : 0;
+
+            for (int sheetIndex = hsbc ? 0 : 1; sheetIndex < workbook.getNumberOfSheets(); sheetIndex++) {
                 Sheet sheet = workbook.getSheetAt(sheetIndex);
                 for (Row row : sheet) {
-                    int dateIndex = hsbc ? 2 : 0;
-                    Cell dateCell = row.getCell(dateIndex);
-                    String date = dateCellValue(dateCell, formatter, hsbc);
-                    if (date.equalsIgnoreCase("date") || date.equalsIgnoreCase("post date") || isEmpty(row, formatter)) {
+                    List<String> values = cells(row, formatter, dateFormat);
+                    // The header row of each sheet and the empty rows are not counted as read.
+                    if (values.get(dateIndex).equalsIgnoreCase(headers.get(dateIndex)) || String.join("", values).isEmpty()) {
                         continue;
                     }
-
-                    List<String> columns = hsbc
-                            ? List.of(cellValue(row.getCell(0), formatter),
-                                    cellValue(row.getCell(1), formatter), date,
-                                    cellValue(row.getCell(3), formatter))
-                            : List.of(date, cellValue(row.getCell(1), formatter),
-                                    cellValue(row.getCell(2), formatter),
-                                    cellValue(row.getCell(3), formatter));
-                    rows.add(columns);
-                    if (date.isBlank() || (hsbc && cellValue(row.getCell(0), formatter).isBlank())) {
-                        ignored.add(rows.size() - 1);
-                        continue;
-                    }
-                    try {
-                        payments.add(hsbc ? transformHsbcRow(columns, currency) : transformRow(columns, currency));
-                    } catch (IllegalArgumentException exception) {
-                        throw new IllegalArgumentException("Invalid Excel row " + (row.getRowNum() + 1)
-                                + " in sheet " + sheet.getSheetName() + ": "
-                                + exception.getMessage(), exception);
-                    }
+                    addRow(result, values, hsbc, currency,
+                            "Excel row " + (row.getRowNum() + 1) + " in sheet " + sheet.getSheetName());
                 }
             }
+            return result;
         }
-        return new PaymentImportDto(fileName, hsbc ? "HSBC Excel" : "Standard Excel",
-                hsbc ? HSBC_HEADERS : STANDARD_HEADERS, rows, ignored, payments);
     }
 
-    /** The first four values of a row (missing ones are empty): the columns the import reads. */
+    private static PaymentImportDto emptyResult(String fileName, String format, List<String> headers) {
+        return new PaymentImportDto(fileName, format, headers, new ArrayList<>(), new LinkedHashSet<>(), new ArrayList<>());
+    }
+
+    /**
+     * Keeps a row of the file for the preview (its four values, as read), then ignores it (no date, or no credit
+     * amount in an HSBC file) or turns it into a payment. An invalid date or amount stops the import.
+     */
+    private void addRow(PaymentImportDto result, List<String> values, boolean hsbc, Currency currency, String position) {
+        result.getRows().add(values);
+        String date = values.get(hsbc ? 2 : 0);
+        String amount = values.get(hsbc ? 0 : 1);
+        if (date.isEmpty() || (hsbc && amount.isEmpty())) {
+            result.getIgnoredRows().add(result.getRows().size() - 1);
+            return;
+        }
+        try {
+            Payment payment = new Payment();
+            payment.setDatePayment(hsbc ? parseDate(date, HSBC_DATE_FORMAT) : parseStandardDate(date));
+            payment.setReceivedAmount(parseAmount(amount));
+            payment.setReceivedCurrency(currency);
+            // Standard: "DESCRIPTION - REFERENCE". HSBC: the narrative.
+            payment.setDescription(hsbc ? description(values.get(3)) : description(values.get(2), values.get(3)));
+            result.getPayments().add(payment);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("Invalid " + position + ": " + exception.getMessage(), exception);
+        }
+    }
+
+    /** The currency of the layout: USD for an HSBC file, ZAR for a standard file. */
+    private Currency currency(boolean hsbc) {
+        String code = hsbc ? "USD" : "ZAR";
+        return currencyRepository.findByCode(code)
+                .orElseThrow(() -> new IllegalStateException("Currency " + code + " not found"));
+    }
+
+    /** M/d/yyyy, or M/d/yy. */
+    private static LocalDateTime parseStandardDate(String value) {
+        try {
+            return parseDate(value, STANDARD_DATE_FORMAT);
+        } catch (IllegalArgumentException exception) {
+            return parseDate(value, SHORT_STANDARD_DATE_FORMAT);
+        }
+    }
+
+    private static LocalDateTime parseDate(String value, DateTimeFormatter format) {
+        try {
+            return LocalDate.parse(value, format).atStartOfDay();
+        } catch (DateTimeParseException exception) {
+            throw new IllegalArgumentException("invalid date " + value, exception);
+        }
+    }
+
+    /**
+     * 1250.50, 1,250.50 or 1.250,50 (the last separator is the decimal one), spaces and brackets allowed.
+     * A negative amount is refused, like in the payment form.
+     */
+    private static BigDecimal parseAmount(String value) {
+        if (value.isEmpty()) {
+            throw new IllegalArgumentException("amount is required");
+        }
+        String normalized = value.replace(' ', ' ')
+                .replaceAll("\\s+", "")
+                .replaceAll("^[\\[(]+|[\\])]+$", "");
+        int comma = normalized.lastIndexOf(',');
+        int dot = normalized.lastIndexOf('.');
+        if (comma >= 0 && dot >= 0) {
+            normalized = comma > dot ? normalized.replace(".", "").replace(',', '.') : normalized.replace(",", "");
+        } else if (comma >= 0) {
+            normalized = normalized.replace(',', '.');
+        }
+        if (!normalized.matches("[+-]?\\d+(\\.\\d+)?")) {
+            throw new IllegalArgumentException("invalid amount " + value);
+        }
+        BigDecimal amount = new BigDecimal(normalized);
+        if (amount.signum() < 0) {
+            throw new IllegalArgumentException("negative amount " + value);
+        }
+        return amount;
+    }
+
+    /** The non-empty texts joined by " - ", cut to the size of the column; null when there is no text. */
+    private static String description(String... texts) {
+        String text = Arrays.stream(texts).filter(part -> !part.isEmpty()).collect(Collectors.joining(" - "));
+        return text.isEmpty() ? null : text.substring(0, Math.min(text.length(), DESCRIPTION_MAX));
+    }
+
+    private static boolean isHsbcHeader(List<String> headers) {
+        return headers.stream().map(PaymentCsvImportService::normalize).toList()
+                .equals(HSBC_HEADERS.stream().map(PaymentCsvImportService::normalize).toList());
+    }
+
+    private static String normalize(String header) {
+        return header.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
+    }
+
+    /** The first four values of a CSV row, trimmed (missing ones are empty): the columns the import reads. */
     private static List<String> firstFour(List<String> columns) {
         List<String> values = new ArrayList<>();
         for (int index = 0; index < 4; index++) {
@@ -236,119 +246,30 @@ public class PaymentCsvImportService {
         return values;
     }
 
-    private Payment transformRow(List<String> columns, Currency currency) {
-        if (columns.size() < 4) {
-            throw new IllegalArgumentException("expected at least four columns");
-        }
-
-        Payment payment = new Payment();
-        payment.setDatePayment(transformDate(columns.get(0)));
-        BigDecimal amount = transformAmount(columns.get(1));
-        // Like the client, the invoice amount and currency stay empty until entered with Edit payment.
-        payment.setInvoiceAmount(null);
-        payment.setInvoiceCurrency(null);
-        payment.setReceivedAmount(amount);
-        payment.setReceivedCurrency(currency);
-        // The REFERENCE column is appended to the description: "DESCRIPTION - REFERENCE".
-        String description = columns.get(2).trim();
-        String reference = columns.get(3).trim();
-        String text = reference.isEmpty() ? description
-                : description.isEmpty() ? reference : description + " - " + reference;
-        payment.setDescription(text.isEmpty() ? null : text.length() > 500 ? text.substring(0, 500) : text);
-        return payment;
+    private static Row firstRow(Sheet sheet) {
+        return sheet.getRow(sheet.getFirstRowNum());
     }
 
-    private Payment transformHsbcRow(List<String> columns, Currency currency) {
-        if (columns.size() < 4) {
-            throw new IllegalArgumentException("expected at least four columns");
-        }
-
-        Payment payment = new Payment();
-        payment.setDatePayment(transformHsbcDate(columns.get(2)));
-        BigDecimal amount = transformAmount(columns.get(0));
-        // Like the client, the invoice amount and currency stay empty until entered with Edit payment.
-        payment.setInvoiceAmount(null);
-        payment.setInvoiceCurrency(null);
-        payment.setReceivedAmount(amount);
-        payment.setReceivedCurrency(currency);
-        payment.setDescription(columns.get(3));
-        return payment;
-    }
-
-    private LocalDateTime transformHsbcDate(String value) {
-        try {
-            return LocalDate.parse(value.trim(), HSBC_DATE_FORMAT).atStartOfDay();
-        } catch (DateTimeParseException exception) {
-            throw new IllegalArgumentException("Invalid HSBC date: " + value, exception);
-        }
-    }
-
-    private Currency currency(int id) {
-        return currencyRepository.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Currency " + id + " not found"));
-    }
-
-    private boolean isHsbcHeader(List<String> headers) {
-        if (headers.size() < 4) {
-            return false;
-        }
-        return normalize(headers.get(0)).equals("creditamount")
-                && normalize(headers.get(1)).equals("debitamount")
-                && normalize(headers.get(2)).equals("postdate")
-                && normalize(headers.get(3)).equals("narrative");
-    }
-
-    private String normalize(String value) {
-        return value == null ? "" : value.replace("﻿", "")
-                .replaceAll("\\s+", "")
-                .toLowerCase(Locale.ROOT);
-    }
-
-    /** A row whose first four cells are all empty is not counted as read. */
-    private boolean isEmpty(Row row, DataFormatter formatter) {
-        for (int index = 0; index < 4; index++) {
-            if (!cellValue(row.getCell(index), formatter).isBlank()) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private List<String> excelHeader(Sheet sheet, DataFormatter formatter) {
-        Row header = sheet.getRow(sheet.getFirstRowNum());
-        if (header == null) {
-            return List.of();
-        }
+    /** The first four cells of an Excel row as text (empty when missing); a date cell is written in the given format. */
+    private static List<String> cells(Row row, DataFormatter formatter, DateTimeFormatter dateFormat) {
         List<String> values = new ArrayList<>();
         for (int index = 0; index < 4; index++) {
-            values.add(cellValue(header.getCell(index), formatter));
+            Cell cell = row == null ? null : row.getCell(index);
+            values.add(cell == null ? "" : cellValue(cell, formatter, dateFormat));
         }
         return values;
     }
 
-    private String cellValue(Cell cell, DataFormatter formatter) {
-        if (cell == null) {
-            return "";
-        }
-        CellType valueType = cell.getCellType() == CellType.FORMULA
-                ? cell.getCachedFormulaResultType()
-                : cell.getCellType();
-        if (valueType == CellType.NUMERIC && DateUtil.isCellDateFormatted(cell)) {
-            return cell.getLocalDateTimeCellValue().toLocalDate().format(CSV_DATE_FORMAT);
+    private static String cellValue(Cell cell, DataFormatter formatter, DateTimeFormatter dateFormat) {
+        CellType type = cell.getCellType() == CellType.FORMULA ? cell.getCachedFormulaResultType() : cell.getCellType();
+        if (type == CellType.NUMERIC && DateUtil.isCellDateFormatted(cell)) {
+            return cell.getLocalDateTimeCellValue().toLocalDate().format(dateFormat);
         }
         return formatter.formatCellValue(cell).trim();
     }
 
-    private String dateCellValue(Cell cell, DataFormatter formatter, boolean hsbc) {
-        if (cell != null && cell.getCellType() == CellType.NUMERIC
-                && DateUtil.isCellDateFormatted(cell)) {
-            DateTimeFormatter format = hsbc ? HSBC_DATE_FORMAT : CSV_DATE_FORMAT;
-            return cell.getLocalDateTimeCellValue().toLocalDate().format(format);
-        }
-        return cellValue(cell, formatter);
-    }
-
-    private List<String> parseCsvRow(String row) {
+    /** Values of a CSV row: comma-separated, a value between double quotes may contain commas and "" for a quote. */
+    private static List<String> parseCsvRow(String row) {
         List<String> columns = new ArrayList<>();
         StringBuilder value = new StringBuilder();
         boolean quoted = false;

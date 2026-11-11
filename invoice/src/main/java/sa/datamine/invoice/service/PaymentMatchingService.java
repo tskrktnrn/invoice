@@ -10,7 +10,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 import org.springframework.data.domain.Page;
@@ -72,9 +71,7 @@ public class PaymentMatchingService {
                 if (details.putIfAbsent(detail.getIdPaymentDetails(), detail) == null) {
                     grown = true;
                     paymentIds.add(detail.getPayment().getIdPayment());
-                    if (detail.getGpId() != null) {
-                        gpIds.add(detail.getGpId());
-                    }
+                    gpIds.add(detail.getGpId());
                 }
             }
         }
@@ -90,12 +87,11 @@ public class PaymentMatchingService {
         return summarize(payments, sortedDetails, gpAmounts(sortedDetails));
     }
 
-    /** Builds the totals and the status of a group; also used to simulate a change before applying it. */
-    public PaymentMatchingDto summarize(List<Payment> payments, List<PaymentDetails> details,
+    /** Builds the totals and the status of a group. */
+    private PaymentMatchingDto summarize(List<Payment> payments, List<PaymentDetails> details,
             Map<String, BigDecimal> gpAmounts) {
         BigDecimal receivedTotal = payments.stream()
                 .map(Payment::getReceivedAmount)
-                .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal gpTotal = gpAmounts.values().stream()
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -112,7 +108,7 @@ public class PaymentMatchingService {
                 findStatus(code));
     }
 
-    public Map<String, BigDecimal> gpAmounts(Collection<PaymentDetails> details) {
+    private static Map<String, BigDecimal> gpAmounts(Collection<PaymentDetails> details) {
         Map<String, BigDecimal> amounts = new LinkedHashMap<>();
         for (PaymentDetails detail : details) {
             amounts.putIfAbsent(detail.getGpId(), detail.getAmount());
@@ -120,7 +116,7 @@ public class PaymentMatchingService {
         return amounts;
     }
 
-    public PaymentStatus findStatus(String code) {
+    private PaymentStatus findStatus(String code) {
         return statusRepository.findByCode(code)
                 .orElseThrow(() -> new IllegalStateException("Payment status not found: " + code));
     }

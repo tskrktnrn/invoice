@@ -13,7 +13,6 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
@@ -21,7 +20,6 @@ import org.hibernate.annotations.CreationTimestamp;
 @Table(name = "payment_details")
 @Getter
 @Setter
-@NoArgsConstructor
 public class PaymentDetails {
 
     @Id
@@ -47,14 +45,14 @@ public class PaymentDetails {
     // Read from the GP invoice (not columns of payment_details): the matching and the screens use them.
 
     public String getGpId() {
-        return gpInvoice == null ? null : gpInvoice.getReference();
+        return gpInvoice.getReference();
     }
 
     public BigDecimal getAmount() {
-        return gpInvoice == null ? null : gpInvoice.getAmount();
+        return gpInvoice.getAmount();
     }
 
     public Currency getCurrency() {
-        return gpInvoice == null ? null : gpInvoice.getCurrency();
+        return gpInvoice.getCurrency();
     }
 }

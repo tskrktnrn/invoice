@@ -40,7 +40,10 @@ public class PaymentDetailsService {
 
     /** Detail being edited, checked against the payment shown on the current view. */
     public PaymentDetails findDetailInGroup(Integer idPayment, Integer idDetail) {
-        PaymentMatchingDto group = matchingService.loadGroup(idPayment);
+        return findDetail(matchingService.loadGroup(idPayment), idDetail);
+    }
+
+    private static PaymentDetails findDetail(PaymentMatchingDto group, Integer idDetail) {
         return group.getDetails().stream()
                 .filter(detail -> detail.getIdPaymentDetails().equals(idDetail))
                 .findFirst()
@@ -64,24 +67,26 @@ public class PaymentDetailsService {
         return detail;
     }
 
-    /** Replaces the GP invoice of one link of the payment. Always allowed. */
-    public void updateGp(Integer idPayment, Integer idDetail, PaymentDetailsFormDto form, Integer userId) {
-        PaymentDetails detail = findDetailInGroup(idPayment, idDetail);
+    /** Replaces the GP invoice of one link of the payment and returns the link. Always allowed. */
+    public PaymentDetails updateGp(Integer idPayment, Integer idDetail, PaymentDetailsFormDto form, Integer userId) {
+        PaymentMatchingDto group = matchingService.loadGroup(idPayment);
+        PaymentDetails detail = findDetail(group, idDetail);
         GpInvoice gpInvoice = findGpInvoice(form.getGpInvoiceId());
         if (!gpInvoice.getIdGpInvoice().equals(detail.getGpInvoice().getIdGpInvoice())) {
             checkGpInvoiceIsFree(idPayment, gpInvoice);
             detail.setGpInvoice(gpInvoice);
         }
 
-        Set<Integer> affected = matchingService.loadGroup(idPayment).getPaymentIds();
-        matchingService.recordHistory(affected, detail.getPayment().getIdPayment(), detail, false,
+        matchingService.recordHistory(group.getPaymentIds(), detail.getPayment().getIdPayment(), detail, false,
                 form.getNote(), userId);
+        return detail;
     }
 
     /** Removes one GP invoice; history entries attached to it are deleted with it. Always allowed. */
     public void deleteDetail(Integer idPayment, Integer idDetail, Integer userId) {
-        PaymentDetails detail = findDetailInGroup(idPayment, idDetail);
-        Set<Integer> affected = matchingService.loadGroup(idPayment).getPaymentIds();
+        PaymentMatchingDto group = matchingService.loadGroup(idPayment);
+        PaymentDetails detail = findDetail(group, idDetail);
+        Set<Integer> affected = group.getPaymentIds();
         Integer owner = detail.getPayment().getIdPayment();
 
         historyRepository.deleteByPaymentDetails_IdPaymentDetails(idDetail);

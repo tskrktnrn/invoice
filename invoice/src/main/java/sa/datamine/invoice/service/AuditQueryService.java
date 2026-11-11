@@ -49,11 +49,9 @@ public class AuditQueryService {
 
     public Map<String, Object> statistics() {
         LocalDate today = LocalDate.now();
-        return Map.of("total", repository.count(), "successful", repository.countByStatus("SUCCESS"),
+        return Map.of("successful", repository.countByStatus("SUCCESS"),
                 "failed", repository.countByStatus("FAILURE"),
-                "today", repository.countBetween(startOfDayUtc(today), startOfDayUtc(today.plusDays(1))),
-                "mostActiveUsers", rows(repository.mostActiveUsers(PageRequest.of(0, 5))),
-                "mostFrequentActions", rows(repository.mostFrequentActions(PageRequest.of(0, 5))));
+                "today", repository.countBetween(startOfDayUtc(today), startOfDayUtc(today.plusDays(1))));
     }
 
     public List<String> actions() { return repository.findActions(); }
@@ -64,8 +62,5 @@ public class AuditQueryService {
         return day.atStartOfDay(ZoneId.systemDefault()).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
     }
 
-    private List<Map<String, Object>> rows(List<Object[]> rows) {
-        return rows.stream().map(row -> Map.of("name", row[0], "count", row[1])).toList();
-    }
     private boolean hasText(String value) { return value != null && !value.isBlank(); }
 }

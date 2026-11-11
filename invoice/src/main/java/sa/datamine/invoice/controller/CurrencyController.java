@@ -2,6 +2,7 @@ package sa.datamine.invoice.controller;
 
 import java.util.Map;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -63,6 +64,8 @@ public class CurrencyController {
             auditService.record(creating ? "CREATE" : "UPDATE", "Currency", saved.getIdCurrency(),
                     creating ? "Currency created" : "Currency updated",
                     before, AuditSnapshot.currency(saved), "SUCCESS", null);
+            redirectAttributes.addFlashAttribute("success",
+                    "Currency " + saved.getCode() + (creating ? " created" : " updated"));
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
         }
@@ -72,12 +75,17 @@ public class CurrencyController {
     /** POST (with the CSRF token), not GET: deleting a currency is not a link that can be followed by accident. */
     @PostMapping("/delete/{id}")
     public String delete(@PathVariable Integer id, RedirectAttributes redirectAttributes) {
+        Map<String, Object> before = AuditSnapshot.currency(currencyService.findById(id));
         try {
-            Map<String, Object> before = AuditSnapshot.currency(currencyService.findById(id));
             currencyService.delete(id);
             auditService.record("DELETE", "Currency", id, "Currency deleted", before, null, "SUCCESS", null);
+            redirectAttributes.addFlashAttribute("success", "Currency " + before.get("code") + " deleted");
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
+        } catch (DataIntegrityViolationException exception) {
+            // Still used by payments or GP invoices: the foreign keys refuse the deletion.
+            redirectAttributes.addFlashAttribute("error", "Currency " + before.get("code")
+                    + " cannot be deleted: it is used by payments or GP invoices.");
         }
         return "redirect:/currencies";
     }

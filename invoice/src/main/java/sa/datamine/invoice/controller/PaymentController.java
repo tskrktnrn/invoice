@@ -113,7 +113,7 @@ public class PaymentController {
                 List<Integer> rest = new ArrayList<>(clientIds);
                 rest.remove(client.getIdClient());
                 activeFilters.add(new ActiveFilterDto("Client: " + (client.getAccountNumber() == null
-                        ? client.getName() : client.getAccountNumber() + " - " + client.getName()),
+                        ? client.getName() : client.getName() + " - " + client.getAccountNumber()),
                         listUrl(rest, countryIds, statusCode, dateFrom, dateTo)));
             }
         }
@@ -195,6 +195,7 @@ public class PaymentController {
     public String create(Model model) {
         PaymentFormDto form = new PaymentFormDto();
         form.setDatePayment(LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES));
+        form.setReceivedCurrencyId(currencyService.findUsd().getIdCurrency());   // USD proposed first
         model.addAttribute("payment", form);
         loadReferences(model);
         return "payment/form";
@@ -217,9 +218,6 @@ public class PaymentController {
         auditService.record("VIEW", "Payment", id, "Payment viewed",
                 null, null, "SUCCESS", Map.of("sensitive", true));
         PaymentMatchingDto matching = matchingService.loadGroup(id);
-
-        PaymentDetailsFormDto detailsForm = new PaymentDetailsFormDto();
-
         var gpLinks = matchingService.findLinksPage(matching, gpPage);
         var histories = matchingService.findHistoryPage(id, historyPage);
 
@@ -232,7 +230,7 @@ public class PaymentController {
         model.addAttribute("historyPageBase", "/payments/view/" + id + "?gpPage=" + gpLinks.getNumber() + "&");
         model.addAttribute("attachments", paymentService.findAttachments(id));
         model.addAttribute("gpInvoices", gpInvoiceService.findAll());
-        model.addAttribute("detailsForm", detailsForm);
+        model.addAttribute("detailsForm", new PaymentDetailsFormDto());
         return "payment/view";
     }
 
@@ -240,7 +238,8 @@ public class PaymentController {
     public String save(
             @ModelAttribute PaymentFormDto payment,
             @AuthenticationPrincipal CustomUserDetails principal,
-            Model model) {
+            Model model,
+            RedirectAttributes redirectAttributes) {
         // The "before" values are read before the save: the save updates the loaded payment in place.
         boolean creating = payment.getIdPayment() == null;
         try {
@@ -250,6 +249,8 @@ public class PaymentController {
             auditService.record(creating ? "CREATE" : "UPDATE", "Payment", saved.getIdPayment(),
                     creating ? "Payment created" : "Payment updated",
                     before, AuditSnapshot.payment(saved), "SUCCESS", null);
+            redirectAttributes.addFlashAttribute("success",
+                    "Payment " + saved.getLabel() + (creating ? " created" : " updated"));
             return "redirect:/payments";
         } catch (IllegalArgumentException exception) {
             // Back to the form with what was typed (the attachment is chosen again) and the reason.
@@ -288,16 +289,23 @@ public class PaymentController {
         return "payment/import";
     }
 
-    /** Saves the payments of the previewed file, writes the audit log and says how many rows were taken. */
+    /**
+     * Saves the payments of the chosen file, or of the previewed one when no file is chosen, writes the audit log
+     * and says how many rows were taken.
+     */
     @PostMapping("/import")
-    public String importPayments(HttpSession session, RedirectAttributes redirectAttributes) {
-        byte[] content = (byte[]) session.getAttribute(IMPORT_FILE);
-        String name = (String) session.getAttribute(IMPORT_NAME);
-        if (content == null) {
-            redirectAttributes.addFlashAttribute("error", "Choose a file and preview it before importing");
+    public String importPayments(
+            @RequestParam(value = "file", required = false) MultipartFile file,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+        boolean chosen = file != null && !file.isEmpty();
+        String name = chosen ? file.getOriginalFilename() : (String) session.getAttribute(IMPORT_NAME);
+        if (!chosen && name == null) {
+            redirectAttributes.addFlashAttribute("error", "Choose a CSV or Excel file to import");
             return "redirect:/payments/import";
         }
         try {
+            byte[] content = chosen ? file.getBytes() : (byte[]) session.getAttribute(IMPORT_FILE);
             PaymentImportDto result = csvImportService.importFile(name, content);
             session.removeAttribute(IMPORT_FILE);
             session.removeAttribute(IMPORT_NAME);
@@ -341,10 +349,14 @@ public class PaymentController {
     @PostMapping("/delete/{id}")
     public String delete(
             @PathVariable Integer id,
-            @AuthenticationPrincipal CustomUserDetails principal) {
-        Map<String, Object> before = AuditSnapshot.payment(paymentService.findById(id));
+            @AuthenticationPrincipal CustomUserDetails principal,
+            RedirectAttributes redirectAttributes) {
+        Payment payment = paymentService.findById(id);
+        Map<String, Object> before = AuditSnapshot.payment(payment);
+        String label = payment.getLabel();
         paymentService.delete(id, principal.getId());
         auditService.record("DELETE", "Payment", id, "Payment deleted", before, null, "SUCCESS", null);
+        redirectAttributes.addFlashAttribute("success", "Payment " + label + " deleted");
         return "redirect:/payments";
     }
 

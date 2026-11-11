@@ -23,12 +23,13 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import sa.datamine.invoice.dto.ActiveFilterDto;
 import sa.datamine.invoice.dto.UserFormDto;
+import sa.datamine.invoice.entity.AppUser;
 import sa.datamine.invoice.exception.EmailAlreadyUsedException;
 import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.AppUserService;
 
 /**
- * User management: list, register, edit (role, status, password). Administrators only.
+ * User management: list, register, edit (role, status), switch the status from the list. Administrators only.
  * No deletion: an account is retired by setting its status to inactive.
  * The same rule is set twice on purpose: on the URL (SecurityConfig) and on the class (here).
  */
@@ -37,10 +38,6 @@ import sa.datamine.invoice.service.AppUserService;
 @PreAuthorize("hasRole('ADMINISTRATOR')")
 @RequiredArgsConstructor
 public class UserController {
-
-    private static final int PASSWORD_MIN = 8;
-    /** 72 = limit of BCrypt (bytes). */
-    private static final int PASSWORD_MAX = 72;
 
     private final AppUserService appUserService;
 
@@ -145,18 +142,30 @@ public class UserController {
         return "redirect:/users";
     }
 
-    /** Password: required when registering, optional when editing (blank = keep the current one). */
+    /** Password: chosen at registration only (an existing user changes their own with "Change my password"). */
     private void checkPassword(UserFormDto form, BindingResult result) {
-        if (form.isCreation() && !form.hasPassword()) {
-            result.rejectValue("password", "required", "Password is required");
-        } else if (form.hasPassword()) {
-            int length = form.getPassword().length();
-            if (length < PASSWORD_MIN || length > PASSWORD_MAX) {
-                result.rejectValue("password", "size", "Between " + PASSWORD_MIN + " and " + PASSWORD_MAX + " characters");
-            } else if (!form.getPassword().equals(form.getConfirmPassword())) {
-                result.rejectValue("confirmPassword", "mismatch", "Passwords do not match");
+        if (form.isCreation()) {
+            try {
+                AppUserService.checkNewPassword(form.getPassword(), form.getConfirmPassword());
+            } catch (IllegalArgumentException exception) {
+                result.rejectValue("password", "invalid", exception.getMessage());
             }
         }
+    }
+
+    /** List button: an active user becomes inactive and the other way round (written to the history). */
+    @PostMapping("/switch-status/{id}")
+    public String switchStatus(@PathVariable Integer id,
+                               @AuthenticationPrincipal CustomUserDetails principal,
+                               RedirectAttributes redirectAttributes) {
+        try {
+            AppUser user = appUserService.switchStatus(id, principal.getId());
+            redirectAttributes.addFlashAttribute("success",
+                    "User " + user.getName() + " is now " + user.getUserStatus().getValue().toLowerCase());
+        } catch (IllegalArgumentException exception) {
+            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+        }
+        return "redirect:/users";
     }
 
     /**

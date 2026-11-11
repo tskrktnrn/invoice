@@ -58,7 +58,7 @@ public class ClientController {
         // One removable chip per active filter.
         List<ActiveFilterDto> activeFilters = new ArrayList<>();
         if (hasText(name)) {
-            activeFilters.add(new ActiveFilterDto("Name: " + name.trim(), listUrl(null, account, countryId)));
+            activeFilters.add(new ActiveFilterDto("Client: " + name.trim(), listUrl(null, account, countryId)));
         }
         if (hasText(account)) {
             activeFilters.add(new ActiveFilterDto("Account number: " + account.trim(), listUrl(name, null, countryId)));
@@ -118,8 +118,10 @@ public class ClientController {
     @PostMapping("/save")
     public String save(@ModelAttribute Client client, BindingResult result, Model model,
             RedirectAttributes redirectAttributes) {
-        // The account number is optional: stored without surrounding spaces, or NULL when left blank.
+        // Stored without surrounding spaces; an optional field left blank is stored as NULL, never as "".
+        client.setName(client.getName() == null ? null : client.getName().trim());
         client.setAccountNumber(hasText(client.getAccountNumber()) ? client.getAccountNumber().trim() : null);
+        client.setBillingAddress(hasText(client.getBillingAddress()) ? client.getBillingAddress().trim() : null);
         if (result.hasErrors()) {
             model.addAttribute("countries", clientService.getCountries());
             return "client/form";

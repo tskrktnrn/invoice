@@ -93,10 +93,9 @@ public class PaymentDetailsController {
         try {
             // The "before" values are read before the update: the update changes the loaded GP invoice in place.
             Map<String, Object> before = AuditSnapshot.detail(detailsService.findDetailInGroup(paymentId, detailId));
-            detailsService.updateGp(paymentId, detailId, form, principal.getId());
-            Map<String, Object> after = AuditSnapshot.detail(detailsService.findDetailInGroup(paymentId, detailId));
+            PaymentDetails updated = detailsService.updateGp(paymentId, detailId, form, principal.getId());
             auditService.record("UPDATE", "PaymentDetails", detailId, "GP invoice updated",
-                    before, after, "SUCCESS", null);
+                    before, AuditSnapshot.detail(updated), "SUCCESS", null);
             redirectAttributes.addFlashAttribute("success", "GP invoice updated");
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());

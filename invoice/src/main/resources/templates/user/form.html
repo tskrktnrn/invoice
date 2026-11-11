@@ -20,7 +20,8 @@
         <div class="form-header">
             <div class="header-icon"><i class="bi bi-person-badge"></i></div>
             <h1 th:text="${userForm.creation} ? 'New user' : 'Edit user'">New user</h1>
-            <p>Same order as the user list. The role decides what the user can do; an inactive user cannot log in.</p>
+            <p>Same order as the user list. The role decides what the user can do; an inactive user cannot log in.
+                A password is chosen here at registration only: afterwards each user changes their own.</p>
         </div>
 
         <form th:action="@{/users/save}" th:object="${userForm}" method="post" novalidate>
@@ -77,25 +78,18 @@
                     </div>
                 </div>
 
-                <!-- 3. Password | Confirm password -->
-                <div class="form-grid">
+                <!-- 3. Password | Confirm password: registration only (afterwards, "Change my password") -->
+                <div class="form-grid" th:if="${userForm.creation}">
                     <div>
-                        <label for="password" class="form-label">
-                            Password
-                            <span class="required" th:if="${userForm.creation}">*</span>
-                            <span class="optional-label" th:unless="${userForm.creation}">Leave blank to keep it</span>
-                        </label>
+                        <label for="password" class="form-label">Password <span class="required">*</span></label>
                         <input type="password" id="password" th:field="*{password}" class="form-control"
-                               maxlength="72" autocomplete="new-password" th:required="${userForm.creation}">
+                               minlength="8" maxlength="72" autocomplete="new-password" required>
                         <p class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></p>
                     </div>
                     <div>
-                        <label for="confirmPassword" class="form-label">
-                            Confirm password <span class="required" th:if="${userForm.creation}">*</span>
-                        </label>
+                        <label for="confirmPassword" class="form-label">Confirm password <span class="required">*</span></label>
                         <input type="password" id="confirmPassword" th:field="*{confirmPassword}" class="form-control"
-                               maxlength="72" autocomplete="new-password" th:required="${userForm.creation}">
-                        <p class="field-error" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}"></p>
+                               minlength="8" maxlength="72" autocomplete="new-password" required>
                     </div>
                 </div>
 

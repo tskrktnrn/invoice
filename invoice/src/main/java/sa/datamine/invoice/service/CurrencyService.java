@@ -1,17 +1,20 @@
 package sa.datamine.invoice.service;
 
-import sa.datamine.invoice.entity.Currency;
 import java.util.List;
+import java.util.Locale;
 import java.util.NoSuchElementException;
 
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
+import sa.datamine.invoice.entity.Currency;
 import sa.datamine.invoice.repository.CurrencyRepository;
 
-@RequiredArgsConstructor 
-@Service 
+/** Currencies. USD is always listed and proposed first, and it is never edited nor deleted. */
+@Service
+@RequiredArgsConstructor
 public class CurrencyService {
 
     /** Rows per page of the currency list. */
@@ -22,12 +25,13 @@ public class CurrencyService {
 
     private final CurrencyRepository currencyRepository;
 
+    /** Every currency, USD first. */
     public List<Currency> findAll() {
-        return currencyRepository.findAll();
+        return currencyRepository.findAllUsdFirst();
     }
 
     public Page<Currency> findPage(int page) {
-        return PageSupport.query(page, LIST_PAGE_SIZE, currencyRepository::findAllByOrderByCodeAsc);
+        return PageSupport.query(page, LIST_PAGE_SIZE, currencyRepository::findPageUsdFirst);
     }
 
     public Currency findById(Integer id) {
@@ -35,6 +39,7 @@ public class CurrencyService {
                 .orElseThrow(() -> new NoSuchElementException("Currency not found"));
     }
 
+    /** USD: the currency proposed by default in the forms. */
     public Currency findUsd() {
         return currencyRepository.findByCode("USD")
                 .orElseThrow(() -> new IllegalStateException("USD currency not found"));
@@ -52,22 +57,33 @@ public class CurrencyService {
         return currency != null && "USD".equalsIgnoreCase(currency.getCode());
     }
 
-    /** USD is never edited, and no other currency can take its code. */
+    /** USD is never edited; a code is stored in capitals and used by one currency only. */
     public Currency save(Currency currency) {
         if (currency.getIdCurrency() != null && isUsd(findById(currency.getIdCurrency()))) {
             throw new IllegalArgumentException("USD cannot be edited because it is required for invoices");
         }
-        if (isUsd(currency)) {
-            throw new IllegalArgumentException("USD already exists");
+        if (currency.getCode() == null || currency.getCode().isBlank()
+                || currency.getValue() == null || currency.getValue().isBlank()) {
+            throw new IllegalArgumentException("Code and name are required");
         }
+        currency.setCode(currency.getCode().trim().toUpperCase(Locale.ROOT));
+        currency.setValue(currency.getValue().trim());
+        currencyRepository.findByCode(currency.getCode())
+                .filter(other -> !other.getIdCurrency().equals(currency.getIdCurrency()))
+                .ifPresent(other -> {
+                    throw new IllegalArgumentException("Currency " + other.getCode() + " already exists");
+                });
         return currencyRepository.save(currency);
     }
 
+    /** Flushed here so that a currency still used by payments or GP invoices fails now (DataIntegrityViolationException). */
+    @Transactional
     public void delete(Integer id) {
         Currency currency = findById(id);
         if (isUsd(currency)) {
             throw new IllegalArgumentException("USD cannot be deleted because it is required for invoices");
         }
-        currencyRepository.deleteById(id);
+        currencyRepository.delete(currency);
+        currencyRepository.flush();
     }
 }

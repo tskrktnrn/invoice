@@ -1,6 +1,5 @@
 package sa.datamine.invoice.repository;
 
-import sa.datamine.invoice.entity.AppUser;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -9,9 +8,9 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
 
-@Repository
+import sa.datamine.invoice.entity.AppUser;
+
 public interface AppUserRepository extends JpaRepository<AppUser, Integer> {
 
     @EntityGraph(attributePaths = {"role", "userStatus"})

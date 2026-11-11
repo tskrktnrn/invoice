@@ -91,10 +91,10 @@ public class GpInvoiceService {
         if (gpInvoices.isEmpty()) {
             return Map.of();
         }
+        // A GP invoice belongs to one payment only (unique index): one link per GP invoice.
         return detailsRepository.findByGpInvoice_IdGpInvoiceIn(
                         gpInvoices.stream().map(GpInvoice::getIdGpInvoice).toList()).stream()
-                .collect(Collectors.toMap(detail -> detail.getGpInvoice().getIdGpInvoice(),
-                        PaymentDetails::getPayment, (first, second) -> first));
+                .collect(Collectors.toMap(detail -> detail.getGpInvoice().getIdGpInvoice(), PaymentDetails::getPayment));
     }
 
     @Transactional(readOnly = true)
@@ -116,9 +116,9 @@ public class GpInvoiceService {
     }
 
     /** New GP invoice: always PENDING VALIDATION, with the first row of its history. */
-    public GpInvoice create(GpInvoiceFormDto form, Integer actorId, boolean admin) {
+    public GpInvoice create(GpInvoiceFormDto form, Integer actorId) {
         GpInvoice gpInvoice = new GpInvoice();
-        fill(gpInvoice, form, admin);
+        fill(gpInvoice, form);
         GpInvoiceStatus pending = findStatus(GpInvoiceStatus.PENDING_VALIDATION);
         gpInvoice.setStatus(pending);
         GpInvoice saved = gpInvoiceRepository.save(gpInvoice);
@@ -130,16 +130,16 @@ public class GpInvoiceService {
      * Updates a GP invoice. A VALIDATED one that really changes goes back to PENDING VALIDATION.
      * The payments that use it are not recalculated here.
      */
-    public GpInvoice update(Integer id, GpInvoiceFormDto form, Integer actorId, boolean admin) {
+    public GpInvoice update(Integer id, GpInvoiceFormDto form, Integer actorId) {
         GpInvoice gpInvoice = findById(id);
         String before = signature(gpInvoice);
-        fill(gpInvoice, form, admin);
+        fill(gpInvoice, form);
         if (gpInvoice.isValidated() && !before.equals(signature(gpInvoice))) {
             GpInvoiceStatus pending = findStatus(GpInvoiceStatus.PENDING_VALIDATION);
             gpInvoice.setStatus(pending);
             writeHistory(gpInvoice, pending, actorId, "Back to pending validation after an update");
         }
-        return gpInvoiceRepository.save(gpInvoice);
+        return gpInvoice;
     }
 
     /** Administrators only: PENDING VALIDATION -> VALIDATED. */
@@ -154,7 +154,7 @@ public class GpInvoiceService {
         GpInvoiceStatus validated = findStatus(GpInvoiceStatus.VALIDATED);
         gpInvoice.setStatus(validated);
         writeHistory(gpInvoice, validated, actorId, "Validated");
-        return gpInvoiceRepository.save(gpInvoice);
+        return gpInvoice;
     }
 
     /** Refused while a payment uses it; a validated one can be deleted by an administrator only. */
@@ -174,7 +174,7 @@ public class GpInvoiceService {
     }
 
     /** Checks the form and copies it to the GP invoice. */
-    private void fill(GpInvoice gpInvoice, GpInvoiceFormDto form, boolean admin) {
+    private void fill(GpInvoice gpInvoice, GpInvoiceFormDto form) {
         String reference = form.getReference() == null ? "" : form.getReference().trim();
         if (reference.isEmpty()) {
             throw new IllegalArgumentException("GP ID is required");
@@ -218,7 +218,7 @@ public class GpInvoiceService {
         GpInvoiceStatusHistory entry = new GpInvoiceStatusHistory();
         entry.setGpInvoice(gpInvoice);
         entry.setStatus(status);
-        entry.setChangedBy(actorId == null ? null : appUserRepository.getReferenceById(actorId));
+        entry.setChangedBy(appUserRepository.getReferenceById(actorId));
         entry.setNote(note);
         historyRepository.save(entry);
     }

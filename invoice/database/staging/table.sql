@@ -94,9 +94,9 @@ IF OBJECT_ID(N'dbo.client', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.client (
         id_client       INT IDENTITY(1,1) NOT NULL,
-        name            NVARCHAR(150)     NOT NULL,
+        name            NVARCHAR(150)     NOT NULL,  -- what the bank gives: client or company name, bank account number...
         billing_address NVARCHAR(500)     NULL,
-        account_number  NVARCHAR(100)     NULL,      -- client number in the internal system (CID001...), optional
+        account_number  NVARCHAR(100)     NULL,      -- client ID in the internal system (CID001...), entered later
         country_id      INT               NOT NULL,
         CONSTRAINT PK_client PRIMARY KEY CLUSTERED (id_client),
         CONSTRAINT FK_client_country FOREIGN KEY (country_id)
