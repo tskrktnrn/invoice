@@ -239,7 +239,7 @@ BEGIN
         id_payment       INT IDENTITY(1,1) NOT NULL,
         date_payment         DATETIME2(0)      NOT NULL,  -- date of the payment, entered by the user
         client_id            INT               NULL,      -- NULL for an imported payment until a client is selected
-        description          NVARCHAR(500)     NULL,
+        description          NVARCHAR(500)     NOT NULL,  -- typed, or given by the bank statement
         invoice_amount       DECIMAL(18,2)     NULL,
         invoice_currency_id  INT               NULL,      -- any currency
         received_amount      DECIMAL(18,2)     NOT NULL,

@@ -36,7 +36,7 @@ public class Payment {
             foreignKey = @ForeignKey(name = "FK_payment_client"))
     private Client client;
 
-    @Column(name = "description", length = 500)
+    @Column(name = "description", nullable = false, length = 500)
     private String description;
 
     /** Set together with invoiceCurrency, or both null (CK_payment_invoice_pair). Any currency. */

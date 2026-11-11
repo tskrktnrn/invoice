@@ -153,10 +153,11 @@ public class PaymentService {
                 ? new Payment()
                 : findById(form.getIdPayment());
 
-        if (form.getClientId() == null) {
+        // A new payment needs its client; an existing one may still have none (imported payment).
+        if (form.getClientId() == null && creating) {
             throw new BusinessException("Client is required.");
         }
-        payment.setClient(clientRepository.findById(form.getClientId())
+        payment.setClient(form.getClientId() == null ? null : clientRepository.findById(form.getClientId())
             .orElseThrow(() -> new BusinessException("Client not found: choose a client in the list.")));
         // Invoice: any currency, optional, but amount and currency go together.
         if ((form.getInvoiceAmount() == null) != (form.getInvoiceCurrencyId() == null)) {
@@ -179,13 +180,18 @@ public class PaymentService {
         checkNotNegative(form.getInvoiceAmount(), "Invoice amount");
         checkNotNegative(form.getReceivedAmount(), "Amount received");
         checkNotNegative(form.getWhtAmount(), "WHT");
-        payment.setDescription(form.getDescription() == null || form.getDescription().isBlank()
-            ? null : form.getDescription().trim());
+        if (form.getDescription() == null || form.getDescription().isBlank()) {
+            throw new BusinessException("Description is required.");
+        }
+        payment.setDescription(form.getDescription().trim());
         checkLength(payment.getDescription(), 500, "Description");
         payment.setInvoiceAmount(form.getInvoiceAmount());
         payment.setReceivedAmount(form.getReceivedAmount());
         payment.setWhtAmount(form.getWhtAmount());
-        payment.setDatePayment(form.getDatePayment());
+        // The screens give a day: an existing payment keeps its time when its day does not change.
+        LocalDateTime current = payment.getDatePayment();
+        payment.setDatePayment(current != null && current.toLocalDate().equals(form.getDatePayment())
+            ? current : form.getDatePayment().atStartOfDay());
         if (payment.getIdLink() != null) {
             // The payments linked together share their client.
             paymentRepository.findByIdLinkOrderByDatePaymentAscIdPaymentAsc(payment.getIdLink())

@@ -5,8 +5,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -212,7 +210,7 @@ public class PaymentController {
     @GetMapping("/new")
     public String create(Model model) {
         PaymentFormDto form = new PaymentFormDto();
-        form.setDatePayment(LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES));
+        form.setDatePayment(LocalDate.now());
         form.setReceivedCurrencyId(currencyService.findUsd().getIdCurrency());   // USD proposed first
         model.addAttribute("payment", form);
         loadReferences(model);
@@ -271,7 +269,8 @@ public class PaymentController {
                     creating ? "Payment created" : "Payment updated",
                     before, AuditSnapshot.payment(saved), "SUCCESS", null);
             Flash.success(redirectAttributes, "Payment " + saved.getLabel() + (creating ? " created." : " updated."));
-            return "redirect:/payments";
+            // A new payment goes back to the list; an edited one to its view.
+            return creating ? "redirect:/payments" : "redirect:/payments/view/" + saved.getIdPayment();
         } catch (BusinessException exception) {
             // Back to the form with what was typed (the attachment is chosen again) and the reason.
             model.addAttribute("payment", payment);
@@ -385,7 +384,7 @@ public class PaymentController {
     private PaymentFormDto toForm(Payment payment) {
         PaymentFormDto form = new PaymentFormDto();
         form.setIdPayment(payment.getIdPayment());
-        form.setDatePayment(payment.getDatePayment());
+        form.setDatePayment(payment.getDatePayment().toLocalDate());
         if (payment.getClient() != null) {
             form.setClientId(payment.getClient().getIdClient());
         }

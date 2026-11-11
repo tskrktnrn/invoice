@@ -51,9 +51,10 @@ public class GpInvoiceController {
     public String list(
             @RequestParam(required = false) String reference,
             @RequestParam(required = false) Integer statusId,
+            @RequestParam(required = false) Boolean used,
             @RequestParam(defaultValue = "0") int page,
             Model model) {
-        var result = gpInvoiceService.findPage(reference, statusId, page);
+        var result = gpInvoiceService.findPage(reference, statusId, used, page);
         List<GpInvoiceStatus> statuses = gpInvoiceService.findStatuses();
 
         model.addAttribute("page", result);
@@ -62,18 +63,23 @@ public class GpInvoiceController {
         model.addAttribute("statuses", statuses);
         model.addAttribute("reference", reference);
         model.addAttribute("statusId", statusId);
+        model.addAttribute("used", used);
 
         // Pager links keep every filter.
-        String base = listUrl(reference, statusId);
+        String base = listUrl(reference, statusId, used);
         model.addAttribute("pageBase", base + (base.contains("?") ? "&" : "?"));
 
         List<ActiveFilterDto> activeFilters = new ArrayList<>();
         if (reference != null && !reference.isBlank()) {
-            activeFilters.add(new ActiveFilterDto("GP ID: " + reference.trim(), listUrl(null, statusId)));
+            activeFilters.add(new ActiveFilterDto("GP ID: " + reference.trim(), listUrl(null, statusId, used)));
         }
         statuses.stream().filter(status -> status.getIdGpInvoiceStatus().equals(statusId)).findFirst()
                 .ifPresent(status -> activeFilters.add(
-                        new ActiveFilterDto("Status: " + status.getValue(), listUrl(reference, null))));
+                        new ActiveFilterDto("Status: " + status.getValue(), listUrl(reference, null, used))));
+        if (used != null) {
+            activeFilters.add(new ActiveFilterDto("Payment: " + (used ? "Used" : "Unused"),
+                    listUrl(reference, statusId, null)));
+        }
         model.addAttribute("activeFilters", activeFilters);
         return "gp-invoice/list";
     }
@@ -216,11 +222,12 @@ public class GpInvoiceController {
     }
 
     /** URL of the list with the given filters (and no page number). */
-    private String listUrl(String reference, Integer statusId) {
+    private String listUrl(String reference, Integer statusId, Boolean used) {
         return UriComponentsBuilder.fromPath("/gp-invoices")
                 .queryParamIfPresent("reference",
                         Optional.ofNullable(reference).filter(text -> !text.isBlank()).map(String::trim))
                 .queryParamIfPresent("statusId", Optional.ofNullable(statusId))
+                .queryParamIfPresent("used", Optional.ofNullable(used))
                 .build().encode().toUriString();
     }
 }

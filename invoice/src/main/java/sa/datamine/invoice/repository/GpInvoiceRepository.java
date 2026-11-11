@@ -21,6 +21,9 @@ public interface GpInvoiceRepository extends JpaRepository<GpInvoice, Integer> {
     String SEARCH_FILTER = """
             where (:referencePattern is null or lower(g.reference) like :referencePattern escape '!')
               and (:statusId is null or g.status.idGpInvoiceStatus = :statusId)
+              and (:used is null
+                   or (:used = true and exists (select d from PaymentDetails d where d.gpInvoice = g))
+                   or (:used = false and not exists (select d from PaymentDetails d where d.gpInvoice = g)))
             """;
 
     /** One page of the GP invoices that match the search, newest first. */
@@ -30,6 +33,7 @@ public interface GpInvoiceRepository extends JpaRepository<GpInvoice, Integer> {
     Page<GpInvoice> search(
             @Param("referencePattern") String referencePattern,
             @Param("statusId") Integer statusId,
+            @Param("used") Boolean used,
             Pageable pageable);
 
     @EntityGraph(attributePaths = {"currency", "status"})

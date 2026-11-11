@@ -6671,6 +6671,22 @@ PRINT N'Fictitious data loaded: 361 payments, 644 GP invoices, 47 clients.';
 GO
 
 /* =====================================================================
+   REPAIR - fictitious payments loaded by an older version of this file have no description, and migration
+   021 (description NOT NULL) stops on them. Run this block, then 021. It gives them the description the
+   import or the form would have given; it changes nothing else and never touches real payments.
+   =====================================================================
+UPDATE p SET description = CASE
+        WHEN f.note LIKE N'Imported from FIC-hsbc%' THEN N'HSBC TRANSFER ' + UPPER(COALESCE(c.name, N'UNKNOWN'))
+        WHEN f.note LIKE N'Imported from FIC-%' THEN N'PAYMENT RECEIVED ' + UPPER(COALESCE(c.name, N'UNKNOWN'))
+        ELSE COALESCE(c.name, N'Payment') + N' - payment of ' + CONVERT(NVARCHAR(10), p.date_payment, 23) END
+FROM dbo.payment p
+JOIN dbo.payment_history f ON f.payment_id = p.id_payment
+    AND (f.note = N'Created (fictitious data)' OR f.note LIKE N'Imported from FIC-%')
+LEFT JOIN dbo.client c ON c.id_client = p.client_id
+WHERE p.description IS NULL OR LTRIM(RTRIM(p.description)) = N'';
+*/
+
+/* =====================================================================
    CLEANUP - removes every fictitious row (select from here to the end and run it).
    =====================================================================
 BEGIN TRANSACTION;

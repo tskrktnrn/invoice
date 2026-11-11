@@ -195,6 +195,9 @@ public class PaymentCsvImportService {
             payment.setReceivedCurrency(currency);
             // Standard: "DESCRIPTION - REFERENCE". HSBC: the narrative.
             payment.setDescription(hsbc ? description(values.get(3)) : description(values.get(2), values.get(3)));
+            if (payment.getDescription() == null) {
+                throw new BusinessException(hsbc ? "no narrative" : "no description and no reference");
+            }
             result.getPayments().add(payment);
         } catch (BusinessException exception) {
             throw rowError(position, exception);

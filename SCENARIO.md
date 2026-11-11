@@ -26,7 +26,7 @@ L'application suit ce rapprochement, paiement par paiement, jusqu'à ce que le t
 
 | Objet                                     | Ce que c'est                                                                          | Points clés                                                                                                                                                                                                                                         |
 | ----------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Payment**                               | Un paiement reçu en banque                                                           | Date, montant reçu + devise reçue (USD ou ZAR uniquement), client, invoice amount + devise (optionnels, toujours ensemble, n'importe quelle devise), WHT (optionnel), description, pièces jointes (obligatoires à la création, 20 MB max), note |
+| **Payment**                               | Un paiement reçu en banque                                                           | Date, montant reçu + devise reçue (USD ou ZAR uniquement), client (obligatoire à la création, facultatif en édition), invoice amount + devise (optionnels, toujours ensemble, n'importe quelle devise), WHT (optionnel), **description obligatoire** (NOT NULL, migration 021), pièces jointes (obligatoires à la création, 20 MB max), note |
 | **Client**                                | Celui qui paie                                                                        | Nom (= ce que donne la banque : nom, société, compte),**account number** = ID interne (CID001…), optionnel mais **unique** (migration 020), pays                                                                                                  |
 | **GP invoice**                            | Facture du système GP                                                                | GP ID unique (sans tenir compte de la casse), montant > 0, devise, date (optionnelle), statut PENDING VALIDATION → VALIDATED                                                                                                                        |
 | **Lien GP** (`payment_details`)           | Une GP invoice rattachée à un paiement                                              | Une GP invoice appartient à**un seul** paiement                                                                                                                                                                                                     |
@@ -38,9 +38,12 @@ L'application suit ce rapprochement, paiement par paiement, jusqu'à ce que le t
 
 1. **Le paiement arrive.**
    - Soit **import** d'un relevé : HSBC (USD) ou standard (ZAR), en CSV ou en Excel. Les paiements arrivent sans
-     client ni invoice amount, au statut NOT MATCHED, avec la note « Imported from fichier ».
-   - Soit **création manuelle** (New payment), avec la pièce jointe.
-2. **On le complète** (Edit payment) : le client, puis l'**invoice amount** et sa devise. Tant qu'il n'y a pas
+     client ni invoice amount (mais toujours avec date, montant, devise et description), au statut NOT MATCHED,
+     avec la note « Imported from fichier ».
+   - Soit **création manuelle** (New payment), avec la pièce jointe, le client et la description.
+2. **On le complète** (Edit payment, puis retour sur la vue du paiement) : le client (facultatif en édition, pour
+   pouvoir corriger un paiement importé sans client), puis l'**invoice amount** et sa devise. La date se saisit
+   sans heure (un paiement garde son heure d'origine si on ne change pas le jour). Tant qu'il n'y a pas
    d'invoice amount, le matching est **bloqué** : le statut reste NOT MATCHED et un bandeau « Matching blocked »
    s'affiche. On peut quand même lier des GP en attendant.
 3. **Si besoin, on lie plusieurs paiements** qui couvrent ensemble les mêmes factures (voir § 6).
@@ -111,6 +114,7 @@ Le statut se calcule dans cet ordre ; la première règle vraie gagne :
 - **Suppression** : refusée tant qu'un paiement l'utilise ; une GP validée ne peut être supprimée que par un admin.
 - **Unicité** : une GP ne peut être liée qu'à un seul paiement. Le message d'erreur donne un lien « Open … » vers le
   paiement qui l'utilise déjà.
+- **Filtres de la liste** : GP ID, Status et **Payment** (All / **Unused** = libre, liée à aucun paiement / Used).
 
 ## 8. Import des relevés
 
@@ -121,6 +125,9 @@ Le statut se calcule dans cet ordre ; la première règle vraie gagne :
 | **Standard** (CSV, ou Excel à partir de la 2e feuille) | Tout autre en-tête                                              | Date M/d/yyyy ou M/d/yy, montant, DESCRIPTION, REFERENCE → description « DESCRIPTION - REFERENCE » | **ZAR**       | Sans date                                  |
 
 - Montants acceptés : `1250.50`, `1,250.50` ou `1.250,50`. Un montant négatif est refusé.
+- **Description obligatoire** : en HSBC la Narrative, en standard DESCRIPTION ou REFERENCE (au moins l'une). Une ligne
+  sans description arrête l'import (« CSV row 5 has no narrative », « … has no description and no reference »).
+  Les lignes ignorées (débits HSBC, lignes sans date) ne sont pas concernées.
 - L'import se fait en deux temps : **aperçu** (les lignes ignorées sont marquées), puis **Import**. Le bouton est
   inactif tant qu'aucun fichier n'est choisi.
 - Une ligne invalide **arrête tout l'import** et rien n'est enregistré. Le message donne la ligne et la raison, par
@@ -145,8 +152,9 @@ Le statut se calcule dans cet ordre ; la première règle vraie gagne :
   - bouton « Open the Power BI report » (`/powerbi/Report.pbix`).
 - **Listes** : filtres en une ligne, chips de filtres actifs, pagination, tri par colonne en JS (page affichée
   seulement), clic sur une ligne pour ouvrir.
-- **Affichage** : montants `1,234.56`, compteurs `1,234`, dates `yyyy-MM-dd` sans heure, statuts en MAJUSCULES et en
-  couleur avec icône.
+- **Affichage** : montants `1,234.56`, compteurs `1,234`, dates `yyyy-MM-dd` sans heure (affichages et formulaires),
+  statuts en MAJUSCULES et en couleur avec icône.
+- **Vocabulaire du matching** (tuiles de la vue) : Invoice total, Allocated, **Unallocated**, Over-allocated by.
 
 ## 10. Les devises : ce qui n'est PAS encore appliqué
 
@@ -158,7 +166,7 @@ quelle que soit leur devise :
 | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
 | **Matching** (§ 5)                                                                | Total des GP (chacune dans sa devise) comparé au total des invoice amounts (chacun dans sa devise),**en nombres bruts** | Une GP en USD de 1 000 « couvre » un invoice amount de 1 000 ZAR : faux COMPLETED ou faux NOT RESOLVED |
 | **Groupe de paiements**                                                            | Les totaux additionnent des devises différentes ; l'écran affiche « Mixed » quand elles diffèrent                   | Total sans signification si les devises diffèrent                                                       |
-| **Vue paiement** (tuiles Invoice total, Allocated, Not covered, Over-allocated by) | Chiffres bruts, sans devise de référence                                                                               | Même risque que le matching                                                                             |
+| **Vue paiement** (tuiles Invoice total, Allocated, Unallocated, Over-allocated by) | Chiffres bruts, sans devise de référence                                                                               | Même risque que le matching                                                                             |
 | **Received amount**                                                                | USD ou ZAR, jamais converti ; n'entre plus dans le matching                                                              | –                                                                                                       |
 | **WHT**                                                                            | Stocké seulement (devise de l'invoice), n'entre dans aucun calcul                                                       | À décider : invoice amount net ou brut de WHT ?                                                        |
 | **Dashboard**                                                                      | Totaux**séparés par devise reçue** (USD, ZAR), jamais additionnés entre eux                                          | Pas de total consolidé                                                                                  |
@@ -178,8 +186,11 @@ quelle que soit leur devise :
 
 ## 11. État technique à retenir
 
-- **Migrations à lancer** si ce n'est pas fait : `019` (index sur `payment.date_payment`) et `020` (account number
-  unique : le script liste les doublons et s'arrête s'il y en a).
+- **Migrations à lancer** si ce n'est pas fait : `019` (index sur `payment.date_payment`), `020` (account number
+  unique : le script liste les doublons et s'arrête s'il y en a) et `021` (description NOT NULL : le script liste
+  les paiements sans description et s'arrête s'il y en a).
+- **Données de test** : `database/staging/fictif.sql` (24 mois, clients africains, 5 devises, tous les statuts ;
+  purge en fin de fichier).
 - **Statuts déjà en base** : ceux calculés avant la règle « invoice amount » (11/11) se corrigent à la prochaine
   action sur le paiement.
 - **Messages et erreurs** :

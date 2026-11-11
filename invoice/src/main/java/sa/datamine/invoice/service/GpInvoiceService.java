@@ -59,10 +59,11 @@ public class GpInvoiceService {
     private final PaymentMatchingService matchingService;
 
     @Transactional(readOnly = true)
-    public Page<GpInvoice> findPage(String reference, Integer statusId, int page) {
+    /** @param used true = used by a payment, false = unused, null = all */
+    public Page<GpInvoice> findPage(String reference, Integer statusId, Boolean used, int page) {
         String pattern = PageSupport.containsPattern(reference);
         return PageSupport.query(page, LIST_PAGE_SIZE,
-                pageable -> gpInvoiceRepository.search(pattern, statusId, pageable));
+                pageable -> gpInvoiceRepository.search(pattern, statusId, used, pageable));
     }
 
     @Transactional(readOnly = true)

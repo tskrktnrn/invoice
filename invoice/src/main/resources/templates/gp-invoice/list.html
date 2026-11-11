@@ -59,6 +59,16 @@
                     </select>
                 </div>
 
+                <!-- Unused: not linked to any payment yet, free to be linked -->
+                <div>
+                    <label for="used">Payment</label>
+                    <select id="used" name="used">
+                        <option value="">All</option>
+                        <option value="false" th:selected="${used != null and !used}">Unused</option>
+                        <option value="true" th:selected="${used != null and used}">Used</option>
+                    </select>
+                </div>
+
                 <div class="filter-actions">
                     <button class="filter-button" type="submit">
                         <i class="bi bi-funnel me-1"></i>

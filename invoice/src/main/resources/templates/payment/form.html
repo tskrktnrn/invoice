@@ -45,9 +45,9 @@
                     <div class="form-grid">
                         <div>
                             <label for="description" class="form-label">
-                                Description <span class="optional-label">Optional</span>
+                                Description <span class="required">*</span>
                             </label>
-                            <input type="text" id="description" th:field="*{description}" class="form-control"
+                            <input type="text" id="description" th:field="*{description}" class="form-control" required
                                    maxlength="500" placeholder="What this payment is about">
                         </div>
                     </div>
@@ -56,14 +56,18 @@
                     <div class="form-grid">
                         <div>
                             <label for="datePayment" class="form-label">Payment date <span class="required">*</span></label>
-                            <input id="datePayment" type="datetime-local" name="datePayment"
-                                   th:value="${payment.datePaymentInput}" class="form-control" required>
+                            <input id="datePayment" type="date" th:field="*{datePayment}" class="form-control" required>
                         </div>
                         <div>
-                            <label for="clientId" class="form-label">Client <span class="required">*</span></label>
+                            <label for="clientId" class="form-label">
+                                Client
+                                <span class="required" th:if="${payment.idPayment == null}">*</span>
+                                <span class="optional-label" th:if="${payment.idPayment != null}">Optional</span>
+                            </label>
                             <input type="search" class="form-control select-search" data-select-search="clientId"
                                    placeholder="Search a client or an account number..." aria-label="Search a client or an account number">
-                            <select id="clientId" th:field="*{clientId}" class="form-select" required>
+                            <select id="clientId" th:field="*{clientId}" class="form-select"
+                                    th:required="${payment.idPayment == null}">
                                 <option value="">Select a client</option>
                                 <option th:each="c : ${clients}" th:value="${c.idClient}"
                                         th:text="${c.accountNumber != null ? c.name + ' - ' + c.accountNumber : c.name}">ACC-1001</option>
@@ -143,7 +147,8 @@
                 </div>
 
                 <div class="form-footer">
-                    <a th:href="@{/payments}" class="btn btn-light text-decoration-none">
+                    <a th:href="${payment.idPayment == null} ? @{/payments} : @{/payments/view/{id}(id=${payment.idPayment})}"
+                       class="btn btn-light text-decoration-none">
                         <i class="bi bi-x-circle me-2"></i>Cancel
                     </a>
                     <button type="submit" class="btn btn-primary">
