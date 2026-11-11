@@ -230,6 +230,7 @@ public class PaymentController {
         model.addAttribute("historyPageBase", "/payments/view/" + id + "?gpPage=" + gpLinks.getNumber() + "&");
         model.addAttribute("attachments", paymentService.findAttachments(id));
         model.addAttribute("gpInvoices", gpInvoiceService.findAll());
+        model.addAttribute("currencies", currencyService.findAll());   // "New GP invoice" dialog, USD first
         model.addAttribute("detailsForm", new PaymentDetailsFormDto());
         return "payment/view";
     }

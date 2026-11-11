@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -110,9 +112,7 @@ public class GpInvoiceController {
             GpInvoice saved;
             String message;
             if (creating) {
-                saved = gpInvoiceService.create(form, principal.getId());
-                auditService.record("CREATE", MODULE, saved.getIdGpInvoice(), "GP invoice created",
-                        null, AuditSnapshot.gpInvoice(saved), "SUCCESS", null);
+                saved = create(form, principal);
                 message = "GP invoice " + saved.getReference() + " created: pending validation";
             } else {
                 // The "before" values are read before the update: the update changes the loaded GP invoice in place.
@@ -143,10 +143,38 @@ public class GpInvoiceController {
         }
     }
 
-    /** Administrators only (also checked by the security configuration and by the service). */
+    /**
+     * "New GP invoice" dialog of the payment view: creates the GP invoice (pending validation) and returns its id
+     * and label, so that the page adds it to its list and selects it.
+     */
+    @PostMapping("/quick")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> quickCreate(
+            @ModelAttribute GpInvoiceFormDto form,
+            @AuthenticationPrincipal CustomUserDetails principal) {
+        try {
+            GpInvoice saved = create(form, principal);
+            return ResponseEntity.ok(Map.of("id", saved.getIdGpInvoice(), "label", saved.getLabel()));
+        } catch (IllegalArgumentException exception) {
+            return ResponseEntity.badRequest().body(Map.of("error", exception.getMessage()));
+        }
+    }
+
+    private GpInvoice create(GpInvoiceFormDto form, CustomUserDetails principal) {
+        GpInvoice saved = gpInvoiceService.create(form, principal.getId());
+        auditService.record("CREATE", MODULE, saved.getIdGpInvoice(), "GP invoice created",
+                null, AuditSnapshot.gpInvoice(saved), "SUCCESS", null);
+        return saved;
+    }
+
+    /**
+     * Administrators only (also checked by the security configuration and by the service). From the GP invoice
+     * links of a payment view (paymentId given), back to that view.
+     */
     @PostMapping("/validate/{id}")
     public String validate(
             @PathVariable Integer id,
+            @RequestParam(required = false) Integer paymentId,
             @AuthenticationPrincipal CustomUserDetails principal,
             RedirectAttributes redirectAttributes) {
         try {
@@ -161,7 +189,7 @@ public class GpInvoiceController {
                     null, null, "FAILURE", Map.of("reason", exception.getMessage()));
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
         }
-        return "redirect:/gp-invoices";
+        return paymentId == null ? "redirect:/gp-invoices" : "redirect:/payments/view/" + paymentId + "#gp-links";
     }
 
     @PostMapping("/delete/{id}")

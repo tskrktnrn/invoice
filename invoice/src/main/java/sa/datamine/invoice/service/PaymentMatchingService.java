@@ -38,6 +38,8 @@ import sa.datamine.invoice.repository.PaymentStatusRepository;
 public class PaymentMatchingService {
 
     public static final String NOT_MATCHED = "NOT MATCHED";
+    /** At least one linked GP invoice is not validated yet: it wins over the comparison of the amounts. */
+    public static final String PENDING_GP_VALIDATION = "PENDING GP VALIDATION";
     public static final String NOT_RESOLVED = "NOT RESOLVED";
     public static final String PARTIAL = "PARTIAL";
     public static final String COMPLETED = "COMPLETED";
@@ -99,6 +101,8 @@ public class PaymentMatchingService {
         String code;
         if (gpAmounts.isEmpty()) {
             code = NOT_MATCHED;
+        } else if (details.stream().anyMatch(detail -> !detail.getGpInvoice().isValidated())) {
+            code = PENDING_GP_VALIDATION;
         } else {
             int comparison = gpTotal.compareTo(receivedTotal);
             code = comparison < 0 ? PARTIAL : comparison == 0 ? COMPLETED : NOT_RESOLVED;

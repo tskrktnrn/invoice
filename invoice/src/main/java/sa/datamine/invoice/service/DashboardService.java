@@ -25,6 +25,7 @@ public class DashboardService {
     /** Display order of the statuses on the dashboard; any other status goes last. */
     private static final List<String> STATUS_ORDER = List.of(
             PaymentMatchingService.NOT_MATCHED,
+            PaymentMatchingService.PENDING_GP_VALIDATION,
             PaymentMatchingService.PARTIAL,
             PaymentMatchingService.NOT_RESOLVED,
             PaymentMatchingService.COMPLETED);

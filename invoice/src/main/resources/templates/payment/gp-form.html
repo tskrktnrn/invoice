@@ -37,7 +37,7 @@
                         <select id="gpInvoiceId" th:field="*{gpInvoiceId}" class="form-select" required>
                             <option value="">Select a GP invoice</option>
                             <option th:each="gp : ${gpInvoices}" th:value="${gp.idGpInvoice}"
-                                    th:text="|${gp.reference} - ${#numbers.formatDecimal(gp.amount, 1, 'COMMA', 2, 'POINT')} ${gp.currency.code}|">S005 - 1,000.00 USD</option>
+                                    th:text="${gp.label}">S005 - 1,000.00 USD</option>
                         </select>
                     </div>
                     <div>

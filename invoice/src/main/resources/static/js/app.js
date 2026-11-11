@@ -83,6 +83,55 @@ document.addEventListener("change", function (event) {
 });
 
 /*
+ * Dialogs (native <dialog>): [data-dialog-open="id"] opens that dialog, [data-dialog-close] closes the one it is in.
+ */
+document.addEventListener("click", function (event) {
+    const opener = event.target.closest("[data-dialog-open]");
+    if (opener) {
+        document.getElementById(opener.dataset.dialogOpen).showModal();
+    }
+    const closer = event.target.closest("[data-dialog-close]");
+    if (closer) {
+        closer.closest("dialog").close();
+    }
+});
+
+/*
+ * Payment view, "New GP invoice" dialog: the GP invoice is created without leaving the page, then added to the list
+ * of the link form and selected (data-quick-gp = id of that list). A refused value shows its message in the dialog.
+ */
+document.addEventListener("submit", async function (event) {
+    const form = event.target.closest("form[data-quick-gp]");
+    if (!form) {
+        return;
+    }
+    event.preventDefault();
+    const errorBox = form.querySelector("[data-error]");
+    let created = null;
+    let message = "The GP invoice could not be created";
+    try {
+        const response = await fetch(form.action, { method: "POST", body: new URLSearchParams(new FormData(form)) });
+        const data = await response.json();
+        if (response.ok) {
+            created = data;
+        } else {
+            message = data.error;
+        }
+    } catch (error) {
+        // Not JSON (session expired, server error): the generic message is shown.
+    }
+    if (!created) {
+        errorBox.querySelector("span").textContent = message;
+        errorBox.hidden = false;
+        return;
+    }
+    document.getElementById(form.dataset.quickGp).add(new Option(created.label, created.id, true, true));
+    errorBox.hidden = true;
+    form.reset();
+    form.closest("dialog").close();
+});
+
+/*
  * Payment list: a click on a row opens the payment. Links, buttons and forms of the row keep their own action.
  */
 document.addEventListener("click", function (event) {

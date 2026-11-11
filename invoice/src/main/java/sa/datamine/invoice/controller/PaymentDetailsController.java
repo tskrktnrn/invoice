@@ -45,8 +45,8 @@ public class PaymentDetailsController {
         try {
             PaymentDetails detail = detailsService.addGp(paymentId, form, principal.getId());
             auditService.record("CREATE", "PaymentDetails", detail.getIdPaymentDetails(),
-                    "GP invoice created", null, AuditSnapshot.detail(detail), "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success", "GP invoice created");
+                    "GP invoice linked", null, AuditSnapshot.detail(detail), "SUCCESS", null);
+            redirectAttributes.addFlashAttribute("success", "GP invoice " + detail.getGpId() + " linked");
         } catch (GpAlreadyUsedException exception) {
             // The GP invoice belongs to another payment: warn, with a link to that payment.
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
@@ -94,9 +94,9 @@ public class PaymentDetailsController {
             // The "before" values are read before the update: the update changes the loaded GP invoice in place.
             Map<String, Object> before = AuditSnapshot.detail(detailsService.findDetailInGroup(paymentId, detailId));
             PaymentDetails updated = detailsService.updateGp(paymentId, detailId, form, principal.getId());
-            auditService.record("UPDATE", "PaymentDetails", detailId, "GP invoice updated",
+            auditService.record("UPDATE", "PaymentDetails", detailId, "GP invoice link updated",
                     before, AuditSnapshot.detail(updated), "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success", "GP invoice updated");
+            redirectAttributes.addFlashAttribute("success", "GP invoice link updated");
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
         }
@@ -113,9 +113,9 @@ public class PaymentDetailsController {
         try {
             Map<String, Object> before = AuditSnapshot.detail(detailsService.findDetailInGroup(paymentId, detailId));
             detailsService.deleteDetail(paymentId, detailId, principal.getId());
-            auditService.record("DELETE", "PaymentDetails", detailId, "GP invoice deleted",
+            auditService.record("DELETE", "PaymentDetails", detailId, "GP invoice link deleted",
                     before, null, "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success", "GP invoice deleted");
+            redirectAttributes.addFlashAttribute("success", "GP invoice link deleted");
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
         }

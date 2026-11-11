@@ -34,6 +34,7 @@ INSERT INTO dbo.payment_status (code, value)
 SELECT v.code, v.value
 FROM (VALUES
     (N'NOT MATCHED', N'Not matched'),
+    (N'PENDING GP VALIDATION', N'Pending GP validation'),
     (N'PARTIAL',     N'Partial'),
     (N'NOT RESOLVED',     N'Not resolved'),
     (N'COMPLETED',   N'Completed')

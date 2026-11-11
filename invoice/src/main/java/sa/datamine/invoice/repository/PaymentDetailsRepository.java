@@ -13,10 +13,10 @@ public interface PaymentDetailsRepository extends JpaRepository<PaymentDetails, 
 
     void deleteByPayment_IdPayment(Integer idPayment);
 
-    @EntityGraph(attributePaths = {"payment", "gpInvoice", "gpInvoice.currency"})
+    @EntityGraph(attributePaths = {"payment", "gpInvoice", "gpInvoice.currency", "gpInvoice.status"})
     List<PaymentDetails> findByPayment_IdPaymentIn(Collection<Integer> idPayments);
 
-    @EntityGraph(attributePaths = {"payment", "gpInvoice", "gpInvoice.currency"})
+    @EntityGraph(attributePaths = {"payment", "gpInvoice", "gpInvoice.currency", "gpInvoice.status"})
     List<PaymentDetails> findByGpInvoice_ReferenceIn(Collection<String> references);
 
     /** The link (and its payment) of a GP invoice, if it is assigned: a GP invoice belongs to one payment. */

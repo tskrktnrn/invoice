@@ -14,6 +14,7 @@ import jakarta.persistence.UniqueConstraint;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Locale;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
@@ -56,6 +57,11 @@ public class GpInvoice {
     @JoinColumn(name = "gp_invoice_status_id", nullable = false,
             foreignKey = @ForeignKey(name = "FK_gp_invoice_status"))
     private GpInvoiceStatus status;
+
+    /** How a GP invoice is shown in a list: "S005 - 1,000.00 USD". */
+    public String getLabel() {
+        return reference + " - " + String.format(Locale.US, "%,.2f", amount) + " " + currency.getCode();
+    }
 
     public boolean isValidated() {
         return status != null && GpInvoiceStatus.VALIDATED.equals(status.getCode());

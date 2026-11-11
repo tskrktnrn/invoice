@@ -54,6 +54,7 @@ public class GpInvoiceService {
     private final PaymentDetailsRepository detailsRepository;
     private final CurrencyRepository currencyRepository;
     private final AppUserRepository appUserRepository;
+    private final PaymentMatchingService matchingService;
 
     @Transactional(readOnly = true)
     public Page<GpInvoice> findPage(String reference, Integer statusId, int page) {
@@ -142,7 +143,10 @@ public class GpInvoiceService {
         return gpInvoice;
     }
 
-    /** Administrators only: PENDING VALIDATION -> VALIDATED. */
+    /**
+     * Administrators only: PENDING VALIDATION -> VALIDATED. The payment that uses it gets its status recalculated
+     * (it leaves PENDING GP VALIDATION when this was its last GP invoice to validate).
+     */
     public GpInvoice validate(Integer id, Integer actorId, boolean admin) {
         if (!admin) {
             throw new IllegalArgumentException("Only an administrator can validate a GP invoice");
@@ -154,6 +158,8 @@ public class GpInvoiceService {
         GpInvoiceStatus validated = findStatus(GpInvoiceStatus.VALIDATED);
         gpInvoice.setStatus(validated);
         writeHistory(gpInvoice, validated, actorId, "Validated");
+        findPayment(id).ifPresent(payment -> matchingService.recordHistory(List.of(), payment.getIdPayment(), null,
+                false, "GP invoice " + gpInvoice.getReference() + " validated", actorId));
         return gpInvoice;
     }
 

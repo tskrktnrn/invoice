@@ -26,9 +26,6 @@
         </div>
 
         <div class="header-actions">
-            <a th:href="@{/payments/edit/{id}(id=${payment.idPayment})}" class="btn btn-light">
-                <i class="bi bi-pencil-square me-2"></i>Edit payment
-            </a>
             <a th:href="@{/payments}" class="btn btn-light">
                 <i class="bi bi-arrow-left me-2"></i>Back
             </a>
@@ -49,6 +46,9 @@
         <section class="content-card">
             <div class="card-toolbar">
                 <h2><i class="bi bi-receipt-cutoff"></i>Payment</h2>
+                <a th:href="@{/payments/edit/{id}(id=${payment.idPayment})}" class="btn-action btn-edit">
+                    <i class="bi bi-pencil-square"></i>Edit payment
+                </a>
             </div>
             <dl class="kv">
                 <div>
@@ -141,7 +141,8 @@
     </div>
 
     <!-- GP invoice links (5 per page) -->
-    <section class="content-card" id="gp-links">
+    <section class="content-card" id="gp-links"
+             th:with="admin=${#authorization.expression('hasRole(''ADMINISTRATOR'')')}">
         <div class="card-toolbar">
             <h2>
                 GP invoice links
@@ -155,6 +156,7 @@
                 <tr>
                     <th>GP invoice</th>
                     <th class="num">GP amount</th>
+                    <th>Status</th>
                     <th>Date added</th>
                     <th>Actions</th>
                 </tr>
@@ -171,17 +173,27 @@
                             <span class="currency-badge" th:text="${detail.currency.code}">USD</span>
                         </div>
                     </td>
+                    <td><span class="status-badge" th:text="${detail.gpInvoice.status.value}">Pending validation</span></td>
                     <td th:text="${#temporals.format(detail.dateAdd, 'yyyy-MM-dd HH:mm')}">2026-01-01 00:00</td>
                     <td>
                         <div class="action-buttons">
-                            <a class="btn-action btn-edit" title="Edit GP invoice"
+                            <!-- Administrators: validate the GP invoice here, then back to this view -->
+                            <form th:if="${admin and !detail.gpInvoice.validated}"
+                                  th:action="@{/gp-invoices/validate/{id}(id=${detail.gpInvoice.idGpInvoice}, paymentId=${payment.idPayment})}"
+                                  method="post"
+                                  th:attr="data-confirm=|Validate GP invoice ${detail.gpId}?|">
+                                <button type="submit" class="btn-action" title="Validate GP invoice">
+                                    <i class="bi bi-check2-circle"></i>Validate
+                                </button>
+                            </form>
+                            <a class="btn-action btn-edit" title="Edit GP invoice link"
                                th:href="@{/payments/view/{id}/details/{detailId}/edit(id=${payment.idPayment}, detailId=${detail.idPaymentDetails})}">
                                 <i class="bi bi-pencil-square"></i>Edit
                             </a>
                             <form th:action="@{/payments/view/{id}/details/{detailId}/delete(id=${payment.idPayment}, detailId=${detail.idPaymentDetails})}"
                                   method="post"
-                                  th:attr="data-confirm=|Delete GP invoice ${detail.gpId} from ${detail.payment.label}?|">
-                                <button type="submit" class="btn-action btn-delete" title="Delete GP invoice">
+                                  th:attr="data-confirm=|Remove GP invoice ${detail.gpId} from payment ${detail.payment.label}?|">
+                                <button type="submit" class="btn-action btn-delete" title="Delete GP invoice link">
                                     <i class="bi bi-trash3"></i>Delete
                                 </button>
                             </form>
@@ -189,7 +201,7 @@
                     </td>
                 </tr>
                 <tr th:if="${gpLinks.totalElements == 0}">
-                    <td colspan="4" class="empty-state">
+                    <td colspan="5" class="empty-state">
                         <div class="empty-icon"><i class="bi bi-link-45deg"></i></div>
                         No GP invoice linked yet
                     </td>
@@ -209,32 +221,100 @@
         Adding is disabled: update or delete a GP invoice above to resolve it.
     </div>
 
-    <!-- New GP invoice -->
-    <details class="panel" th:if="${matching.canAddGp()}">
-        <summary><i class="bi bi-plus-circle"></i>New GP invoice</summary>
-        <div class="panel-body">
-            <form th:action="@{/payments/view/{id}/details(id=${payment.idPayment})}"
-                  th:object="${detailsForm}"
-                  method="post">
-                <div class="mb-3">
-                    <label for="gpInvoiceId" class="form-label">GP invoice</label>
-                    <select id="gpInvoiceId" class="form-select" th:field="*{gpInvoiceId}" required>
-                        <option value="">Select a GP invoice</option>
-                        <option th:each="gp : ${gpInvoices}"
-                                th:value="${gp.idGpInvoice}"
-                                th:text="|${gp.reference} - ${#numbers.formatDecimal(gp.amount, 1, 'COMMA', 2, 'POINT')} ${gp.currency.code}|">S005 - 1,000.00 USD</option>
-                    </select>
+    <!-- Link a GP invoice: chosen in the list, or created in the dialog (then selected in the list) -->
+    <th:block th:if="${matching.canAddGp()}">
+        <details class="panel">
+            <summary><i class="bi bi-link-45deg"></i>Link a GP invoice</summary>
+            <div class="panel-body">
+                <form th:action="@{/payments/view/{id}/details(id=${payment.idPayment})}"
+                      th:object="${detailsForm}"
+                      method="post">
+                    <div class="form-grid">
+                        <div>
+                            <label for="gpInvoiceId" class="form-label">GP invoice <span class="required">*</span></label>
+                            <div class="input-group">
+                                <select id="gpInvoiceId" class="form-select" th:field="*{gpInvoiceId}" required>
+                                    <option value="">Select a GP invoice</option>
+                                    <option th:each="gp : ${gpInvoices}" th:value="${gp.idGpInvoice}"
+                                            th:text="${gp.label}">S005 - 1,000.00 USD</option>
+                                </select>
+                                <button type="button" class="btn btn-light" data-dialog-open="new-gp-dialog">
+                                    <i class="bi bi-plus-lg me-2"></i>New GP invoice
+                                </button>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="gpNote" class="form-label">History note <span class="optional-label">Optional</span></label>
+                            <input type="text" id="gpNote" class="form-control" th:field="*{note}"
+                                   placeholder="Saved in the history of the payment">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-link-45deg me-2"></i>Link a GP invoice
+                    </button>
+                </form>
+            </div>
+        </details>
+
+        <!-- New GP invoice (pending validation): created without leaving the page, then selected in the list above -->
+        <dialog id="new-gp-dialog" class="dialog">
+            <form th:action="@{/gp-invoices/quick}" method="post" data-quick-gp="gpInvoiceId">
+
+                <div class="form-header">
+                    <div class="header-icon"><i class="bi bi-receipt"></i></div>
+                    <h1>New GP invoice</h1>
+                    <p>It is created pending validation, then selected in the list.</p>
                 </div>
-                <div class="mb-3">
-                    <label for="gpNote" class="form-label">Note <span class="optional-label">Optional</span></label>
-                    <input type="text" id="gpNote" class="form-control" th:field="*{note}">
+
+                <div class="form-alerts" data-error hidden>
+                    <div class="alert alert-danger">
+                        <i class="bi bi-exclamation-circle me-2"></i><span>Error</span>
+                    </div>
                 </div>
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-plus-lg me-2"></i>New GP invoice
-                </button>
+
+                <div class="form-body">
+                    <!-- 1. GP ID | Invoice date -->
+                    <div class="form-grid">
+                        <div>
+                            <label for="newGpReference" class="form-label">GP ID <span class="required">*</span></label>
+                            <input type="text" id="newGpReference" name="reference" class="form-control"
+                                   maxlength="50" required placeholder="e.g. S005">
+                        </div>
+                        <div>
+                            <label for="newGpDate" class="form-label">
+                                Invoice date <span class="optional-label">Optional</span>
+                            </label>
+                            <input type="date" id="newGpDate" name="dateInvoice" class="form-control">
+                        </div>
+                    </div>
+                    <!-- 2. Amount with its currency on one line (USD first) -->
+                    <div class="form-grid">
+                        <div>
+                            <label for="newGpAmount" class="form-label">Amount <span class="required">*</span></label>
+                            <div class="input-group">
+                                <input type="number" id="newGpAmount" name="amount" class="form-control"
+                                       placeholder="0.00" step="0.01" min="0.01" required>
+                                <select name="currencyId" class="form-select currency-select" aria-label="Currency" required>
+                                    <option th:each="currency : ${currencies}" th:value="${currency.idCurrency}"
+                                            th:text="${currency.code}">USD</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-footer">
+                    <button type="button" class="btn btn-light" data-dialog-close>
+                        <i class="bi bi-x-circle me-2"></i>Cancel
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-circle me-2"></i>Save
+                    </button>
+                </div>
+
             </form>
-        </div>
-    </details>
+        </dialog>
+    </th:block>
 
     <!-- New note -->
     <details class="panel">
