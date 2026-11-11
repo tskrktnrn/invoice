@@ -597,28 +597,129 @@ a:hover {
 
 .filter-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
 }
 
-/* A check box filter ("Without client"): on the bottom line of its row, as high as a field. */
-.filter-form label.filter-check {
-    display: flex;
+/* A cell over two columns (the buttons under the last two filters of the row above). */
+.filter-wide {
+    grid-column: span 2;
+}
+
+/* Toggle chip (a filter on or off, under a field): a hidden check box in a chip as high as a field; tinted with a
+   check when on. */
+.filter-form label.toggle-chip {
+    display: inline-flex;
+    position: relative;
     align-items: center;
-    gap: 8px;
-    min-height: var(--control-height);
-    margin: 0;
+    gap: 6px;
+    height: var(--control-height);
+    margin: 10px 0 0;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
     color: var(--ink);
-    font-size: 0.85rem;
+    font-size: 0.82rem;
+    font-weight: 600;
     letter-spacing: 0;
     text-transform: none;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+}
+
+.filter-form .toggle-chip input {
+    position: absolute;
+    width: 1px;
+    min-height: 0;
+    opacity: 0;
+}
+
+.toggle-chip i {
+    color: var(--muted);
+}
+
+.toggle-chip:hover {
+    background: var(--surface-alt);
+}
+
+.toggle-chip:has(input:checked) {
+    border-color: var(--accent);
+    background: var(--accent-tint);
+}
+
+.toggle-chip:has(input:checked) i::before {
+    content: "\F26A";   /* check-circle-fill when on */
+    color: var(--accent);
+}
+
+.toggle-chip:has(input:focus-visible) {
+    box-shadow: var(--focus-ring);
+}
+
+/*
+ * Search box with suggestions (app.js, data-combobox): one record chosen by typing, shown in the box itself. The list
+ * opens under the box; the card of a form lets it go over its edge.
+ */
+.combobox-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.combobox {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.combobox-list {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 4px);
+    right: 0;
+    left: 0;
+    max-height: 264px;
+    margin: 0;
+    padding: 4px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: 0 8px 24px rgba(49, 48, 48, 0.18);
+    list-style: none;
+}
+
+.combobox-list li {
+    padding: 8px 10px;
+    border-radius: var(--radius-badge);
+    font-size: 0.88rem;
     cursor: pointer;
 }
 
-.filter-form .filter-check input {
-    width: auto;
-    min-height: 0;
-    accent-color: var(--accent);
+.combobox-list li:hover,
+.combobox-list li.is-active {
+    background: var(--accent-tint);
+}
+
+.combobox-list li[aria-selected="true"] {
+    font-weight: 600;
+}
+
+.combobox-list li.combobox-empty {
+    background: none;
+    color: var(--muted);
+    cursor: default;
+}
+
+.form-card:has(.combobox) {
+    overflow: visible;
+}
+
+.form-card:has(.combobox) .form-footer {
+    border-radius: 0 0 var(--radius) var(--radius);
 }
 
 .filter-button,
@@ -1536,6 +1637,10 @@ textarea.form-control {
 @media (max-width: 576px) {
     .kpi-grid {
         grid-template-columns: 1fr;
+    }
+
+    .filter-wide {
+        grid-column: auto;
     }
 
     .form-header h1 {

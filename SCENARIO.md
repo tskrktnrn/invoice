@@ -158,9 +158,15 @@ Le statut se calcule dans cet ordre ; la première règle vraie gagne :
   - 3 graphiques avec leur vue table : Matching status (camembert), Top clients, Payments per day/week/month ;
   - un clic sur une barre, une part ou une ligne ouvre la liste des paiements déjà filtrée ;
   - bouton « Open the Power BI report » (`/powerbi/Report.pbix`).
-- **Liste des paiements** : filtres Clients, Countries, Status, Currency received, dates, et deux cases à cocher
-  **Without client** et **Without invoice amount** (sous Status et Currency received) ; un groupe lié apparaît si
-  l'un de ses paiements correspond.
+- **Liste des paiements** : filtres Clients, Countries, Status, Currency received, dates. Deux pastilles à bascule
+  se placent à côté des listes clients et pays : **Without client** sous Status et **Without invoice amount** sous
+  Currency received ; les boutons (Filter, Reset, Link payments) sont juste en dessous, à côté des dates. Un groupe
+  lié apparaît si l'un de ses paiements correspond.
+- **Lien GP** (Link a GP invoice, Edit d'un lien) : ce n'est pas un filtre mais le choix d'**une** GP, donc une barre
+  de recherche avec suggestions (`data-combobox`) : on tape un GP ID ou un montant, la liste de suggestions se
+  filtre, un clic (ou flèches + Entrée) met la GP choisie **dans la barre elle-même**. Retaper oublie le choix ; du
+  texte sans choix est refusé (« GP invoice not chosen: click one in the list. »). Une GP créée dans la popup est
+  ajoutée et choisie dans la barre.
 - **Listes** : filtres en une ligne, chips de filtres actifs, pagination, tri par colonne en JS (page affichée
   seulement), clic sur une ligne pour ouvrir.
 - **Affichage** : montants `1,234.56`, compteurs `1,234`, dates `yyyy-MM-dd` sans heure (affichages et formulaires),

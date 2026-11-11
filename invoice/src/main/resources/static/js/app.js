@@ -114,6 +114,139 @@
 })();
 
 /*
+ * Search box with suggestions ([data-combobox]): chooses ONE record by typing (it is not a filter). The list under
+ * the box shows the matches; a click, or the arrow keys and Enter, puts the choice in the box itself and its id in
+ * the hidden field of the form. Typing again forgets the choice, and the form is refused until one is chosen.
+ * root._combobox.add(value, label) adds a record and chooses it (the "New GP invoice" dialog uses it).
+ */
+(function () {
+    document.querySelectorAll("[data-combobox]").forEach(function (root) {
+        const input = root.querySelector("input[type=search]");
+        const hidden = root.querySelector("input[type=hidden]");
+        const list = root.querySelector("ul");
+        const empty = list.querySelector(".combobox-empty");
+        let active = null;
+
+        function records() {
+            return Array.from(list.querySelectorAll("li[data-value]"));
+        }
+        function matches() {
+            return records().filter(function (record) {
+                return !record.hidden;
+            });
+        }
+        function highlight(record) {
+            if (active) {
+                active.classList.remove("is-active");
+            }
+            active = record;
+            if (active) {
+                active.classList.add("is-active");
+                active.scrollIntoView({ block: "nearest" });
+            }
+        }
+        // Shows the records that contain the typed text (all of them when "everything" is true).
+        function open(everything) {
+            const term = everything ? "" : input.value.trim().toLowerCase();
+            records().forEach(function (record) {
+                record.hidden = !record.textContent.toLowerCase().includes(term);
+            });
+            empty.hidden = matches().length > 0;
+            highlight(null);
+            list.hidden = false;
+            input.setAttribute("aria-expanded", "true");
+        }
+        function close() {
+            list.hidden = true;
+            input.setAttribute("aria-expanded", "false");
+            highlight(null);
+        }
+        // Text typed but no record chosen: the browser refuses the form with the message of the box.
+        function check() {
+            input.setCustomValidity(hidden.value || !input.value.trim() ? "" : root.dataset.invalid);
+        }
+        function mark(chosen) {
+            records().forEach(function (record) {
+                record.setAttribute("aria-selected", String(record === chosen));
+            });
+        }
+        function choose(record) {
+            hidden.value = record.dataset.value;
+            input.value = record.textContent.trim();
+            mark(record);
+            check();
+            close();
+        }
+
+        root._combobox = {
+            add: function (value, label) {
+                const record = document.createElement("li");
+                record.setAttribute("role", "option");
+                record.dataset.value = String(value);
+                record.textContent = label;
+                list.prepend(record);
+                choose(record);
+            }
+        };
+
+        // The record already chosen when the page is shown (edit form, form shown again after a refusal).
+        const first = records().find(function (record) {
+            return record.dataset.value === hidden.value;
+        });
+        if (first) {
+            choose(first);
+        }
+
+        input.addEventListener("focus", function () {
+            open(hidden.value !== "");
+        });
+        input.addEventListener("click", function () {
+            if (list.hidden) {
+                open(hidden.value !== "");
+            }
+        });
+        input.addEventListener("input", function () {
+            hidden.value = "";
+            mark(null);
+            check();
+            open(false);
+        });
+        input.addEventListener("keydown", function (event) {
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                if (list.hidden) {
+                    open(hidden.value !== "");
+                }
+                const shown = matches();
+                if (!shown.length) {
+                    return;
+                }
+                const step = event.key === "ArrowDown" ? 1 : -1;
+                const index = shown.indexOf(active);
+                highlight(shown[index < 0 ? (step > 0 ? 0 : shown.length - 1) : (index + step + shown.length) % shown.length]);
+            } else if (event.key === "Enter" && !list.hidden) {
+                const target = active || (matches().length === 1 ? matches()[0] : null);
+                if (target) {
+                    event.preventDefault();
+                    choose(target);
+                }
+            } else if (event.key === "Escape") {
+                close();
+            }
+        });
+        // mousedown, not click: the box keeps the focus, so the list is not closed before the choice is made.
+        list.addEventListener("mousedown", function (event) {
+            const record = event.target.closest("li[data-value]");
+            if (record) {
+                event.preventDefault();
+                choose(record);
+            }
+        });
+        input.addEventListener("blur", close);
+    });
+})();
+
+/*
  * Import page: the label shows the name of the chosen file, and the Import button can be clicked once a file
  * is chosen (or while a previewed file waits: data-import="previewed").
  */
@@ -146,7 +279,8 @@ document.addEventListener("click", function (event) {
 
 /*
  * Payment view, "New GP invoice" dialog: the GP invoice is created without leaving the page, then added to the list
- * of the link form and selected (data-quick-gp = id of that list). A refused value shows its message in the dialog.
+ * of the search box of the link form and chosen in it (data-quick-gp = id of that box). A refused value shows its
+ * message in the dialog.
  */
 document.addEventListener("submit", async function (event) {
     const form = event.target.closest("form[data-quick-gp]");
@@ -173,7 +307,8 @@ document.addEventListener("submit", async function (event) {
         errorBox.hidden = false;
         return;
     }
-    document.getElementById(form.dataset.quickGp).add(new Option(created.label, created.id, true, true));
+    // Added to the GP invoices of the search box and chosen in it.
+    document.getElementById(form.dataset.quickGp)._combobox.add(created.id, created.label);
     errorBox.hidden = true;
     form.reset();
     form.closest("dialog").close();

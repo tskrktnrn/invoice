@@ -410,13 +410,22 @@
                       method="post">
                     <div class="form-grid">
                         <div>
-                            <label for="gpInvoiceId" class="form-label">GP invoice <span class="required">*</span></label>
-                            <div class="input-group">
-                                <select id="gpInvoiceId" class="form-select" th:field="*{gpInvoiceId}" required>
-                                    <option value="">Select a GP invoice</option>
-                                    <option th:each="gp : ${gpInvoices}" th:value="${gp.idGpInvoice}"
-                                            th:text="${gp.label}">S005 - 1,000.00 USD</option>
-                                </select>
+                            <label for="gpInvoiceSearch" class="form-label">GP invoice <span class="required">*</span></label>
+                            <!-- Search box with suggestions: the chosen GP invoice is shown in the box -->
+                            <div class="combobox-row">
+                                <div class="combobox" id="gp-picker" data-combobox
+                                     data-invalid="GP invoice not chosen: click one in the list.">
+                                    <input type="search" id="gpInvoiceSearch" class="form-control" autocomplete="off"
+                                           role="combobox" aria-expanded="false" aria-controls="gp-options" required
+                                           placeholder="Search a GP ID or an amount...">
+                                    <input type="hidden" th:field="*{gpInvoiceId}">
+                                    <ul id="gp-options" class="combobox-list" role="listbox" hidden>
+                                        <li role="option" th:each="gp : ${gpInvoices}"
+                                            th:attr="data-value=${gp.idGpInvoice}"
+                                            th:text="${gp.label}">S005 - 1,000.00 USD</li>
+                                        <li class="combobox-empty" hidden>No GP invoice matches your search.</li>
+                                    </ul>
+                                </div>
                                 <button type="button" class="btn btn-light" data-dialog-open="new-gp-dialog">
                                     <i class="bi bi-plus-lg me-2"></i>New GP invoice
                                 </button>
@@ -437,7 +446,7 @@
 
         <!-- New GP invoice (pending validation): created without leaving the page, then selected in the list above -->
         <dialog id="new-gp-dialog" class="dialog">
-            <form th:action="@{/gp-invoices/quick}" method="post" data-quick-gp="gpInvoiceId">
+            <form th:action="@{/gp-invoices/quick}" method="post" data-quick-gp="gp-picker">
 
                 <div class="form-header">
                     <div class="header-icon"><i class="bi bi-receipt"></i></div>
