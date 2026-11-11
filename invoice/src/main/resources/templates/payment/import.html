@@ -64,14 +64,14 @@
         <div class="card-toolbar">
             <h2>
                 Preview
-                <span class="record-count" th:text="${preview.imported}">0</span>
+                <span class="record-count" th:text="${#numbers.formatInteger(preview.imported, 1, 'COMMA')}">0</span>
             </h2>
         </div>
         <p class="import-summary">
             <strong th:text="${preview.fileName}">bank.csv</strong>
             (<span th:text="${preview.format}">Standard CSV</span>):
             <span th:text="|${preview.rowsRead} row${preview.rowsRead == 1 ? '' : 's'} read|">3 rows read</span>,
-            <strong th:text="|${preview.imported} payment${preview.imported == 1 ? '' : 's'} to import|">2 payments to import</strong>,
+            <strong th:text="|${#numbers.formatInteger(preview.imported, 1, 'COMMA')} payment${preview.imported == 1 ? '' : 's'} to import|">2 payments to import</strong>,
             <span th:text="|${preview.ignored} row${preview.ignored == 1 ? '' : 's'} ignored|">1 row ignored</span>
             (no date, or no credit amount in an HSBC file).
         </p>
@@ -89,7 +89,7 @@
                 <tbody>
                 <tr th:each="values, row : ${preview.rows}"
                     th:classappend="${preview.ignoredRows.contains(row.index) ? 'import-ignored' : ''}">
-                    <td class="client-id" th:text="${row.count}">1</td>
+                    <td class="client-id" th:text="${#numbers.formatInteger(row.count, 1, 'COMMA')}">1</td>
                     <td th:each="value : ${values}">
                         <span th:if="${#strings.length(value) > 40}" class="description-text"
                               th:text="${#strings.abbreviate(value, 40)}" th:title="${value}">Long text</span>
@@ -108,7 +108,7 @@
             <form th:if="${preview.imported > 0}" th:action="@{/payments/import}" method="post" class="m-0">
                 <button type="submit" class="btn btn-primary">
                     <i class="bi bi-check-lg me-2"></i>
-                    <span th:text="|Import ${preview.imported} payment${preview.imported == 1 ? '' : 's'}|">Import 2 payments</span>
+                    <span th:text="|Import ${#numbers.formatInteger(preview.imported, 1, 'COMMA')} payment${preview.imported == 1 ? '' : 's'}|">Import 2 payments</span>
                 </button>
             </form>
         </div>

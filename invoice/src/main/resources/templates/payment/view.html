@@ -85,7 +85,7 @@
                 <dt>Invoice amount</dt>
                 <dd>
                     <div class="money" th:if="${payment.invoiceAmount != null}">
-                        <span class="amount" th:text="${payment.invoiceAmount}">1500.00</span>
+                        <span class="amount" th:text="${#numbers.formatDecimal(payment.invoiceAmount, 1, 'COMMA', 2, 'POINT')}">1500.00</span>
                         <span th:if="${payment.invoiceCurrency != null}" class="currency-badge"
                               th:text="${payment.invoiceCurrency.code}">USD</span>
                     </div>
@@ -96,7 +96,7 @@
                 <dt>WHT</dt>
                 <dd>
                     <div class="money" th:if="${payment.whtAmount != null}">
-                        <span class="amount" th:text="${payment.whtAmount}">150.00</span>
+                        <span class="amount" th:text="${#numbers.formatDecimal(payment.whtAmount, 1, 'COMMA', 2, 'POINT')}">150.00</span>
                         <span th:if="${payment.invoiceCurrency != null}" class="currency-badge"
                               th:text="${payment.invoiceCurrency.code}">USD</span>
                     </div>
@@ -107,7 +107,7 @@
                 <dt>Received amount</dt>
                 <dd>
                     <div class="money">
-                        <span class="amount" th:text="${payment.receivedAmount}">1000.00</span>
+                        <span class="amount" th:text="${#numbers.formatDecimal(payment.receivedAmount, 1, 'COMMA', 2, 'POINT')}">1000.00</span>
                         <span class="currency-badge" th:text="${payment.receivedCurrency.code}">USD</span>
                     </div>
                 </dd>
@@ -181,7 +181,7 @@
                     <dt>Amount received</dt>
                     <dd>
                         <div class="money" th:if="${group.receivedTotal != null}">
-                            <span class="amount" th:text="${group.receivedTotal}">1000.00</span>
+                            <span class="amount" th:text="${#numbers.formatDecimal(group.receivedTotal, 1, 'COMMA', 2, 'POINT')}">1000.00</span>
                             <span th:if="${group.receivedCurrency != null}" class="currency-badge" th:text="${group.receivedCurrency}">USD</span>
                         </div>
                         <span th:if="${group.receivedTotal == null}" class="no-description">None</span>
@@ -191,7 +191,7 @@
                     <dt>Invoice amount</dt>
                     <dd>
                         <div class="money" th:if="${group.invoiceTotal != null}">
-                            <span class="amount" th:text="${group.invoiceTotal}">1000.00</span>
+                            <span class="amount" th:text="${#numbers.formatDecimal(group.invoiceTotal, 1, 'COMMA', 2, 'POINT')}">1000.00</span>
                             <span th:if="${group.invoiceCurrency != null}" class="currency-badge" th:text="${group.invoiceCurrency}">USD</span>
                         </div>
                         <span th:if="${group.invoiceTotal == null}" class="no-description">None</span>
@@ -201,7 +201,7 @@
                     <dt>WHT</dt>
                     <dd>
                         <div class="money" th:if="${group.whtTotal != null}">
-                            <span class="amount" th:text="${group.whtTotal}">1000.00</span>
+                            <span class="amount" th:text="${#numbers.formatDecimal(group.whtTotal, 1, 'COMMA', 2, 'POINT')}">1000.00</span>
                             <span th:if="${group.invoiceCurrency != null}" class="currency-badge" th:text="${group.invoiceCurrency}">USD</span>
                         </div>
                         <span th:if="${group.whtTotal == null}" class="no-description">None</span>
@@ -224,7 +224,7 @@
                 <i class="bi bi-receipt-cutoff"></i>
                 <span th:text="${linked.label}">ACC-1001 · 2026-11-03</span>
                 <span class="money">
-                    <span class="amount" th:text="${linked.receivedAmount}">1000.00</span>
+                    <span class="amount" th:text="${#numbers.formatDecimal(linked.receivedAmount, 1, 'COMMA', 2, 'POINT')}">1000.00</span>
                     <span class="currency-badge" th:text="${linked.receivedCurrency.code}">USD</span>
                 </span>
             </summary>
@@ -247,7 +247,7 @@
                         <dt>Invoice amount</dt>
                         <dd>
                             <div class="money" th:if="${linked.invoiceAmount != null}">
-                            <span class="amount" th:text="${linked.invoiceAmount}">1000.00</span>
+                            <span class="amount" th:text="${#numbers.formatDecimal(linked.invoiceAmount, 1, 'COMMA', 2, 'POINT')}">1000.00</span>
                             <span th:if="${linked.invoiceCurrency?.code != null}" class="currency-badge" th:text="${linked.invoiceCurrency?.code}">USD</span>
                         </div>
                         <span th:if="${linked.invoiceAmount == null}" class="no-description">None</span>
@@ -257,7 +257,7 @@
                         <dt>WHT</dt>
                         <dd>
                             <div class="money" th:if="${linked.whtAmount != null}">
-                            <span class="amount" th:text="${linked.whtAmount}">1000.00</span>
+                            <span class="amount" th:text="${#numbers.formatDecimal(linked.whtAmount, 1, 'COMMA', 2, 'POINT')}">1000.00</span>
                             <span th:if="${linked.invoiceCurrency?.code != null}" class="currency-badge" th:text="${linked.invoiceCurrency?.code}">USD</span>
                         </div>
                         <span th:if="${linked.whtAmount == null}" class="no-description">None</span>
@@ -373,6 +373,20 @@
                     </td>
                 </tr>
                 </tbody>
+                <!-- Sum of every GP invoice of the group (all the pages) -->
+                <tfoot th:if="${matching.hasDetails()}">
+                <tr>
+                    <td>Total</td>
+                    <td class="num">
+                        <div class="money">
+                            <span class="amount"
+                                  th:text="${#numbers.formatDecimal(matching.gpTotal, 1, 'COMMA', 2, 'POINT')}">1,000.00</span>
+                            <span class="currency-badge" th:text="${matching.gpCurrency}">USD</span>
+                        </div>
+                    </td>
+                    <td colspan="3"></td>
+                </tr>
+                </tfoot>
             </table>
         </div>
 
@@ -503,7 +517,7 @@
         <div class="card-toolbar">
             <h2>
                 History
-                <span class="record-count" th:text="${histories.totalElements}">0</span>
+                <span class="record-count" th:text="${#numbers.formatInteger(histories.totalElements, 1, 'COMMA')}">0</span>
             </h2>
         </div>
         <div class="table-responsive">

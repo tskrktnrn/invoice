@@ -45,6 +45,12 @@ public class PaymentMatchingDto {
                 .collect(Collectors.toSet());
     }
 
+    /** Code of the currency of the GP invoices when they all use the same one; "Mixed" otherwise. */
+    public String getGpCurrency() {
+        List<String> codes = details.stream().map(detail -> detail.getCurrency().getCode()).distinct().toList();
+        return codes.size() == 1 ? codes.get(0) : "Mixed";
+    }
+
     public boolean hasDetails() {
         return !details.isEmpty();
     }

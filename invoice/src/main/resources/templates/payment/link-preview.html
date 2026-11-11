@@ -43,7 +43,7 @@
                 <dt>Amount received</dt>
                 <dd>
                     <div class="money">
-                        <span class="amount" th:text="${group.receivedTotal}">3000.00</span>
+                        <span class="amount" th:text="${#numbers.formatDecimal(group.receivedTotal, 1, 'COMMA', 2, 'POINT')}">3000.00</span>
                         <span class="currency-badge" th:text="${group.receivedCurrency}">USD</span>
                     </div>
                 </dd>
@@ -52,7 +52,7 @@
                 <dt>Invoice amount</dt>
                 <dd>
                     <div class="money" th:if="${group.invoiceTotal != null}">
-                        <span class="amount" th:text="${group.invoiceTotal}">3000.00</span>
+                        <span class="amount" th:text="${#numbers.formatDecimal(group.invoiceTotal, 1, 'COMMA', 2, 'POINT')}">3000.00</span>
                         <span class="currency-badge" th:text="${group.invoiceCurrency}">USD</span>
                     </div>
                     <span th:if="${group.invoiceTotal == null}" class="no-description">None</span>

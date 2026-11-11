@@ -10,6 +10,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.springframework.core.io.Resource;
@@ -344,7 +345,7 @@ public class PaymentController {
     }
 
     private static String count(int number, String word) {
-        return number + " " + word + (number == 1 ? "" : "s");
+        return String.format(Locale.US, "%,d", number) + " " + word + (number == 1 ? "" : "s");
     }
 
     private static Map<String, Object> importSummary(PaymentImportDto result) {

@@ -37,7 +37,7 @@
         <div class="card-toolbar">
             <h2>
                 Currency list
-                <span class="record-count" th:text="${page.totalElements}">0</span>
+                <span class="record-count" th:text="${#numbers.formatInteger(page.totalElements, 1, 'COMMA')}">0</span>
             </h2>
         </div>
 

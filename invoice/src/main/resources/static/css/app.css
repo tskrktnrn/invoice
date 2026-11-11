@@ -666,8 +666,17 @@ a:hover {
 }
 
 .table-compact thead th,
-.table-compact tbody td {
+.table-compact tbody td,
+.table-compact tfoot td {
     padding: 9px 12px;
+}
+
+/* Total row: under a line, in bold. */
+.table tfoot td {
+    border-top: 1px solid var(--border);
+    border-bottom: none;
+    background: var(--surface-alt);
+    font-weight: 600;
 }
 
 .table .num {

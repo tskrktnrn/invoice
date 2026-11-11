@@ -64,7 +64,7 @@
                 <h2>
                     Payment list
                     <span class="record-count"
-                          th:text="${page.totalElements}">0</span>
+                          th:text="${#numbers.formatInteger(page.totalElements, 1, 'COMMA')}">0</span>
                 </h2>
 
             </div>
@@ -206,21 +206,21 @@
                         <td th:text="${row.client != null ? row.client.country.name : 'Not provided'}">Country</td>
                         <td class="num">
                             <div class="money" th:if="${row.receivedTotal != null}">
-                                <span class="amount" th:text="${row.receivedTotal}">1000.00</span>
+                                <span class="amount" th:text="${#numbers.formatDecimal(row.receivedTotal, 1, 'COMMA', 2, 'POINT')}">1000.00</span>
                                 <span th:if="${row.receivedCurrency != null}" class="currency-badge" th:text="${row.receivedCurrency}">USD</span>
                             </div>
                             <span th:if="${row.receivedTotal == null}" class="no-description">None</span>
                         </td>
                         <td class="num">
                             <div class="money" th:if="${row.invoiceTotal != null}">
-                                <span class="amount" th:text="${row.invoiceTotal}">1000.00</span>
+                                <span class="amount" th:text="${#numbers.formatDecimal(row.invoiceTotal, 1, 'COMMA', 2, 'POINT')}">1000.00</span>
                                 <span th:if="${row.invoiceCurrency != null}" class="currency-badge" th:text="${row.invoiceCurrency}">USD</span>
                             </div>
                             <span th:if="${row.invoiceTotal == null}" class="no-description">None</span>
                         </td>
                         <td class="num">
                             <div class="money" th:if="${row.whtTotal != null}">
-                                <span class="amount" th:text="${row.whtTotal}">1000.00</span>
+                                <span class="amount" th:text="${#numbers.formatDecimal(row.whtTotal, 1, 'COMMA', 2, 'POINT')}">1000.00</span>
                                 <span th:if="${row.invoiceCurrency != null}" class="currency-badge" th:text="${row.invoiceCurrency}">USD</span>
                             </div>
                             <span th:if="${row.whtTotal == null}" class="no-description">None</span>
@@ -296,7 +296,7 @@
                         <!-- Received amount -->
                         <td class="num">
                             <div class="money">
-                                <span class="amount" th:text="${s.receivedAmount}">1000.00</span>
+                                <span class="amount" th:text="${#numbers.formatDecimal(s.receivedAmount, 1, 'COMMA', 2, 'POINT')}">1000.00</span>
                                 <span class="currency-badge" th:text="${s.receivedCurrency.code}">USD</span>
                             </div>
                         </td>
@@ -304,7 +304,7 @@
                         <!-- Invoice amount -->
                         <td class="num">
                             <div class="money" th:if="${s.invoiceAmount != null}">
-                                <span class="amount" th:text="${s.invoiceAmount}">1000.00</span>
+                                <span class="amount" th:text="${#numbers.formatDecimal(s.invoiceAmount, 1, 'COMMA', 2, 'POINT')}">1000.00</span>
                                 <span th:if="${s.invoiceCurrency != null}" class="currency-badge" th:text="${s.invoiceCurrency.code}">USD</span>
                             </div>
                             <span th:if="${s.invoiceAmount == null}" class="no-description">None</span>
@@ -313,7 +313,7 @@
                         <!-- WHT: in the invoice currency -->
                         <td class="num">
                             <div class="money" th:if="${s.whtAmount != null}">
-                                <span class="amount" th:text="${s.whtAmount}">1000.00</span>
+                                <span class="amount" th:text="${#numbers.formatDecimal(s.whtAmount, 1, 'COMMA', 2, 'POINT')}">1000.00</span>
                                 <span th:if="${s.invoiceCurrency != null}" class="currency-badge" th:text="${s.invoiceCurrency.code}">USD</span>
                             </div>
                             <span th:if="${s.whtAmount == null}" class="no-description">None</span>

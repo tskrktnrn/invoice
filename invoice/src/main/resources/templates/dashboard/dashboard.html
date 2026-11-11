@@ -61,9 +61,9 @@
     <section class="kpi-grid">
         <article class="kpi-tile">
             <div class="kpi-label"><i class="bi bi-receipt-cutoff"></i>Payments</div>
-            <div class="kpi-value" th:text="${dashboard.paymentCount}">0</div>
+            <div class="kpi-value" th:text="${#numbers.formatInteger(dashboard.paymentCount, 1, 'COMMA')}">0</div>
             <div class="kpi-caption"
-                 th:text="|From ${dashboard.clientCount} ${dashboard.clientCount == 1 ? 'client' : 'clients'}|">From 0 clients</div>
+                 th:text="|From ${#numbers.formatInteger(dashboard.clientCount, 1, 'COMMA')} ${dashboard.clientCount == 1 ? 'client' : 'clients'}|">From 0 clients</div>
             <a class="open-link" th:href="@{/payments(dateFrom=${from}, dateTo=${to})}">
                 Open payments<i class="bi bi-arrow-right"></i>
             </a>
@@ -76,7 +76,7 @@
             <div class="kpi-value"
                  th:text="${#numbers.formatDecimal(currency.amount, 1, 'COMMA', 2, 'POINT')}">0.00</div>
             <div class="kpi-caption"
-                 th:text="|${currency.payments} ${currency.payments == 1 ? 'payment' : 'payments'}|">0 payments</div>
+                 th:text="|${#numbers.formatInteger(currency.payments, 1, 'COMMA')} ${currency.payments == 1 ? 'payment' : 'payments'}|">0 payments</div>
             <a class="open-link"
                th:href="@{/payments(currencyId=${currency.currencyId}, dateFrom=${from}, dateTo=${to})}">
                 Open payments<i class="bi bi-arrow-right"></i>
@@ -85,7 +85,7 @@
 
         <article class="kpi-tile">
             <div class="kpi-label"><i class="bi bi-link-45deg"></i>GP invoices linked</div>
-            <div class="kpi-value" th:text="${dashboard.gpInvoiceCount}">0</div>
+            <div class="kpi-value" th:text="${#numbers.formatInteger(dashboard.gpInvoiceCount, 1, 'COMMA')}">0</div>
             <div class="kpi-caption">To the payments of the period</div>
         </article>
     </section>
@@ -122,7 +122,7 @@
                                      data-value=${status.payments}, data-share=${status.share}">
                             <td><span class="status-badge" th:attr="data-status=${status.key}"
                                       th:text="${status.label}">Not matched</span></td>
-                            <td class="num" th:text="${status.payments}">0</td>
+                            <td class="num" th:text="${#numbers.formatInteger(status.payments, 1, 'COMMA')}">0</td>
                             <td class="num" th:text="|${status.share} %|">0 %</td>
                             <td class="num">
                                 <a class="open-link" th:href="${href}">Open payments<i class="bi bi-arrow-right"></i></a>
@@ -167,7 +167,7 @@
                             th:attr="data-href=${href}, data-label=${client.label},
                                      data-value=${client.payments}, data-share=${client.share}">
                             <td th:text="${client.label}">Client name</td>
-                            <td class="num" th:text="${client.payments}">0</td>
+                            <td class="num" th:text="${#numbers.formatInteger(client.payments, 1, 'COMMA')}">0</td>
                             <td class="num" th:text="|${client.share} %|">0 %</td>
                             <td class="num">
                                 <a class="open-link" th:href="${href}">Open payments<i class="bi bi-arrow-right"></i></a>
@@ -181,7 +181,7 @@
             <div class="table-footer">
                 <span>Clients with the most payments.</span>
                 <span th:if="${dashboard.withoutClientCount > 0}"
-                      th:text="|${dashboard.withoutClientCount} ${dashboard.withoutClientCount == 1 ? 'payment has' : 'payments have'} no client yet.|">2 payments have no client yet.</span>
+                      th:text="|${#numbers.formatInteger(dashboard.withoutClientCount, 1, 'COMMA')} ${dashboard.withoutClientCount == 1 ? 'payment has' : 'payments have'} no client yet.|">2 payments have no client yet.</span>
             </div>
         </section>
 
@@ -214,7 +214,7 @@
                         th:with="href=@{/payments(dateFrom=${bucket.from}, dateTo=${bucket.to})}"
                         th:attr="data-href=${href}, data-label=${bucket.label}, data-value=${bucket.payments}">
                         <td th:text="${bucket.label}">01 Nov</td>
-                        <td class="num" th:text="${bucket.payments}">0</td>
+                        <td class="num" th:text="${#numbers.formatInteger(bucket.payments, 1, 'COMMA')}">0</td>
                         <td class="num">
                             <a class="open-link" th:href="${href}">Open payments<i class="bi bi-arrow-right"></i></a>
                         </td>

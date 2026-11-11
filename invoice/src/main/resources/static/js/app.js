@@ -302,6 +302,7 @@ document.addEventListener("click", function (event) {
     Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
     Chart.defaults.font.size = 12;
     Chart.defaults.color = muted;
+    Chart.defaults.locale = "en-US";    // thousands separator "," on the axes, as everywhere in the application
 
     charts.forEach(function (wrap) {
         const rows = Array.from(wrap.closest(".content-card").querySelectorAll("tbody tr[data-href]"));
@@ -370,7 +371,7 @@ document.addEventListener("click", function (event) {
                             label: function (context) {
                                 const row = rows[context.dataIndex];
                                 const count = Number(row.dataset.value);
-                                const text = count + (count === 1 ? " payment" : " payments");
+                                const text = count.toLocaleString("en-US") + (count === 1 ? " payment" : " payments");
                                 return row.dataset.share ? text + " (" + row.dataset.share + " %)" : text;
                             },
                             footer: function () { return "Click to open the payments"; }

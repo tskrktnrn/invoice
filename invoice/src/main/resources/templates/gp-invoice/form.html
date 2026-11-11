@@ -111,7 +111,7 @@
         <div class="card-toolbar">
             <h2>
                 Status history
-                <span class="record-count" th:text="${history.totalElements}">0</span>
+                <span class="record-count" th:text="${#numbers.formatInteger(history.totalElements, 1, 'COMMA')}">0</span>
             </h2>
         </div>
         <div class="table-responsive">

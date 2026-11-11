@@ -10,7 +10,7 @@
 -->
 <div th:fragment="summary(page, filters, resetUrl)" class="filter-summary">
     <span class="filter-count">
-        <strong th:text="${page.totalElements}">0</strong>
+        <strong th:text="${#numbers.formatInteger(page.totalElements, 1, 'COMMA')}">0</strong>
         <span th:text="${page.totalElements == 1} ? 'result' : 'results'">results</span>
     </span>
 
