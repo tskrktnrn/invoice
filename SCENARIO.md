@@ -1,0 +1,193 @@
+# Invoice Manager – scénario métier (point au 11/11/2026)
+
+Mise au point de tout ce qui est en place **avant le sprint du taux de change**.
+
+## 1. À quoi sert l'application
+
+La finance reçoit des **paiements bancaires** : relevés HSBC en USD, relevés standards en ZAR, ou saisie manuelle.
+Chaque paiement doit être **rapproché** (matching) des **GP invoices**, les factures du système interne (GP).
+L'application suit ce rapprochement, paiement par paiement, jusqu'à ce que le total des GP invoices couvre exactement le montant facturé (**invoice amount**).
+
+## 2. Qui fait quoi
+
+
+| Rôle             | Peut                                                                                                                                                                                                                        |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **MEMBER**        | Tout le travail courant : paiements (création, import, édition, suppression), clients, devises, GP invoices (création, modification, suppression des GP non validées), liens GP, notes, liaison de paiements, dashboard |
+| **ADMINISTRATOR** | Tout ce que fait un member, plus :**valider** une GP invoice, supprimer une GP validée, gérer les **utilisateurs**, consulter l'**audit**                                                                                 |
+
+- Un utilisateur **INACTIVE** ne peut plus se connecter (« this account is inactive »).
+- Un administrateur ne peut changer ni son propre rôle ni son propre statut : il reste donc toujours un admin actif.
+- Le mot de passe est choisi à la création (8 à 72 caractères). Ensuite, chacun le change lui-même via
+  « Change my password » (le mot de passe actuel est demandé).
+
+## 3. Les objets
+
+
+| Objet                                     | Ce que c'est                                                                          | Points clés                                                                                                                                                                                                                                         |
+| ----------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Payment**                               | Un paiement reçu en banque                                                           | Date, montant reçu + devise reçue (USD ou ZAR uniquement), client, invoice amount + devise (optionnels, toujours ensemble, n'importe quelle devise), WHT (optionnel), description, pièces jointes (obligatoires à la création, 20 MB max), note |
+| **Client**                                | Celui qui paie                                                                        | Nom (= ce que donne la banque : nom, société, compte),**account number** = ID interne (CID001…), optionnel mais **unique** (migration 020), pays                                                                                                  |
+| **GP invoice**                            | Facture du système GP                                                                | GP ID unique (sans tenir compte de la casse), montant > 0, devise, date (optionnelle), statut PENDING VALIDATION → VALIDATED                                                                                                                        |
+| **Lien GP** (`payment_details`)           | Une GP invoice rattachée à un paiement                                              | Une GP invoice appartient à**un seul** paiement                                                                                                                                                                                                     |
+| **Historique** (`payment_history`)        | Le statut du paiement dans le temps                                                   | Le statut courant = la dernière ligne ; une ligne par changement de statut, par note, par lien GP créé                                                                                                                                            |
+| **Groupe de paiements liés** (`id_link`) | Plusieurs paiements traités ensemble (ex. un client paie une facture en 2 virements) | Séquence`seq_id_link` ; le **porteur** = le paiement le plus ancien, qui porte tous les liens GP                                                                                                                                                    |
+| **Audit**                                 | Journal de toutes les actions                                                         | Connexion, création, modification, suppression, validation, liaison, import…                                                                                                                                                                       |
+
+## 4. Le scénario de bout en bout
+
+1. **Le paiement arrive.**
+   - Soit **import** d'un relevé : HSBC (USD) ou standard (ZAR), en CSV ou en Excel. Les paiements arrivent sans
+     client ni invoice amount, au statut NOT MATCHED, avec la note « Imported from fichier ».
+   - Soit **création manuelle** (New payment), avec la pièce jointe.
+2. **On le complète** (Edit payment) : le client, puis l'**invoice amount** et sa devise. Tant qu'il n'y a pas
+   d'invoice amount, le matching est **bloqué** : le statut reste NOT MATCHED et un bandeau « Matching blocked »
+   s'affiche. On peut quand même lier des GP en attendant.
+3. **Si besoin, on lie plusieurs paiements** qui couvrent ensemble les mêmes factures (voir § 6).
+4. **On rattache les GP invoices** dans la vue du paiement : on en choisit une dans la liste, ou on la crée dans la
+   popup « New GP invoice ». Une GP nouvellement créée est en PENDING VALIDATION.
+5. **Un administrateur valide** les GP invoices, depuis la liste des GP ou depuis la vue du paiement.
+6. **Le statut se met à jour tout seul** à chaque action. Le paiement finit en **COMPLETED** quand toutes ses GP sont
+   validées et que leur total égale l'invoice amount.
+
+## 5. Les statuts d'un paiement (calculés, jamais saisis)
+
+Le statut se calcule dans cet ordre ; la première règle vraie gagne :
+
+
+| # | Condition                                                        | Statut                    | Couleur       |
+| - | ---------------------------------------------------------------- | ------------------------- | ------------- |
+| 1 | Aucune GP liée,**ou** un paiement du groupe sans invoice amount | **NOT MATCHED**           | gris          |
+| 2 | Au moins une GP liée encore en PENDING VALIDATION               | **PENDING GP VALIDATION** | jaune         |
+| 3 | Total GP < total invoice amount                                  | **PARTIAL**               | bleu`#608BA6` |
+| 4 | Total GP = total invoice amount                                  | **COMPLETED**             | vert          |
+| 5 | Total GP > total invoice amount                                  | **NOT RESOLVED**          | rouge         |
+
+- Le **received amount** et le **WHT** n'entrent pas dans le calcul : on compare les GP à l'**invoice amount**.
+- Dans un groupe, on compare la somme des GP du groupe à la somme des invoice amounts du groupe. Tous les paiements du groupe ont le même statut.
+- **Ajouter une GP** est possible tant que l'invoice amount manque ou que le total GP est en dessous. C'est refusé en
+  COMPLETED (« already fully matched ») et en NOT RESOLVED. **Modifier ou supprimer** un lien GP est toujours
+  possible : c'est la sortie de NOT RESOLVED.
+- **Recalcul** (avec une ligne d'historique si le statut change ou si une note est saisie) à chaque fois qu'on :
+  - crée ou modifie un paiement ;
+  - ajoute, modifie ou supprime un lien GP ;
+  - valide une GP ;
+  - **modifie une GP invoice utilisée**  ;
+  - lie ou délie des paiements.
+- Un paiement **sans historique** (cas d'anciens imports) est traité comme NOT MATCHED partout : liste, filtre,
+  dashboard.
+
+## 6. Paiements liés (groupes)
+
+- **Lier** : dans la liste, « Link payments » fait apparaître des cases à cocher. La sélection est gardée même en
+  changeant de page ou de filtre. Ensuite, « Link (N) » ouvre une popup d'aperçu qui montre ce que le groupe va
+  devenir, et rien n'est enregistré avant « Confirm link ».
+- **Trois cas** :
+  1. aucun des paiements n'est lié → nouveau groupe (nouvelle valeur de la séquence) ;
+  2. un seul groupe est concerné → les autres paiements le rejoignent ;
+  3. plusieurs groupes sont concernés → ils sont **fusionnés** dans un nouveau groupe (avertissement dans l'aperçu).
+- **Règles** :
+  - au moins 2 lignes (un groupe compte pour une) ;
+  - **un seul client** : sinon c'est refusé ;
+  - les paiements sans client reçoivent le client du groupe ;
+  - le porteur est le paiement le plus ancien, et tous les liens GP lui sont déplacés.
+- **Affichage** : dans la liste, une ligne « mère » s'ouvre sur ses paiements ; dans la vue, on voit le matching,
+  puis la mère, puis les paiements dépliables.
+- **Délier** :
+  - « Unlink » sur un paiement : il sort du groupe, sans lien GP, et revient en NOT MATCHED ;
+  - si c'était le porteur, les liens GP passent au paiement suivant le plus ancien ;
+  - dans un groupe de deux, délier l'un dissout le groupe ;
+  - « Unlink all » dissout le groupe : **tous les liens GP sont supprimés** et chaque paiement revient en NOT MATCHED.
+- Un paiement lié **ne peut pas être supprimé** : il faut d'abord le délier.
+
+## 7. GP invoices
+
+- **Création** : depuis la liste GP, ou depuis la popup de la vue paiement. Elle est toujours créée en PENDING
+  VALIDATION.
+- **Validation** : administrateurs seulement (contrôlé aussi côté serveur). Elle recalcule le paiement qui utilise
+  la GP. On ne « dévalide » jamais à la main.
+- **Modification** d'une GP validée qui change réellement (GP ID, montant, devise, date) → elle **repasse en PENDING
+  VALIDATION** et le paiement qui l'utilise est recalculé.
+- **Suppression** : refusée tant qu'un paiement l'utilise ; une GP validée ne peut être supprimée que par un admin.
+- **Unicité** : une GP ne peut être liée qu'à un seul paiement. Le message d'erreur donne un lien « Open … » vers le
+  paiement qui l'utilise déjà.
+
+## 8. Import des relevés
+
+
+| Format                                                  | Reconnu par                                                      | Colonnes                                                                                              | Devise reçue | Lignes ignorées                           |
+| ------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------ |
+| **HSBC** (CSV, ou Excel à une feuille)                 | Son en-tête (Credit Amount, Debit Amount, Post Date, Narrative) | Montant = Credit Amount, date dd/MM/yyyy, description = Narrative                                     | **USD**       | Sans montant crédit (ce sont les débits) |
+| **Standard** (CSV, ou Excel à partir de la 2e feuille) | Tout autre en-tête                                              | Date M/d/yyyy ou M/d/yy, montant, DESCRIPTION, REFERENCE → description « DESCRIPTION - REFERENCE » | **ZAR**       | Sans date                                  |
+
+- Montants acceptés : `1250.50`, `1,250.50` ou `1.250,50`. Un montant négatif est refusé.
+- L'import se fait en deux temps : **aperçu** (les lignes ignorées sont marquées), puis **Import**. Le bouton est
+  inactif tant qu'aucun fichier n'est choisi.
+- Une ligne invalide **arrête tout l'import** et rien n'est enregistré. Le message donne la ligne et la raison, par
+  exemple « CSV row 5 has an invalid amount (abc) ».
+- Les valeurs vides sont enregistrées en **NULL** (jamais 0 ni "").
+
+## 9. Le reste
+
+- **Clients** : nom et pays obligatoires, account number unique s'il est saisi. La suppression est refusée si le
+  client a des paiements.
+- **Devises** : code unique (en majuscules). **USD** ne peut être ni modifiée ni supprimée. La suppression est
+  refusée si la devise est utilisée. USD est proposée en premier dans les listes.
+- **Utilisateurs** (admin) : création avec mot de passe ; modification (nom, email unique, rôle, statut) sans mot de
+  passe ; bouton Activate/Deactivate dans la liste. Chaque changement de statut est historisé.
+- **Audit** (admin) : filtres utilisateur, IP, statut, action, module, dates. Détail des valeurs avant/après pour
+  chaque ligne.
+- **Dashboard** :
+  - période = le mois en cours par défaut (raccourcis This month, Last month, Last 3 months, This year) ;
+  - 4 KPI : Payments, Received in USD, Received in ZAR, GP invoices linked ;
+  - 3 graphiques avec leur vue table : Matching status (camembert), Top clients, Payments per day/week/month ;
+  - un clic sur une barre, une part ou une ligne ouvre la liste des paiements déjà filtrée ;
+  - bouton « Open the Power BI report » (`/powerbi/Report.pbix`).
+- **Listes** : filtres en une ligne, chips de filtres actifs, pagination, tri par colonne en JS (page affichée
+  seulement), clic sur une ligne pour ouvrir.
+- **Affichage** : montants `1,234.56`, compteurs `1,234`, dates `yyyy-MM-dd` sans heure, statuts en MAJUSCULES et en
+  couleur avec icône.
+
+## 10. Les devises : ce qui n'est PAS encore appliqué
+
+Aujourd'hui, **aucune conversion de devise n'existe**. Les montants sont additionnés et comparés **tels quels**,
+quelle que soit leur devise :
+
+
+| Endroit                                                                            | Ce qui se passe aujourd'hui                                                                                              | Risque                                                                                                   |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| **Matching** (§ 5)                                                                | Total des GP (chacune dans sa devise) comparé au total des invoice amounts (chacun dans sa devise),**en nombres bruts** | Une GP en USD de 1 000 « couvre » un invoice amount de 1 000 ZAR : faux COMPLETED ou faux NOT RESOLVED |
+| **Groupe de paiements**                                                            | Les totaux additionnent des devises différentes ; l'écran affiche « Mixed » quand elles diffèrent                   | Total sans signification si les devises diffèrent                                                       |
+| **Vue paiement** (tuiles Invoice total, Allocated, Not covered, Over-allocated by) | Chiffres bruts, sans devise de référence                                                                               | Même risque que le matching                                                                             |
+| **Received amount**                                                                | USD ou ZAR, jamais converti ; n'entre plus dans le matching                                                              | –                                                                                                       |
+| **WHT**                                                                            | Stocké seulement (devise de l'invoice), n'entre dans aucun calcul                                                       | À décider : invoice amount net ou brut de WHT ?                                                        |
+| **Dashboard**                                                                      | Totaux**séparés par devise reçue** (USD, ZAR), jamais additionnés entre eux                                          | Pas de total consolidé                                                                                  |
+| **Liste GP / libellés**                                                           | Montant affiché avec sa devise (`S005 - 1,000.00 USD`)                                                                  | –                                                                                                       |
+
+**Ce qu'il faudra décider pour le sprint du taux de change :**
+
+1. La **devise de référence** du matching : USD ? Celle de l'invoice ?
+2. **Quel taux** : à la date du paiement, à la date de la GP invoice, ou taux du jour ?
+3. **D'où vient le taux** : saisi à la main dans une table (date, devise, taux) ou importé ?
+4. **Tolérance d'écart** de conversion pour passer en COMPLETED (arrondis) ?
+5. Faut-il **figer** le taux utilisé au moment du matching (historique), ou recalculer à chaque fois ?
+6. Le **WHT** entre-t-il dans la comparaison ?
+7. Faut-il un **total consolidé** au dashboard, et dans quelle devise ?
+8. Faut-il **recalculer tous les statuts existants** après la mise en place, via un script de migration ou une
+   action ?
+
+## 11. État technique à retenir
+
+- **Migrations à lancer** si ce n'est pas fait : `019` (index sur `payment.date_payment`) et `020` (account number
+  unique : le script liste les doublons et s'arrête s'il y en a).
+- **Statuts déjà en base** : ceux calculés avant la règle « invoice amount » (11/11) se corrigent à la prochaine
+  action sur le paiement.
+- **Messages et erreurs** :
+  - `BusinessException` (message pour l'utilisateur), `FieldException` (sous un champ), `NotFoundException` (page 404
+    avec la raison) ;
+  - toute autre erreur = bug, page 500 générique ;
+  - format des messages : « Subject cannot be done: reason. What to do. » ;
+  - confirmations par la popup de l'application (`data-confirm`).
+- **Vérification** : les règles sont recontrôlées côté service, même quand l'écran les empêche déjà.
+- **Tests** : harnesses dans le scratchpad de la session (repositories, rendus des 54 pages, statuts, liaison, GP,
+  comptes, import, règle invoice amount, account number unique).
