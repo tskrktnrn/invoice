@@ -1,13 +1,14 @@
 package sa.datamine.invoice.repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -15,30 +16,48 @@ import sa.datamine.invoice.entity.PaymentHistory;
 
 public interface PaymentHistoryRepository extends JpaRepository<PaymentHistory, Integer> {
 
-    void deleteByPayment_IdPayment(Integer idPayment);
-
-    void deleteByPaymentDetails_IdPaymentDetails(Integer idPaymentDetails);
-
-    /** Latest history entry = current status of the payment. */
-    @EntityGraph(attributePaths = "paymentStatus")
-    Optional<PaymentHistory> findFirstByPayment_IdPaymentOrderByDateAddDescIdPaymentHistoryDesc(
-            Integer idPayment);
-
-    /** Latest history entry (same order as above: newest date, then highest id) of each of the given payments. */
-    @EntityGraph(attributePaths = "paymentStatus")
-    @Query("""
-            select h from PaymentHistory h
-            where h.payment.idPayment in :idPayments
-              and h.idPaymentHistory = (
+    /**
+     * Condition on an entry h: it is the latest entry of its payment (newest date, then highest id), so its status
+     * is the current status of the payment. Shared by every query on the current status.
+     */
+    String LATEST = """
+            h.idPaymentHistory = (
                 select max(same.idPaymentHistory) from PaymentHistory same
                 where same.payment = h.payment
                   and same.dateAdd = (select max(latest.dateAdd) from PaymentHistory latest
                                       where latest.payment = h.payment))
-            """)
+            """;
+
+    /** Number of payments of the period per current status. */
+    interface StatusCount {
+        String getCode();
+
+        long getPayments();
+    }
+
+    /** Latest entry of each of the given payments, with its status. */
+    @EntityGraph(attributePaths = "paymentStatus")
+    @Query("select h from PaymentHistory h where h.payment.idPayment in :idPayments and " + LATEST)
     List<PaymentHistory> findLatestByPaymentIds(@Param("idPayments") Collection<Integer> idPayments);
+
+    /** Payments dated in [from, to) per current status (a payment without history has no row: NOT MATCHED). */
+    @Query("select h.paymentStatus.code as code, count(h) as payments from PaymentHistory h"
+            + " where h.payment.datePayment >= :from and h.payment.datePayment < :to and " + LATEST
+            + " group by h.paymentStatus.code")
+    List<StatusCount> countCurrentStatuses(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     /** History of one payment, newest first. */
     @EntityGraph(attributePaths = {"paymentStatus", "user", "paymentDetails"})
     Page<PaymentHistory> findByPayment_IdPaymentOrderByDateAddDescIdPaymentHistoryDesc(
             Integer idPayment, Pageable pageable);
+
+    /** One statement for every entry of the payment (instead of one per entry). */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from PaymentHistory h where h.payment.idPayment = :idPayment")
+    void deleteByPayment_IdPayment(@Param("idPayment") Integer idPayment);
+
+    /** Entries attached to GP invoice links that are deleted: one statement for all of them. */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from PaymentHistory h where h.paymentDetails.idPaymentDetails in :idDetails")
+    void deleteForPaymentDetails(@Param("idDetails") Collection<Integer> idDetails);
 }

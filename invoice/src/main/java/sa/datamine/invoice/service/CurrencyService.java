@@ -1,5 +1,6 @@
 package sa.datamine.invoice.service;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.NoSuchElementException;
@@ -47,9 +48,8 @@ public class CurrencyService {
 
     /** Currencies of the two banks: a received amount is in one of them. */
     public List<Currency> findReceivedCurrencies() {
-        return RECEIVED_CODES.stream()
-                .map(code -> currencyRepository.findByCode(code)
-                        .orElseThrow(() -> new IllegalStateException(code + " currency not found")))
+        return currencyRepository.findByCodeIn(RECEIVED_CODES).stream()
+                .sorted(Comparator.comparingInt(currency -> RECEIVED_CODES.indexOf(currency.getCode())))
                 .toList();
     }
 

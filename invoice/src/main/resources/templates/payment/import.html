@@ -96,7 +96,7 @@
                         <span th:unless="${#strings.length(value) > 40}" th:text="${value}">Value</span>
                     </td>
                     <td>
-                        <span th:if="${preview.ignoredRows.contains(row.index)}" class="status-badge">Ignored</span>
+                        <span th:if="${preview.ignoredRows.contains(row.index)}" class="status-badge" data-status="IGNORED">Ignored</span>
                     </td>
                 </tr>
                 </tbody>

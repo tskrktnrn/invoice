@@ -41,6 +41,7 @@ import sa.datamine.invoice.dto.PaymentImportDto;
 import sa.datamine.invoice.dto.PaymentMatchingDto;
 import sa.datamine.invoice.entity.Client;
 import sa.datamine.invoice.entity.Country;
+import sa.datamine.invoice.entity.Currency;
 import sa.datamine.invoice.entity.Payment;
 import sa.datamine.invoice.entity.PaymentStatus;
 import sa.datamine.invoice.security.CustomUserDetails;
@@ -71,6 +72,7 @@ public class PaymentController {
     public String list(
             @RequestParam(required = false) List<Integer> clientIds,
             @RequestParam(required = false) List<Integer> countryIds,
+            @RequestParam(required = false) Integer currencyId,
             @RequestParam(required = false) String statusCode,
             @RequestParam(required = false) LocalDate dateFrom,
             @RequestParam(required = false) LocalDate dateTo,
@@ -78,7 +80,7 @@ public class PaymentController {
             Model model) {
 
         Page<PaymentGroupDto> result = paymentService.search(
-                clientIds, countryIds, statusCode,
+                clientIds, countryIds, currencyId, statusCode,
                 dateFrom == null ? null : dateFrom.atStartOfDay(),
                 dateTo == null ? null : dateTo.plusDays(1).atStartOfDay(),
                 page);
@@ -94,10 +96,13 @@ public class PaymentController {
         var statuses = paymentService.findStatuses();
         var clients = clientService.findAll();
         var countries = clientService.getCountries();
+        var currencies = currencyService.findReceivedCurrencies();
 
         model.addAttribute("statuses", statuses);
         model.addAttribute("clients", clients);
         model.addAttribute("countries", countries);
+        model.addAttribute("currencies", currencies);
+        model.addAttribute("currencyId", currencyId);
         model.addAttribute("selectedClientIds", clientIds == null ? List.of() : clientIds);
         model.addAttribute("selectedCountryIds", countryIds == null ? List.of() : countryIds);
         model.addAttribute("statusCode", statusCode);
@@ -105,7 +110,7 @@ public class PaymentController {
         model.addAttribute("dateTo", dateTo);
 
         // Pager links keep the active filters: everything except the page number.
-        String base = listUrl(clientIds, countryIds, statusCode, dateFrom, dateTo);
+        String base = listUrl(clientIds, countryIds, currencyId, statusCode, dateFrom, dateTo);
         model.addAttribute("pageBase", base + (base.contains("?") ? "&" : "?"));
 
         // One removable chip per active filter.
@@ -116,7 +121,7 @@ public class PaymentController {
                 rest.remove(client.getIdClient());
                 activeFilters.add(new ActiveFilterDto("Client: " + (client.getAccountNumber() == null
                         ? client.getName() : client.getName() + " - " + client.getAccountNumber()),
-                        listUrl(rest, countryIds, statusCode, dateFrom, dateTo)));
+                        listUrl(rest, countryIds, currencyId, statusCode, dateFrom, dateTo)));
             }
         }
         for (Country country : countries) {
@@ -124,22 +129,28 @@ public class PaymentController {
                 List<Integer> rest = new ArrayList<>(countryIds);
                 rest.remove(country.getIdCountry());
                 activeFilters.add(new ActiveFilterDto("Country: " + country.getName(),
-                        listUrl(clientIds, rest, statusCode, dateFrom, dateTo)));
+                        listUrl(clientIds, rest, currencyId, statusCode, dateFrom, dateTo)));
+            }
+        }
+        for (Currency currency : currencies) {
+            if (currency.getIdCurrency().equals(currencyId)) {
+                activeFilters.add(new ActiveFilterDto("Currency received: " + currency.getCode(),
+                        listUrl(clientIds, countryIds, null, statusCode, dateFrom, dateTo)));
             }
         }
         for (PaymentStatus status : statuses) {
             if (status.getCode().equals(statusCode)) {
                 activeFilters.add(new ActiveFilterDto("Status: " + status.getValue(),
-                        listUrl(clientIds, countryIds, null, dateFrom, dateTo)));
+                        listUrl(clientIds, countryIds, currencyId, null, dateFrom, dateTo)));
             }
         }
         if (dateFrom != null) {
             activeFilters.add(new ActiveFilterDto("Payment date from: " + dateFrom,
-                    listUrl(clientIds, countryIds, statusCode, null, dateTo)));
+                    listUrl(clientIds, countryIds, currencyId, statusCode, null, dateTo)));
         }
         if (dateTo != null) {
             activeFilters.add(new ActiveFilterDto("Payment date to: " + dateTo,
-                    listUrl(clientIds, countryIds, statusCode, dateFrom, null)));
+                    listUrl(clientIds, countryIds, currencyId, statusCode, dateFrom, null)));
         }
         model.addAttribute("activeFilters", activeFilters);
 
@@ -147,7 +158,7 @@ public class PaymentController {
     }
 
     /** URL of the payment list with the given filters (and no page number). */
-    private String listUrl(List<Integer> clientIds, List<Integer> countryIds, String statusCode,
+    private String listUrl(List<Integer> clientIds, List<Integer> countryIds, Integer currencyId, String statusCode,
             LocalDate dateFrom, LocalDate dateTo) {
         UriComponentsBuilder uri = UriComponentsBuilder.fromPath("/payments");
         if (clientIds != null && !clientIds.isEmpty()) {
@@ -155,6 +166,9 @@ public class PaymentController {
         }
         if (countryIds != null && !countryIds.isEmpty()) {
             uri.queryParam("countryIds", countryIds);
+        }
+        if (currencyId != null) {
+            uri.queryParam("currencyId", currencyId);
         }
         if (statusCode != null && !statusCode.isBlank()) {
             uri.queryParam("statusCode", statusCode);

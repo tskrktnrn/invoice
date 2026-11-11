@@ -3,6 +3,7 @@ package sa.datamine.invoice.service;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -133,14 +134,14 @@ public class PaymentMatchingService {
         Map<Integer, PaymentMatchingDto> groups = loadGroups(ids);
 
         String trimmedNote = note == null || note.isBlank() ? null : note.trim();
+        Map<Integer, String> currentCodes = new HashMap<>();
+        for (PaymentHistory latest : historyRepository.findLatestByPaymentIds(groups.keySet())) {
+            currentCodes.put(latest.getPayment().getIdPayment(), latest.getPaymentStatus().getCode());
+        }
         for (Map.Entry<Integer, PaymentMatchingDto> entry : groups.entrySet()) {
             Integer id = entry.getKey();
             PaymentStatus status = entry.getValue().getStatus();
-            String latestCode = historyRepository
-                    .findFirstByPayment_IdPaymentOrderByDateAddDescIdPaymentHistoryDesc(id)
-                    .map(history -> history.getPaymentStatus().getCode())
-                    .orElse(null);
-            boolean statusChanged = !status.getCode().equals(latestCode);
+            boolean statusChanged = !status.getCode().equals(currentCodes.get(id));
             boolean concerned = id.equals(concernedId);
             if (statusChanged || (concerned && (trimmedNote != null || detailCreated))) {
                 save(id, status, concerned ? detail : null, concerned ? trimmedNote : LINKED_CHANGE_NOTE, userId);

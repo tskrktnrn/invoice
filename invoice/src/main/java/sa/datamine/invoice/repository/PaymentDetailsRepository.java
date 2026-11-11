@@ -1,17 +1,28 @@
 package sa.datamine.invoice.repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import sa.datamine.invoice.entity.PaymentDetails;
 
 public interface PaymentDetailsRepository extends JpaRepository<PaymentDetails, Integer> {
 
-    void deleteByPayment_IdPayment(Integer idPayment);
+    /** One statement for every GP invoice link of the payment (instead of one per link). */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from PaymentDetails d where d.payment.idPayment = :idPayment")
+    void deleteByPayment_IdPayment(@Param("idPayment") Integer idPayment);
+
+    /** GP invoices linked to the payments dated in [from, to) (one link per GP invoice). */
+    @Query("select count(d) from PaymentDetails d where d.payment.datePayment >= :from and d.payment.datePayment < :to")
+    long countInPeriod(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     @EntityGraph(attributePaths = {"payment", "gpInvoice", "gpInvoice.currency", "gpInvoice.status"})
     List<PaymentDetails> findByPayment_IdPaymentIn(Collection<Integer> idPayments);

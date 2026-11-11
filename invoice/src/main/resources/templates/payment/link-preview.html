@@ -68,7 +68,7 @@
             </div>
             <div>
                 <dt>Status after linking</dt>
-                <dd><span class="status-badge" th:text="${plan.matching.status.value}">Partial</span></dd>
+                <dd><span class="status-badge" th:attr="data-status=${plan.matching.status.code}" th:text="${plan.matching.status.value}">Partial</span></dd>
             </div>
         </dl>
 

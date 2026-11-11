@@ -64,7 +64,7 @@ public class PaymentService {
      * alone, or the payments linked together: shown when one of them matches the filters, with all of them.
      */
     @Transactional(readOnly = true)
-    public Page<PaymentGroupDto> search(List<Integer> clientIds, List<Integer> countryIds,
+    public Page<PaymentGroupDto> search(List<Integer> clientIds, List<Integer> countryIds, Integer currencyId,
                                         String statusCode,
                                         LocalDateTime dateFrom, LocalDateTime dateTo, int page) {
         boolean filterClients = clientIds != null && !clientIds.isEmpty();
@@ -74,7 +74,7 @@ public class PaymentService {
         String status = statusCode == null || statusCode.isBlank() ? null : statusCode;
 
         Page<Integer> keys = PageSupport.query(page, LIST_PAGE_SIZE, pageable -> paymentRepository.searchRowKeys(
-                filterClients, clients, filterCountries, countries,
+                filterClients, clients, filterCountries, countries, currencyId,
                 status, dateFrom, dateTo, pageable));
         Map<Integer, List<Payment>> rows = keys.isEmpty() ? Map.of()
                 : paymentRepository.findByRowKeys(keys.getContent()).stream().collect(Collectors.groupingBy(
@@ -87,7 +87,7 @@ public class PaymentService {
     }
 
     public Payment findById(Integer id) {
-        return paymentRepository.findByIdWithRelations(id)
+        return paymentRepository.findWithRelationsByIdPayment(id)
                 .orElseThrow(() ->
                         new NoSuchElementException("Payment not found"));
     }

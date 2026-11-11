@@ -1,5 +1,6 @@
 package sa.datamine.invoice.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -16,6 +17,8 @@ public interface CurrencyRepository extends JpaRepository<Currency, Integer> {
     String USD_FIRST = " order by case when c.code = 'USD' then 0 else 1 end, c.code";
 
     Optional<Currency> findByCode(String code);
+
+    List<Currency> findByCodeIn(Collection<String> codes);
 
     @Query("select c from Currency c" + USD_FIRST)
     List<Currency> findAllUsdFirst();

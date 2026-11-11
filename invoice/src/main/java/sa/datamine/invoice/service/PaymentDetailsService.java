@@ -88,7 +88,7 @@ public class PaymentDetailsService {
         Set<Integer> affected = group.getPaymentIds();
         Integer owner = detail.getPayment().getIdPayment();
 
-        historyRepository.deleteByPaymentDetails_IdPaymentDetails(idDetail);
+        historyRepository.deleteForPaymentDetails(List.of(idDetail));
         detailsRepository.delete(detail);
         detailsRepository.flush();
 

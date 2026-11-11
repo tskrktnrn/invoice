@@ -104,7 +104,7 @@
                         </div>
                     </td>
                     <td>
-                        <span class="status-badge"
+                        <span class="status-badge" th:attr="data-status=${gp.status.code}"
                               th:text="${gp.status.value}">Pending validation</span>
                     </td>
                     <td>

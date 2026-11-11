@@ -24,7 +24,7 @@
             <p th:unless="${editing}">Same order as the GP invoice list. A new GP invoice is pending validation until an administrator validates it.</p>
             <p th:if="${editing}">
                 Status:
-                <span class="status-badge"
+                <span class="status-badge" th:attr="data-status=${gpInvoice.status.code}"
                       th:text="${gpInvoice.status.value}">Pending validation</span>
             </p>
         </div>
@@ -127,7 +127,7 @@
                 <tbody>
                 <tr th:each="entry : ${history.content}">
                     <td th:text="${#temporals.format(entry.dateAdd, 'yyyy-MM-dd HH:mm')}">2026-01-01 00:00</td>
-                    <td><span class="status-badge" th:text="${entry.status.value}">Pending validation</span></td>
+                    <td><span class="status-badge" th:attr="data-status=${entry.status.code}" th:text="${entry.status.value}">Pending validation</span></td>
                     <td>
                         <span th:if="${entry.changedBy != null}" th:text="${entry.changedBy.name}">Admin</span>
                         <span th:if="${entry.changedBy == null}" class="no-description">System</span>

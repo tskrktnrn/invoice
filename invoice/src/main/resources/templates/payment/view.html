@@ -339,7 +339,7 @@
                             <span class="currency-badge" th:text="${detail.currency.code}">USD</span>
                         </div>
                     </td>
-                    <td><span class="status-badge" th:text="${detail.gpInvoice.status.value}">Pending validation</span></td>
+                    <td><span class="status-badge" th:attr="data-status=${detail.gpInvoice.status.code}" th:text="${detail.gpInvoice.status.value}">Pending validation</span></td>
                     <td th:text="${#temporals.format(detail.dateAdd, 'yyyy-MM-dd HH:mm')}">2026-01-01 00:00</td>
                     <td>
                         <div class="action-buttons">

@@ -110,7 +110,7 @@
                     </td>
                     <td th:text="${u.email}">user@example.com</td>
                     <td th:text="${u.role.value}">Member</td>
-                    <td><span class="status-badge" th:text="${u.userStatus.value}">Active</span></td>
+                    <td><span class="status-badge" th:attr="data-status=${u.userStatus.code}" th:text="${u.userStatus.value}">Active</span></td>
                     <td th:text="${#temporals.format(u.dateAdd, 'yyyy-MM-dd HH:mm')}">2026-01-01 00:00</td>
                     <td>
                         <div class="action-buttons">

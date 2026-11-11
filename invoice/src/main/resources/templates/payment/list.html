@@ -214,11 +214,9 @@
                             <span th:if="${row.whtTotal == null}" class="no-description">None</span>
                         </td>
                         <td>
-                            <span class="status-badge"
-                                  th:text="${latestHistoryByPayment[carrier.idPayment] != null
-                                          ? latestHistoryByPayment[carrier.idPayment].paymentStatus.value : 'Not matched'}">
-                                Not matched
-                            </span>
+                            <span class="status-badge" th:with="current=${latestHistoryByPayment[carrier.idPayment]}"
+                                  th:attr="data-status=${current != null ? current.paymentStatus.code : 'NOT MATCHED'}"
+                                  th:text="${current != null ? current.paymentStatus.value : 'Not matched'}">Not matched</span>
                         </td>
                         <td>
                             <div class="attachment-list">
@@ -311,11 +309,9 @@
 
                         <!-- Status (no history yet: payment imported before its status was written) -->
                         <td>
-                            <span class="status-badge"
-                                  th:text="${latestHistoryByPayment[s.idPayment] != null
-                                          ? latestHistoryByPayment[s.idPayment].paymentStatus.value : 'Not matched'}">
-                                Not matched
-                            </span>
+                            <span class="status-badge" th:with="current=${latestHistoryByPayment[s.idPayment]}"
+                                  th:attr="data-status=${current != null ? current.paymentStatus.code : 'NOT MATCHED'}"
+                                  th:text="${current != null ? current.paymentStatus.value : 'Not matched'}">Not matched</span>
                         </td>
 
                         <!-- Attachments -->

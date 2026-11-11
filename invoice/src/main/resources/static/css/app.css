@@ -19,6 +19,13 @@
     --accent: #608BA6;
     --accent-hover: #313030;
     --accent-tint: rgba(96, 139, 166, 0.14);   /* hover of a clickable row, open audit row */
+
+    /* Status scale (see .status-badge[data-status]); the charts of the dashboard take the same colours. */
+    --status-done: #0ca30c;
+    --status-progress: #608BA6;
+    --status-waiting: #fab219;
+    --status-problem: #d03b3b;
+    --status-none: #898781;
     --focus-ring: 0 0 0 3px rgba(96, 139, 166, 0.18);
     --nav-bg: #313030;
 
@@ -399,6 +406,63 @@ a:hover {
 /* A status is always written in capitals. */
 .status-badge {
     text-transform: uppercase;
+}
+
+/*
+ * Status colours, by meaning, for every status of the application (data-status = the code of the status).
+ * The colour sits on the border, a light tint and an icon; the text stays in ink, so a status never relies on
+ * colour alone. Steps from the data-visualisation status scale (good, warning, critical), the accent for work
+ * in progress and a neutral grey for what has not started or is switched off.
+ */
+.status-badge[data-status] {
+    border-color: var(--status-color, var(--status-none));
+    background: color-mix(in srgb, var(--status-color, var(--status-none)) 12%, var(--surface));
+}
+
+.status-badge[data-status]::before {
+    content: var(--status-icon, "\F28A");
+    color: var(--status-color, var(--status-none));
+    font-family: "bootstrap-icons";
+    font-weight: normal;
+    line-height: 1;
+}
+
+/* Done: completed, validated, active, success. */
+.status-badge[data-status="COMPLETED"],
+.status-badge[data-status="VALIDATED"],
+.status-badge[data-status="ACTIVE"],
+.status-badge[data-status="SUCCESS"] {
+    --status-color: var(--status-done);
+    --status-icon: "\F26A";
+}
+
+/* In progress: part of the money is matched. */
+.status-badge[data-status="PARTIAL"] {
+    --status-color: var(--status-progress);
+    --status-icon: "\F288";
+}
+
+/* Waiting for someone: a GP invoice to validate. */
+.status-badge[data-status="PENDING GP VALIDATION"],
+.status-badge[data-status="PENDING VALIDATION"] {
+    --status-color: var(--status-waiting);
+    --status-icon: "\F41F";
+}
+
+/* Problem: GP invoices above the amount received, failed action. */
+.status-badge[data-status="NOT RESOLVED"],
+.status-badge[data-status="FAILURE"] {
+    --status-color: var(--status-problem);
+    --status-icon: "\F622";
+}
+
+/* Not started or switched off (the default grey). */
+.status-badge[data-status="INACTIVE"] {
+    --status-icon: "\F2E6";
+}
+
+.status-badge[data-status="IGNORED"] {
+    --status-icon: "\F567";
 }
 
 /* GP invoice chip: its colour (fixed order, set by PaymentMatchingDto) sits on the border and the dot. */

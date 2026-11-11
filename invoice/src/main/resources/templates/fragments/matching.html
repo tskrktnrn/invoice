@@ -2,9 +2,10 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 
-<!-- Status badge: same neutral look for every status. -->
+<!-- Status badge: its colour and icon come from its code (data-status, see app.css). -->
 <span th:fragment="statusBadge(status)"
       class="status-badge"
+      th:attr="data-status=${status.code}"
       th:text="${status.value}">Not matched</span>
 
 <!-- GP invoice id with its colour (cssClass comes from matching.colorClass(gpId)). -->
