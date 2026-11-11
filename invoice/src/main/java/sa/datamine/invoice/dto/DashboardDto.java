@@ -26,6 +26,20 @@ public class DashboardDto {
     /** GP invoices linked to the payments of the period. */
     private final long gpInvoiceCount;
 
+    /**
+     * Payments with an invoice amount: Allocated = their GP invoices, Unallocated = their invoice amounts minus
+     * Allocated (negative when the GP invoices exceed them). Every currency added as it is (no exchange rate yet).
+     */
+    private final BigDecimal allocated;
+    private final BigDecimal unallocated;
+
+    /** Payments without invoice amount (matching blocked), and their share of the payments. */
+    private final long withoutInvoiceCount;
+    private final int withoutInvoiceShare;
+
+    /** Share of the payments without client (their number is withoutClientCount). */
+    private final int withoutClientShare;
+
     /** One per currency of the banks (USD first), zero when nothing was received in it. */
     private final List<Received> received;
 

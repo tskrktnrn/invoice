@@ -67,6 +67,8 @@ English, full sentences ending with a period, the subject named as on the screen
 - Styles only in `static/css/app.css`, with the tokens of `:root` (palette `#608BA6`, `#313030`, `#F3F3F3`,
   `#FFFFFF`, status scale); no `<style>` and no colour in a template.
 - Behaviour only in `static/js/app.js`, attached by `data-*` attributes; no inline script except page-only logic.
+- Choosing **one** record while filling a form (a GP invoice...): a search box with suggestions (`data-combobox`)
+  that shows the choice in the box; a **filter** on a list uses the searchable multi-select instead.
 - Lists: filters on one row above the table, active filters as chips, pagination, sort by column (`data-sortable`),
   a click on a row opens it.
 - Numbers: amounts `1,234,567.89`, counts `1,234`; dates `yyyy-MM-dd`, without the time.

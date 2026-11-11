@@ -66,7 +66,8 @@
 
             <form class="filter-form" method="get" th:action="@{/payments}">
 
-                <!-- Row 1: Clients (client - account number) | Countries | Status | Currency received -->
+                <!-- Row 1: Clients (client - account number) | Countries | Status + Without client | Currency received
+                     + Without invoice amount (the toggles fill the room under the short lists) -->
                 <div class="filter-row">
                     <div>
                         <label for="clientIds">Clients</label>
@@ -104,6 +105,10 @@
                                     th:selected="${status.code == statusCode}">
                             </option>
                         </select>
+                        <label class="toggle-chip">
+                            <input type="checkbox" name="withoutClient" value="true" th:checked="${withoutClient}">
+                            <i class="bi bi-person-x"></i>Without client
+                        </label>
                     </div>
 
                     <div>
@@ -116,10 +121,15 @@
                                     th:selected="${currency.idCurrency == currencyId}">
                             </option>
                         </select>
+                        <label class="toggle-chip">
+                            <input type="checkbox" name="withoutInvoice" value="true" th:checked="${withoutInvoice}">
+                            <i class="bi bi-receipt"></i>Without invoice amount
+                        </label>
                     </div>
                 </div>
 
-                <!-- Row 2: Payment date from (under Clients) | to (under Countries) | buttons (under Status and Currency) -->
+                <!-- Row 2: Payment date from (under Clients) | to (under Countries) | buttons (under Status and
+                     Currency received) -->
                 <div class="filter-row filter-row-end">
                     <div>
                         <label for="dateFrom">Payment date from</label>

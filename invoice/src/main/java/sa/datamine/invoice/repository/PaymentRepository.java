@@ -28,6 +28,19 @@ public interface PaymentRepository extends JpaRepository<Payment, Integer> {
     String IN_PERIOD = " s.datePayment >= :from and s.datePayment < :to ";
 
     /**
+     * Condition on a payment s: its current status is :statusCode (latest history entry); a payment without history
+     * is NOT MATCHED.
+     */
+    String CURRENT_STATUS_IS = """
+            (exists (select h from PaymentHistory h
+                     where h.payment = s and h.paymentStatus.code = :statusCode and
+            """ + PaymentHistoryRepository.LATEST + """
+                    )
+             or (:statusCode = 'NOT MATCHED'
+                 and not exists (select h from PaymentHistory h where h.payment = s)))
+            """;
+
+    /**
      * Shared filter of the payment list. The client and country lists are only applied when their
      * flag is true (an empty IN list is not valid SQL, so callers pass a dummy id when the flag is false).
      * The status is the current one (latest history entry); a payment without history is NOT MATCHED.
@@ -36,15 +49,12 @@ public interface PaymentRepository extends JpaRepository<Payment, Integer> {
             where (:filterClients = false or c.idClient in :clientIds)
               and (:filterCountries = false or co.idCountry in :countryIds)
               and (:currencyId is null or s.receivedCurrency.idCurrency = :currencyId)
+              and (:withoutClient = false or s.client is null)
+              and (:withoutInvoice = false or s.invoiceAmount is null)
               and (:dateFrom is null or s.datePayment >= :dateFrom)
               and (:dateTo is null or s.datePayment < :dateTo)
-              and (:statusCode is null
-                   or exists (select h from PaymentHistory h
-                              where h.payment = s and h.paymentStatus.code = :statusCode and
-            """ + PaymentHistoryRepository.LATEST + """
-                             )
-                   or (:statusCode = 'NOT MATCHED'
-                       and not exists (select h from PaymentHistory h where h.payment = s)))
+              and (:statusCode is null or """ + CURRENT_STATUS_IS + """
+                  )
             """;
 
     /**
@@ -62,6 +72,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Integer> {
             @Param("countryIds") List<Integer> countryIds,
             @Param("currencyId") Integer currencyId,
             @Param("statusCode") String statusCode,
+            @Param("withoutClient") boolean withoutClient,
+            @Param("withoutInvoice") boolean withoutInvoice,
             @Param("dateFrom") LocalDateTime dateFrom,
             @Param("dateTo") LocalDateTime dateTo,
             Pageable pageable);
@@ -128,4 +140,11 @@ public interface PaymentRepository extends JpaRepository<Payment, Integer> {
 
     @Query("select count(s) from Payment s where s.client is null and" + IN_PERIOD)
     long countWithoutClient(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    @Query("select count(s) from Payment s where s.invoiceAmount is null and" + IN_PERIOD)
+    long countWithoutInvoiceAmount(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    /** Total of the invoice amounts given (every currency added as it is: no exchange rate yet). */
+    @Query("select coalesce(sum(s.invoiceAmount), 0) from Payment s where" + IN_PERIOD)
+    BigDecimal sumInvoiceAmounts(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 }

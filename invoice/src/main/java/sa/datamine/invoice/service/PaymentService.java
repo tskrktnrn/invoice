@@ -62,7 +62,7 @@ public class PaymentService {
      */
     @Transactional(readOnly = true)
     public Page<PaymentGroupDto> search(List<Integer> clientIds, List<Integer> countryIds, Integer currencyId,
-                                        String statusCode,
+                                        String statusCode, boolean withoutClient, boolean withoutInvoice,
                                         LocalDateTime dateFrom, LocalDateTime dateTo, int page) {
         boolean filterClients = clientIds != null && !clientIds.isEmpty();
         boolean filterCountries = countryIds != null && !countryIds.isEmpty();
@@ -72,7 +72,7 @@ public class PaymentService {
 
         Page<Integer> keys = PageSupport.query(page, LIST_PAGE_SIZE, pageable -> paymentRepository.searchRowKeys(
                 filterClients, clients, filterCountries, countries, currencyId,
-                status, dateFrom, dateTo, pageable));
+                status, withoutClient, withoutInvoice, dateFrom, dateTo, pageable));
         Map<Integer, List<Payment>> rows = keys.isEmpty() ? Map.of()
                 : paymentRepository.findByRowKeys(keys.getContent()).stream().collect(Collectors.groupingBy(
                         payment -> payment.getIdLink() == null ? payment.getIdPayment() : -payment.getIdLink()));

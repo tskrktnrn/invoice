@@ -72,11 +72,19 @@ public class DashboardService {
                         client.getPayments(), share(client.getPayments(), payments)))
                 .toList();
 
+        BigDecimal allocated = detailsRepository.sumAllocated(start, end);
+        long withoutInvoice = paymentRepository.countWithoutInvoiceAmount(start, end);
+        long withoutClient = paymentRepository.countWithoutClient(start, end);
+
         String unit = unit(from, to);
         return new DashboardDto(from, to, payments,
                 paymentRepository.countClients(start, end),
-                paymentRepository.countWithoutClient(start, end),
+                withoutClient,
                 detailsRepository.countInPeriod(start, end),
+                allocated,
+                paymentRepository.sumInvoiceAmounts(start, end).subtract(allocated),
+                withoutInvoice, share(withoutInvoice, payments),
+                share(withoutClient, payments),
                 received,
                 statuses(start, end, payments),
                 unit,

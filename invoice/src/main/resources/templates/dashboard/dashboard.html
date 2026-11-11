@@ -90,6 +90,53 @@
         </article>
     </section>
 
+    <!-- Matching figures: the payments that have an invoice amount, then the payments still to match -->
+    <section class="kpi-grid">
+        <article class="kpi-tile">
+            <div class="kpi-label">
+                <i class="bi bi-check2-circle"></i>Allocated
+                <i class="bi bi-info-circle kpi-help" tabindex="0" role="img"
+                   title="Total of the GP invoices linked to the payments of the period that have an invoice amount. Allocated + Unallocated = their invoice amounts. All currencies are added as they are: there is no exchange rate yet."
+                   aria-label="Total of the GP invoices linked to the payments of the period that have an invoice amount. Allocated + Unallocated = their invoice amounts. All currencies are added as they are: there is no exchange rate yet."></i>
+            </div>
+            <div class="kpi-value"
+                 th:text="${#numbers.formatDecimal(dashboard.allocated, 1, 'COMMA', 2, 'POINT')}">0.00</div>
+            <div class="kpi-caption">GP invoices linked, all currencies</div>
+        </article>
+
+        <article class="kpi-tile">
+            <div class="kpi-label">
+                <i class="bi bi-hourglass-split"></i>Unallocated
+                <i class="bi bi-info-circle kpi-help" tabindex="0" role="img"
+                   title="Invoice amounts of the payments of the period not covered by GP invoices yet: their invoice amounts minus Allocated. Negative when the GP invoices exceed the invoice amounts. All currencies are added as they are: there is no exchange rate yet."
+                   aria-label="Invoice amounts of the payments of the period not covered by GP invoices yet: their invoice amounts minus Allocated. Negative when the GP invoices exceed the invoice amounts. All currencies are added as they are: there is no exchange rate yet."></i>
+            </div>
+            <div class="kpi-value"
+                 th:text="${#numbers.formatDecimal(dashboard.unallocated, 1, 'COMMA', 2, 'POINT')}">0.00</div>
+            <div class="kpi-caption">Invoice amounts still to cover, all currencies</div>
+        </article>
+
+        <article class="kpi-tile">
+            <div class="kpi-label"><i class="bi bi-slash-circle"></i>Without invoice amount</div>
+            <div class="kpi-value"
+                 th:text="|${#numbers.formatInteger(dashboard.withoutInvoiceCount, 1, 'COMMA')} (${dashboard.withoutInvoiceShare} %)|">0 (0 %)</div>
+            <div class="kpi-caption">Payments whose matching is blocked</div>
+            <a class="open-link" th:href="@{/payments(withoutInvoice=true, dateFrom=${from}, dateTo=${to})}">
+                Open payments<i class="bi bi-arrow-right"></i>
+            </a>
+        </article>
+
+        <article class="kpi-tile">
+            <div class="kpi-label"><i class="bi bi-person-x"></i>Without client</div>
+            <div class="kpi-value"
+                 th:text="|${#numbers.formatInteger(dashboard.withoutClientCount, 1, 'COMMA')} (${dashboard.withoutClientShare} %)|">0 (0 %)</div>
+            <div class="kpi-caption">Payments whose client is not chosen yet</div>
+            <a class="open-link" th:href="@{/payments(withoutClient=true, dateFrom=${from}, dateTo=${to})}">
+                Open payments<i class="bi bi-arrow-right"></i>
+            </a>
+        </article>
+    </section>
+
     <div class="top-grid">
 
         <!-- Matching status: a pie, one slice per status (in the order of the work, in the colour of its status) -->
