@@ -55,10 +55,6 @@ public class PaymentService {
     @Value("${invoice.upload-dir:uploads}")
     private String uploadDirectory;
 
-    public List<Payment> findAll() {
-        return paymentRepository.findAll();
-    }
-
     /**
      * One page of the payment list, filtered by the selected clients and countries (empty = all). A row is a payment
      * alone, or the payments linked together: shown when one of them matches the filters, with all of them.
@@ -190,7 +186,7 @@ public class PaymentService {
                 attachmentsRepository.save(attachment);
             }
 
-            // New payment: no GP link yet, so NOT MATCHED. Edit: received amount may change the whole group.
+            // New payment: no GP link yet, so NOT MATCHED. Edit: the invoice amount may change the group status.
             Integer id = savedPayment.getIdPayment();
             matchingService.recordHistory(matchingService.loadGroup(id).getPaymentIds(), id, null, false,
                     form.getNote(), userId);

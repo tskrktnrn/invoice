@@ -21,8 +21,8 @@ import sa.datamine.invoice.repository.PaymentHistoryRepository;
  * CRUD on payment_details: the GP invoices of a payment.
  * <ul>
  *   <li>A GP invoice id belongs to ONE payment only (a second use is refused).</li>
- *   <li>Adding is allowed only while the GP total is below the received amount.
- *       An addition that goes above it makes the payment NOT RESOLVED.</li>
+ *   <li>Adding is allowed while the invoice amount is missing (the payment stays NOT MATCHED) or while the GP
+ *       total is below it. An addition that goes above it makes the payment NOT RESOLVED.</li>
  *   <li>Updating and deleting a GP invoice is always allowed: it is the way out of NOT RESOLVED.</li>
  * </ul>
  */
@@ -102,17 +102,14 @@ public class PaymentDetailsService {
         matchingService.recordHistory(List.of(), idPayment, null, false, note, userId);
     }
 
-    /** A GP invoice can be added only while part of the received amount is still to allocate. */
+    /** A GP invoice can be added while the invoice amount is unknown or not fully covered yet. */
     private void checkCanAddGp(PaymentMatchingDto group) {
         if (group.canAddGp()) {
             return;
         }
         if (group.isOverAllocated()) {
-            throw new IllegalArgumentException("This payment is NOT RESOLVED: its GP invoices exceed the received "
+            throw new IllegalArgumentException("This payment is NOT RESOLVED: its GP invoices exceed the invoice "
                     + "amount. Update or delete a GP invoice first.");
-        }
-        if (group.getReceivedTotal().signum() <= 0) {
-            throw new IllegalArgumentException("Set the received amount of this payment before adding a GP invoice.");
         }
         throw new IllegalArgumentException("This payment is already fully matched. "
                 + "Update or delete a GP invoice to change it.");

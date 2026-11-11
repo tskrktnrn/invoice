@@ -382,7 +382,7 @@
     <div th:if="${matching.overAllocated}" class="alert alert-warning">
         <i class="bi bi-exclamation-triangle me-2"></i>
         <strong>Not resolved.</strong>
-        The GP invoices exceed the received amount by
+        The GP invoices exceed the invoice amount by
         <strong th:text="${#numbers.formatDecimal(matching.excess, 1, 'COMMA', 2, 'POINT')}">0.00</strong>.
         Adding is disabled: update or delete a GP invoice above to resolve it.
     </div>

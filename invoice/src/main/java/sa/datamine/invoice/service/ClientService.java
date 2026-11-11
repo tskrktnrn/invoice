@@ -27,10 +27,6 @@ public class ClientService {
         return clientRepository.findAll();
     }
 
-    public long count() {
-        return clientRepository.count();
-    }
-
     /**
      * One page of the clients whose name contains the first text OR whose account number contains the
      * second one (a blank text is ignored; both blank = all clients), in the given country (null = any).

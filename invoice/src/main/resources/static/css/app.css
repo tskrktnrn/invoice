@@ -26,6 +26,7 @@
     --status-waiting: #fab219;
     --status-problem: #d03b3b;
     --status-none: #898781;
+    --chart-grid: rgba(49, 48, 48, 0.12);       /* hairline grid of the dashboard charts */
     --focus-ring: 0 0 0 3px rgba(96, 139, 166, 0.18);
     --nav-bg: #313030;
 
@@ -384,7 +385,7 @@ a:hover {
     margin-top: auto;
 }
 
-/* Every badge has the same shape and neutral colours (no colour code on a status). */
+/* Every badge has the same shape; a status adds its colour (see below). */
 .record-count,
 .status-badge,
 .currency-badge,
@@ -542,6 +543,11 @@ a:hover {
     gap: 8px;
 }
 
+/* A cell over two columns (the buttons under the last two filters of the row above). */
+.filter-wide {
+    grid-column: span 2;
+}
+
 .filter-button,
 .reset-button {
     display: inline-flex;
@@ -666,6 +672,7 @@ a:hover {
 
 .table .num {
     text-align: right;
+    font-variant-numeric: tabular-nums;
 }
 
 /* Bootstrap 5.3 paints each cell: the hover colour is given to every cell, Actions included. */
@@ -1120,7 +1127,6 @@ textarea.form-control {
     font-size: 1.3rem;
     font-weight: 600;
     line-height: 1.2;
-    font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
 }
 
@@ -1245,7 +1251,27 @@ textarea.form-control {
 
 /* ---------- Dashboard ---------- */
 
-/* Row 1: four identical information tiles (label, value, caption). */
+/* Period: the ready-made periods (the current one tinted), the dates and Filter on one line. */
+.period-row {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.period-row > div {
+    flex: 0 1 170px;
+}
+
+.period-row > .filter-actions {
+    flex: none;
+}
+
+.reset-button[aria-current] {
+    border-color: var(--accent);
+    background: var(--accent-tint);
+    color: var(--ink);
+}
+
+/* Headline figures: four tiles (label, value, caption, link to the list behind the figure). */
 .kpi-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1254,6 +1280,8 @@ textarea.form-control {
 }
 
 .kpi-tile {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
     padding: 16px 18px;
     border: 1px solid var(--border);
@@ -1275,68 +1303,44 @@ textarea.form-control {
     color: var(--accent);
 }
 
+/* A headline number uses proportional figures (tabular ones are for the columns of the tables). */
 .kpi-value {
     margin: 6px 0 4px;
     font-size: 1.6rem;
     font-weight: 600;
     line-height: 1.2;
-    font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
 }
 
 .kpi-caption {
+    margin-bottom: 10px;
     color: var(--muted);
     font-size: 0.8rem;
 }
 
-/* Row 2: panels whose rows lead to a filtered list. */
-.link-list {
-    display: flex;
-    flex-direction: column;
-}
-
-.link-row {
-    display: flex;
+/* "Open payments": the payment list with the filter of the figure, the row or the bar. */
+.open-link {
+    display: inline-flex;
     align-items: center;
-    gap: 12px;
-    padding: 12px var(--pad-x);
-    border-bottom: 1px solid var(--border-soft);
-    color: var(--ink);
-    text-decoration: none;
-}
-
-.link-row:hover {
-    background: var(--surface-alt);
-    color: var(--ink);
-}
-
-.link-row-count {
-    margin-left: auto;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-}
-
-.link-row i {
-    color: var(--muted);
+    gap: 6px;
+    color: var(--accent);
     font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
 }
 
-/* Charts: list or chart view of a panel (the toggle button switches them). */
-.chart-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-    margin-top: 16px;
+.kpi-tile .open-link {
+    margin-top: auto;
+    align-self: flex-start;
 }
 
-.chart-card {
-    min-width: 0;
+.open-link:hover {
+    color: var(--ink);
+    text-decoration: underline;
 }
 
-.dashboard-view-hidden {
-    display: none;
-}
-
+/* Chart cards: the chart or its table (the toggle switches them). */
 .btn-action.view-toggle {
     width: auto;
     min-width: 116px;
@@ -1345,23 +1349,18 @@ textarea.form-control {
 .chart-wrap {
     position: relative;
     height: 280px;
-    padding: 18px 22px 24px;
+    padding: 16px var(--pad-x);
 }
 
-.chart-wrap-doughnut {
-    max-width: 420px;
-    margin: 0 auto;
-}
-
-.chart-wrap-clients {
-    height: 360px;
+/* Horizontal bars: the height follows the number of bars (--bars, set by app.js). */
+.chart-wrap[data-chart="bars"] {
+    height: calc(var(--bars, 5) * 36px + 64px);
 }
 
 /* ---------- Responsive ---------- */
 
 @media (max-width: 992px) {
-    .top-grid,
-    .chart-grid {
+    .top-grid {
         grid-template-columns: 1fr;
     }
 
@@ -1407,6 +1406,10 @@ textarea.form-control {
 @media (max-width: 576px) {
     .kpi-grid {
         grid-template-columns: 1fr;
+    }
+
+    .filter-wide {
+        grid-column: auto;
     }
 
     .form-header h1 {

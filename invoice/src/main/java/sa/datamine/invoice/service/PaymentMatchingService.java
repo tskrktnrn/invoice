@@ -37,7 +37,10 @@ import sa.datamine.invoice.repository.PaymentStatusRepository;
 public class PaymentMatchingService {
 
     public static final String NOT_MATCHED = "NOT MATCHED";
-    /** At least one linked GP invoice is not validated yet: it wins over the comparison of the amounts. */
+    /**
+     * At least one linked GP invoice is not validated yet: it wins over the comparison of the amounts (but not over
+     * a missing invoice amount, which keeps the payment NOT MATCHED).
+     */
     public static final String PENDING_GP_VALIDATION = "PENDING GP VALIDATION";
     public static final String NOT_RESOLVED = "NOT RESOLVED";
     public static final String PARTIAL = "PARTIAL";
@@ -72,9 +75,9 @@ public class PaymentMatchingService {
      * a group will have before it is linked.
      */
     public PaymentMatchingDto summarize(List<Payment> payments, List<PaymentDetails> details) {
-        BigDecimal receivedTotal = payments.stream()
-                .map(Payment::getReceivedAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // The GP invoices settle the invoice amounts: every payment of the group needs one to be matched.
+        BigDecimal invoiceTotal = payments.stream().anyMatch(payment -> payment.getInvoiceAmount() == null) ? null
+                : payments.stream().map(Payment::getInvoiceAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         Map<String, BigDecimal> gpAmounts = new LinkedHashMap<>();
         for (PaymentDetails detail : details) {
             gpAmounts.putIfAbsent(detail.getGpId(), detail.getAmount());
@@ -83,16 +86,16 @@ public class PaymentMatchingService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         String code;
-        if (gpAmounts.isEmpty()) {
+        if (gpAmounts.isEmpty() || invoiceTotal == null) {
             code = NOT_MATCHED;
         } else if (details.stream().anyMatch(detail -> !detail.getGpInvoice().isValidated())) {
             code = PENDING_GP_VALIDATION;
         } else {
-            int comparison = gpTotal.compareTo(receivedTotal);
+            int comparison = gpTotal.compareTo(invoiceTotal);
             code = comparison < 0 ? PARTIAL : comparison == 0 ? COMPLETED : NOT_RESOLVED;
         }
 
-        return new PaymentMatchingDto(payments, details, gpAmounts, receivedTotal, gpTotal, findStatus(code));
+        return new PaymentMatchingDto(payments, details, gpAmounts, invoiceTotal, gpTotal, findStatus(code));
     }
 
     private PaymentStatus findStatus(String code) {

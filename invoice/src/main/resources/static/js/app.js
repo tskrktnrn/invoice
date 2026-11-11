@@ -272,3 +272,133 @@ document.addEventListener("click", function (event) {
 
     show(read(MODE) === "on");
 })();
+
+/*
+ * Dashboard: every chart is drawn from the table of its card, one bar (or slice of the pie) per row, in the order
+ * of the rows (data-label, data-value, data-share). A status takes the colour of its status badge, anything else
+ * the accent. A click on a bar (anywhere in its band) or a slice opens the link of its row, like a click on the row.
+ * "View table" / "View chart" switches the two views of the card; without Chart.js the table stays shown.
+ */
+(function () {
+    const charts = document.querySelectorAll("[data-chart]");
+    if (!charts.length) {
+        return;
+    }
+    if (!window.Chart) {
+        charts.forEach(function (chart) {
+            const card = chart.closest(".content-card");
+            chart.hidden = true;
+            card.querySelector("[data-view=table]").hidden = false;
+            card.querySelector("[data-view-toggle]").hidden = true;
+        });
+        return;
+    }
+    const root = getComputedStyle(document.documentElement);
+    const ink = root.getPropertyValue("--ink").trim();
+    const muted = root.getPropertyValue("--muted").trim();
+    const accent = root.getPropertyValue("--accent").trim();
+    const grid = root.getPropertyValue("--chart-grid").trim();
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    Chart.defaults.font.size = 12;
+    Chart.defaults.color = muted;
+
+    charts.forEach(function (wrap) {
+        const rows = Array.from(wrap.closest(".content-card").querySelectorAll("tbody tr[data-href]"));
+        const pie = wrap.dataset.chart === "pie";
+        const horizontal = wrap.dataset.chart === "bars";
+        const colors = rows.map(function (row) {
+            const badge = row.querySelector(".status-badge");
+            return badge ? getComputedStyle(badge).borderColor : accent;
+        });
+        if (horizontal) {
+            wrap.style.setProperty("--bars", rows.length);
+        }
+        const valueAxis = {
+            beginAtZero: true,
+            ticks: { precision: 0 },
+            grid: { color: grid },
+            border: { display: false }
+        };
+        const categoryAxis = {
+            grid: { display: false },
+            border: { color: grid },
+            ticks: {
+                color: ink,
+                // Long client names are cut on the axis; the tooltip and the table give them in full.
+                callback: function (value) {
+                    const label = this.getLabelForValue(value);
+                    return label.length > 22 ? label.slice(0, 21) + "\u2026" : label;
+                }
+            }
+        };
+        new Chart(wrap.querySelector("canvas"), {
+            type: pie ? "pie" : "bar",
+            data: {
+                labels: rows.map(function (row) { return row.dataset.label; }),
+                datasets: [{
+                    data: rows.map(function (row) { return Number(row.dataset.value); }),
+                    backgroundColor: colors,
+                    hoverBackgroundColor: colors,
+                    // Pie: a white gap between the slices. Bars: thin, rounded at the end of the value.
+                    borderColor: pie ? "#fff" : undefined,
+                    borderWidth: pie ? 2 : 0,
+                    borderRadius: pie ? 0 : 4,
+                    maxBarThickness: 24
+                }]
+            },
+            options: {
+                indexAxis: horizontal ? "y" : "x",
+                maintainAspectRatio: false,
+                animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? false : { duration: 300 },
+                interaction: pie ? { mode: "nearest", intersect: true }
+                        : { mode: "index", axis: horizontal ? "y" : "x", intersect: false },
+                scales: pie ? {} : horizontal ? { x: valueAxis, y: categoryAxis } : { x: categoryAxis, y: valueAxis },
+                plugins: {
+                    // The pie names its slices in a legend; the bars are named on their axis.
+                    legend: {
+                        display: pie,
+                        position: "right",
+                        labels: { color: ink, usePointStyle: true, pointStyle: "rectRounded", padding: 14 }
+                    },
+                    tooltip: {
+                        backgroundColor: ink,
+                        cornerRadius: 4,
+                        padding: 8,
+                        displayColors: false,
+                        callbacks: {
+                            label: function (context) {
+                                const row = rows[context.dataIndex];
+                                const count = Number(row.dataset.value);
+                                const text = count + (count === 1 ? " payment" : " payments");
+                                return row.dataset.share ? text + " (" + row.dataset.share + " %)" : text;
+                            },
+                            footer: function () { return "Click to open the payments"; }
+                        }
+                    }
+                },
+                onHover: function (event, elements) {
+                    event.native.target.style.cursor = elements.length ? "pointer" : "default";
+                },
+                onClick: function (event, elements) {
+                    if (elements.length) {
+                        window.location.href = rows[elements[0].index].dataset.href;
+                    }
+                }
+            }
+        });
+    });
+
+    document.addEventListener("click", function (event) {
+        const toggle = event.target.closest("[data-view-toggle]");
+        if (!toggle) {
+            return;
+        }
+        const card = toggle.closest(".content-card");
+        const table = card.querySelector("[data-view=table]");
+        const showTable = table.hidden;
+        table.hidden = !showTable;
+        card.querySelector("[data-view=chart]").hidden = showTable;
+        toggle.querySelector("i").className = showTable ? "bi bi-bar-chart" : "bi bi-table";
+        toggle.querySelector("span").textContent = showTable ? "View chart" : "View table";
+    });
+})();

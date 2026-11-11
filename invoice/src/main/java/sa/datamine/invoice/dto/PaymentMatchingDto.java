@@ -27,7 +27,8 @@ public class PaymentMatchingDto {
     /** One amount per GP invoice (by GP ID), in the order of the links. */
     private final Map<String, BigDecimal> gpAmounts;
 
-    private final BigDecimal receivedTotal;
+    /** Sum of the invoice amounts of the payments; null while one of them has no invoice amount yet. */
+    private final BigDecimal invoiceTotal;
 
     private final BigDecimal gpTotal;
 
@@ -48,23 +49,28 @@ public class PaymentMatchingDto {
         return !details.isEmpty();
     }
 
-    /** Received amount not yet covered by GP invoices (PARTIAL). */
-    public BigDecimal getUnallocated() {
-        return receivedTotal.subtract(gpTotal).max(BigDecimal.ZERO);
+    /** No invoice amount yet: GP invoices can be linked, but the matching waits (the status stays NOT MATCHED). */
+    public boolean isInvoiceAmountMissing() {
+        return invoiceTotal == null;
     }
 
-    /** GP amount above the received amount (the payment is NOT RESOLVED). */
+    /** Invoice amount not yet covered by GP invoices (PARTIAL). */
+    public BigDecimal getUnallocated() {
+        return invoiceTotal.subtract(gpTotal).max(BigDecimal.ZERO);
+    }
+
+    /** GP amount above the invoice amount (the payment is NOT RESOLVED). */
     public BigDecimal getExcess() {
-        return gpTotal.subtract(receivedTotal).max(BigDecimal.ZERO);
+        return gpTotal.subtract(invoiceTotal).max(BigDecimal.ZERO);
     }
 
     public boolean canAddGp() {
-        return gpTotal.compareTo(receivedTotal) < 0;
+        return isInvoiceAmountMissing() || gpTotal.compareTo(invoiceTotal) < 0;
     }
 
-    /** GP total above the received amount: NOT RESOLVED, only update and delete of GP invoices are possible. */
+    /** GP total above the invoice amount: NOT RESOLVED, only update and delete of GP invoices are possible. */
     public boolean isOverAllocated() {
-        return gpTotal.compareTo(receivedTotal) > 0;
+        return !isInvoiceAmountMissing() && gpTotal.compareTo(invoiceTotal) > 0;
     }
 
     /** Number of colours available; GP invoices beyond it share the neutral "other" colour. */

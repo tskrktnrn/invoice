@@ -71,7 +71,7 @@
 
             <form class="filter-form" method="get" th:action="@{/payments}">
 
-                <!-- Row 1: Clients (client - account number) | Countries | Status -->
+                <!-- Row 1: Clients (client - account number) | Countries | Status | Currency received -->
                 <div class="filter-row">
                     <div>
                         <label for="clientIds">Clients</label>
@@ -110,9 +110,21 @@
                             </option>
                         </select>
                     </div>
+
+                    <div>
+                        <label for="currencyId">Currency received</label>
+                        <select id="currencyId" name="currencyId">
+                            <option value="">All currencies</option>
+                            <option th:each="currency : ${currencies}"
+                                    th:value="${currency.idCurrency}"
+                                    th:text="${currency.code}"
+                                    th:selected="${currency.idCurrency == currencyId}">
+                            </option>
+                        </select>
+                    </div>
                 </div>
 
-                <!-- Row 2: Payment date from (under Clients) | to (under Countries) | buttons (under Status) -->
+                <!-- Row 2: Payment date from (under Clients) | to (under Countries) | buttons (under Status and Currency) -->
                 <div class="filter-row filter-row-end">
                     <div>
                         <label for="dateFrom">Payment date from</label>
@@ -126,7 +138,7 @@
                                th:value="${dateTo}">
                     </div>
 
-                    <div class="filter-actions">
+                    <div class="filter-actions filter-wide">
                         <button class="filter-button" type="submit">
                             <i class="bi bi-funnel me-1"></i>
                             Filter

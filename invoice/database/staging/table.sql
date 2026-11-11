@@ -266,6 +266,7 @@ BEGIN
     CREATE NONCLUSTERED INDEX IX_payment_received_currency_id ON dbo.payment (received_currency_id);
     CREATE NONCLUSTERED INDEX IX_payment_id_link              ON dbo.payment (id_link)
         WHERE id_link IS NOT NULL;
+    CREATE NONCLUSTERED INDEX IX_payment_date_payment         ON dbo.payment (date_payment);
 END;
 GO
 
