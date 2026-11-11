@@ -21,6 +21,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.ActiveFilterDto;
 import sa.datamine.invoice.entity.Client;
+import sa.datamine.invoice.exception.BusinessException;
+import sa.datamine.invoice.exception.FieldException;
 import sa.datamine.invoice.service.AuditService;
 import sa.datamine.invoice.service.AuditSnapshot;
 import sa.datamine.invoice.service.ClientService;
@@ -86,13 +88,17 @@ public class ClientController {
     @GetMapping("/new")
     public String createForm(Model model) {
         model.addAttribute("client", new Client());
-        model.addAttribute("countries", clientService.getCountries());
-        return "client/form";
+        return form(model);
     }
 
     @GetMapping("/edit/{id}")
     public String edit(@PathVariable Integer id, Model model) {
         model.addAttribute("client", clientService.findById(id));
+        return form(model);
+    }
+
+    /** The client form (its client is in the model) with the countries to choose from. */
+    private String form(Model model) {
         model.addAttribute("countries", clientService.getCountries());
         return "client/form";
     }
@@ -104,13 +110,14 @@ public class ClientController {
         try {
             clientService.delete(id);
             auditService.record("DELETE", "Client", id, "Client deleted", before, null, "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success", "Client " + before.get("name") + " deleted");
+            Flash.success(redirectAttributes, "Client " + before.get("name") + " deleted.");
         } catch (DataIntegrityViolationException exception) {
             // Still used by payments: the foreign key refuses the deletion.
             auditService.record("DELETE", "Client", id, "Client deletion refused", null, null, "FAILURE",
                     Map.of("reason", "used by payments"));
-            redirectAttributes.addFlashAttribute("error", "Client " + before.get("name")
-                    + " cannot be deleted: it is used by payments.");
+            Flash.error(redirectAttributes, "Client " + before.get("name")
+                    + " cannot be deleted: it is used by payments."
+                    + " Delete these payments or give them another client first.");
         }
         return "redirect:/clients";
     }
@@ -123,18 +130,27 @@ public class ClientController {
         client.setAccountNumber(hasText(client.getAccountNumber()) ? client.getAccountNumber().trim() : null);
         client.setBillingAddress(hasText(client.getBillingAddress()) ? client.getBillingAddress().trim() : null);
         if (result.hasErrors()) {
-            model.addAttribute("countries", clientService.getCountries());
-            return "client/form";
+            return form(model);
         }
 
         // The "before" values are read before the save: the save updates the loaded client in place.
         boolean creating = client.getIdClient() == null;
         Map<String, Object> before = creating ? null : AuditSnapshot.client(clientService.findById(client.getIdClient()));
-        Client saved = clientService.save(client);
+        Client saved;
+        try {
+            saved = clientService.save(client);
+        } catch (FieldException exception) {
+            // Account number already used: shown under its field.
+            result.rejectValue(exception.getField(), "invalid", exception.getMessage());
+            return form(model);
+        } catch (BusinessException exception) {
+            Flash.error(model, exception.getMessage());
+            return form(model);
+        }
         auditService.record(creating ? "CREATE" : "UPDATE", "Client", saved.getIdClient(),
                 creating ? "Client created" : "Client updated",
                 before, AuditSnapshot.client(saved), "SUCCESS", null);
-        redirectAttributes.addFlashAttribute("success", "Client " + saved.getName() + (creating ? " created" : " updated"));
+        Flash.success(redirectAttributes, "Client " + saved.getName() + (creating ? " created." : " updated."));
         return "redirect:/clients";
     }
 }

@@ -20,6 +20,7 @@ import sa.datamine.invoice.entity.Payment;
 import sa.datamine.invoice.entity.PaymentDetails;
 import sa.datamine.invoice.entity.PaymentHistory;
 import sa.datamine.invoice.entity.PaymentStatus;
+import sa.datamine.invoice.exception.NotFoundException;
 import sa.datamine.invoice.repository.AppUserRepository;
 import sa.datamine.invoice.repository.PaymentDetailsRepository;
 import sa.datamine.invoice.repository.PaymentHistoryRepository;
@@ -60,7 +61,7 @@ public class PaymentMatchingService {
     /** The payment and the payments linked with it, with the GP invoice links of the group. */
     public PaymentMatchingDto loadGroup(Integer idPayment) {
         Payment payment = paymentRepository.findById(idPayment)
-                .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
+                .orElseThrow(() -> new NotFoundException("Payment"));
         List<Payment> payments = payment.getIdLink() == null ? List.of(payment)
                 : paymentRepository.findByIdLinkOrderByDatePaymentAscIdPaymentAsc(payment.getIdLink());
         List<PaymentDetails> details = detailsRepository

@@ -106,7 +106,7 @@
                     <canvas role="img" aria-label="Share of the payments per matching status (the table view lists the values)"></canvas>
                 </div>
                 <div class="table-responsive" data-view="table" hidden>
-                    <table class="table table-compact">
+                    <table class="table table-compact" data-sortable>
                         <thead>
                         <tr>
                             <th>Status</th>
@@ -152,7 +152,7 @@
                     <canvas role="img" aria-label="Payments per client (the table view lists the values)"></canvas>
                 </div>
                 <div class="table-responsive" data-view="table" hidden>
-                    <table class="table table-compact">
+                    <table class="table table-compact" data-sortable>
                         <thead>
                         <tr>
                             <th>Client</th>
@@ -201,7 +201,7 @@
                 <canvas role="img" aria-label="Payments over time (the table view lists the values)"></canvas>
             </div>
             <div class="table-responsive" data-view="table" hidden>
-                <table class="table table-compact">
+                <table class="table table-compact" data-sortable>
                     <thead>
                     <tr>
                         <th th:text="${#strings.capitalize(dashboard.timelineUnit)}">Day</th>

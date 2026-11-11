@@ -5,14 +5,9 @@
 <nav th:replace="~{fragments/navbar :: nav}"></nav>
 
 <main class="page-container narrow">
-    <section class="content-card">
-        <div class="empty-state">
-            <div class="empty-icon"><i class="bi bi-compass"></i></div>
-            <h3>Page not found</h3>
-            <p>The page you are looking for does not exist or has been moved.</p>
-            <a class="btn btn-new" th:href="@{/dashboard}">Back to the dashboard</a>
-        </div>
-    </section>
+    <section th:replace="~{fragments/messages :: errorPage('bi-compass', 'Page not found',
+             'The page you are looking for does not exist or has been moved.',
+             '/dashboard', 'Back to the dashboard')}"></section>
 </main>
 </body>
 </html>

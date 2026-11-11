@@ -96,7 +96,7 @@ BEGIN
         id_client       INT IDENTITY(1,1) NOT NULL,
         name            NVARCHAR(150)     NOT NULL,  -- what the bank gives: client or company name, bank account number...
         billing_address NVARCHAR(500)     NULL,
-        account_number  NVARCHAR(100)     NULL,      -- client ID in the internal system (CID001...), entered later
+        account_number  NVARCHAR(100)     NULL,      -- client ID in the internal system (CID001...), entered later, unique
         country_id      INT               NOT NULL,
         CONSTRAINT PK_client PRIMARY KEY CLUSTERED (id_client),
         CONSTRAINT FK_client_country FOREIGN KEY (country_id)
@@ -105,6 +105,9 @@ BEGIN
 
     CREATE NONCLUSTERED INDEX IX_client_country_id ON dbo.client (country_id);
     CREATE NONCLUSTERED INDEX IX_client_name       ON dbo.client (name);
+    -- Unique when given: any number of clients can still have no account number (NULL).
+    CREATE UNIQUE NONCLUSTERED INDEX UQ_client_account_number ON dbo.client (account_number)
+        WHERE account_number IS NOT NULL;
 END;
 GO
 

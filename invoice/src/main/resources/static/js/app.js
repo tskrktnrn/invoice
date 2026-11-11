@@ -1,13 +1,61 @@
 /*
  * Shared behaviour, loaded by fragments/header.html.
- * A form with a data-confirm attribute asks for confirmation first (every delete in the application uses it).
+ *
+ * Confirmation (CONVENTIONS.md, "Messages"): a form with data-confirm asks first, in the confirmation dialog of the
+ * application (never window.confirm or window.alert). data-confirm = the question and its consequence. The dialog
+ * takes the words and the icon of the button that was clicked (its title and its confirm button); a delete button
+ * (.btn-delete) gives a red confirm button, and Cancel has the focus.
  */
-document.addEventListener("submit", function (event) {
-    const form = event.target.closest("form[data-confirm]");
-    if (form && !window.confirm(form.dataset.confirm)) {
-        event.preventDefault();
+(function () {
+    let dialog = null;
+    let pending = null;
+
+    function build() {
+        dialog = document.createElement("dialog");
+        dialog.className = "dialog dialog-confirm";
+        dialog.innerHTML = '<form method="dialog">'
+            + '<div class="form-header"><div class="header-icon"><i></i></div><h1></h1></div>'
+            + '<div class="form-body"><p></p></div>'
+            + '<div class="form-footer">'
+            + '<button type="submit" class="btn btn-light" value="cancel"><i class="bi bi-x-circle me-2"></i>Cancel</button>'
+            + '<button type="submit" value="confirm"></button>'
+            + '</div></form>';
+        document.body.append(dialog);
+        // Confirmed: the form is sent as it is (its own submit event is not raised again).
+        dialog.addEventListener("close", function () {
+            if (dialog.returnValue === "confirm" && pending) {
+                pending.submit();
+            }
+            pending = null;
+        });
     }
-});
+
+    document.addEventListener("submit", function (event) {
+        const form = event.target.closest("form[data-confirm]");
+        if (!form) {
+            return;
+        }
+        event.preventDefault();
+        if (!dialog) {
+            build();
+        }
+        const button = event.submitter;
+        const label = button ? button.textContent.trim() : "Confirm";
+        const icon = button && button.querySelector("i.bi") ? button.querySelector("i.bi").className : "bi bi-check2";
+        const danger = Boolean(button && button.classList.contains("btn-delete"));
+        const accept = dialog.querySelector('[value="confirm"]');
+        dialog.querySelector(".header-icon i").className = icon;
+        dialog.querySelector("h1").textContent = label;
+        dialog.querySelector(".form-body p").textContent = form.dataset.confirm;
+        accept.className = "btn " + (danger ? "btn-danger" : "btn-primary");
+        accept.innerHTML = '<i class="' + icon + ' me-2"></i>';
+        accept.append(label);
+        pending = form;
+        dialog.returnValue = "";
+        dialog.showModal();
+        (danger ? dialog.querySelector('[value="cancel"]') : accept).focus();
+    });
+})();
 
 /*
  * Searchable select: <input data-select-search="selectId"> filters the options of that select while typing.
@@ -108,7 +156,7 @@ document.addEventListener("submit", async function (event) {
     event.preventDefault();
     const errorBox = form.querySelector("[data-error]");
     let created = null;
-    let message = "The GP invoice could not be created";
+    let message = "The GP invoice could not be created: the server did not answer. Reload the page and try again.";
     try {
         const response = await fetch(form.action, { method: "POST", body: new URLSearchParams(new FormData(form)) });
         const data = await response.json();
@@ -264,7 +312,8 @@ document.addEventListener("click", function (event) {
             preview.innerHTML = await response.text();
             submit.disabled = preview.querySelector("[data-link-error]") !== null;
         } catch (error) {
-            preview.textContent = "The preview could not be loaded: reload the page and try again.";
+            preview.textContent = "The preview could not be loaded: the server did not answer. "
+                + "Reload the page and try again.";
         }
     });
     // Confirmed: the choice is done.
@@ -402,5 +451,98 @@ document.addEventListener("click", function (event) {
         card.querySelector("[data-view=chart]").hidden = showTable;
         toggle.querySelector("i").className = showTable ? "bi bi-bar-chart" : "bi bi-table";
         toggle.querySelector("span").textContent = showTable ? "View chart" : "View table";
+    });
+})();
+
+/*
+ * Sort by column (lists and dashboard tables with data-sortable): a click on a header sorts the rows of the page by
+ * that column, ascending then descending; one column at a time. Empty values ("None", "Not provided") go last.
+ * The rows that belong to a row move with it (payments of a linked group, opened audit details).
+ */
+(function () {
+    const EMPTY = new Set(["", "None", "Not provided", "-"]);
+    const DATE = /^\d{4}-\d{2}-\d{2}/;
+    const NUMBER = /^-?\d[\d,]*(\.\d+)?/;
+
+    function sortable(th) {
+        const text = th.textContent.trim();
+        return text !== "" && text !== "Actions";
+    }
+    function value(row, index) {
+        const cell = row.cells[index];
+        const text = cell ? (cell.dataset.sort || cell.textContent).replace(/\s+/g, " ").trim() : "";
+        if (EMPTY.has(text)) {
+            return null;
+        }
+        if (!DATE.test(text) && NUMBER.test(text)) {
+            return Number(text.match(NUMBER)[0].replace(/,/g, ""));
+        }
+        return text;
+    }
+    function compare(a, b) {
+        if (a === null || b === null) {
+            return a === b ? 0 : a === null ? 1 : -1;
+        }
+        if (typeof a === "number" && typeof b === "number") {
+            return a - b;
+        }
+        return String(a).localeCompare(String(b), "en", { numeric: true, sensitivity: "base" });
+    }
+    function attached(row) {
+        return row.classList.contains("group-child") || row.classList.contains("audit-detail-row");
+    }
+
+    document.querySelectorAll("table[data-sortable] thead th").forEach(function (th) {
+        if (sortable(th)) {
+            th.classList.add("is-sortable");
+            th.tabIndex = 0;
+        }
+    });
+
+    function sort(th) {
+        const table = th.closest("table");
+        const body = table.tBodies[0];
+        const index = Array.from(th.parentElement.cells).indexOf(th);
+        const ascending = th.getAttribute("aria-sort") !== "ascending";
+        // Blocks: a row with the rows attached to it; an empty-state row (no data) is not sorted.
+        const blocks = [];
+        Array.from(body.rows).forEach(function (row) {
+            if (attached(row) && blocks.length) {
+                blocks[blocks.length - 1].push(row);
+            } else {
+                blocks.push([row]);
+            }
+        });
+        if (blocks.some(function (block) { return block[0].querySelector(".empty-state"); })) {
+            return;
+        }
+        blocks.sort(function (first, second) {
+            const a = value(first[0], index);
+            const b = value(second[0], index);
+            // Empty values stay last in both directions.
+            if (a === null || b === null) {
+                return compare(a, b);
+            }
+            return ascending ? compare(a, b) : compare(b, a);
+        });
+        blocks.forEach(function (block) {
+            block.forEach(function (row) { body.append(row); });
+        });
+        table.querySelectorAll("thead th[aria-sort]").forEach(function (other) { other.removeAttribute("aria-sort"); });
+        th.setAttribute("aria-sort", ascending ? "ascending" : "descending");
+    }
+
+    document.addEventListener("click", function (event) {
+        const th = event.target.closest("table[data-sortable] th.is-sortable");
+        if (th) {
+            sort(th);
+        }
+    });
+    document.addEventListener("keydown", function (event) {
+        const th = event.target.closest("table[data-sortable] th.is-sortable");
+        if (th && (event.key === "Enter" || event.key === " ")) {
+            event.preventDefault();
+            sort(th);
+        }
     });
 })();

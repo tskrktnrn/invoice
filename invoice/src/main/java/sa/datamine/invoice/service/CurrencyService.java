@@ -3,7 +3,6 @@ package sa.datamine.invoice.service;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.NoSuchElementException;
 
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
@@ -11,6 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.entity.Currency;
+import sa.datamine.invoice.exception.BusinessException;
+import sa.datamine.invoice.exception.NotFoundException;
 import sa.datamine.invoice.repository.CurrencyRepository;
 
 /** Currencies. USD is always listed and proposed first, and it is never edited nor deleted. */
@@ -37,7 +38,7 @@ public class CurrencyService {
 
     public Currency findById(Integer id) {
         return currencyRepository.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Currency not found"));
+                .orElseThrow(() -> new NotFoundException("Currency"));
     }
 
     /** USD: the currency proposed by default in the forms. */
@@ -60,18 +61,22 @@ public class CurrencyService {
     /** USD is never edited; a code is stored in capitals and used by one currency only. */
     public Currency save(Currency currency) {
         if (currency.getIdCurrency() != null && isUsd(findById(currency.getIdCurrency()))) {
-            throw new IllegalArgumentException("USD cannot be edited because it is required for invoices");
+            throw new BusinessException("Currency USD cannot be edited: it is required for the invoices.");
         }
         if (currency.getCode() == null || currency.getCode().isBlank()
                 || currency.getValue() == null || currency.getValue().isBlank()) {
-            throw new IllegalArgumentException("Code and name are required");
+            throw new BusinessException("Code and name are required.");
         }
         currency.setCode(currency.getCode().trim().toUpperCase(Locale.ROOT));
         currency.setValue(currency.getValue().trim());
+        PaymentService.checkLength(currency.getCode(), 10, "Code");
+        PaymentService.checkLength(currency.getValue(), 100, "Name");
         currencyRepository.findByCode(currency.getCode())
                 .filter(other -> !other.getIdCurrency().equals(currency.getIdCurrency()))
                 .ifPresent(other -> {
-                    throw new IllegalArgumentException("Currency " + other.getCode() + " already exists");
+                    throw new BusinessException("Currency " + other.getCode()
+                            + " cannot be saved: this code already exists."
+                            + " Use another code or edit the existing currency.");
                 });
         return currencyRepository.save(currency);
     }
@@ -81,7 +86,7 @@ public class CurrencyService {
     public void delete(Integer id) {
         Currency currency = findById(id);
         if (isUsd(currency)) {
-            throw new IllegalArgumentException("USD cannot be deleted because it is required for invoices");
+            throw new BusinessException("Currency USD cannot be deleted: it is required for the invoices.");
         }
         currencyRepository.delete(currency);
         currencyRepository.flush();

@@ -16,6 +16,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.PaymentGroupDto;
 import sa.datamine.invoice.entity.Payment;
+import sa.datamine.invoice.exception.BusinessException;
 import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.AuditService;
 import sa.datamine.invoice.service.PaymentLinkService;
@@ -45,10 +46,10 @@ public class PaymentLinkController {
             PaymentGroupDto group = linkService.link(ids == null ? List.of() : ids, principal.getId());
             auditService.record("LINK", "Payment", group.getIdLink(), "Payments linked",
                     null, Map.of("payments", paymentIds(group)), "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success",
-                    group.getPayments().size() + " payments linked: " + group.getLabels());
-        } catch (IllegalArgumentException exception) {
-            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+            Flash.success(redirectAttributes,
+                    group.getPayments().size() + " payments linked: " + group.getLabels() + ".");
+        } catch (BusinessException exception) {
+            Flash.error(redirectAttributes, exception.getMessage());
         }
         return "redirect:/payments";
     }
@@ -62,9 +63,9 @@ public class PaymentLinkController {
             PaymentGroupDto group = linkService.unlink(id, principal.getId());
             auditService.record("UNLINK", "Payment", id, "Payment unlinked",
                     Map.of("payments", paymentIds(group)), null, "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success", "Payment unlinked");
-        } catch (IllegalArgumentException exception) {
-            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+            Flash.success(redirectAttributes, "Payment unlinked.");
+        } catch (BusinessException exception) {
+            Flash.error(redirectAttributes, exception.getMessage());
         }
         return "redirect:/payments/view/" + id;
     }
@@ -78,9 +79,9 @@ public class PaymentLinkController {
             PaymentGroupDto group = linkService.unlinkAll(id, principal.getId());
             auditService.record("UNLINK", "Payment", group.getIdLink(), "Linked payments all unlinked",
                     Map.of("payments", paymentIds(group)), null, "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success", group.getPayments().size() + " payments unlinked");
-        } catch (IllegalArgumentException exception) {
-            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+            Flash.success(redirectAttributes, group.getPayments().size() + " payments unlinked.");
+        } catch (BusinessException exception) {
+            Flash.error(redirectAttributes, exception.getMessage());
         }
         return "redirect:/payments/view/" + id;
     }

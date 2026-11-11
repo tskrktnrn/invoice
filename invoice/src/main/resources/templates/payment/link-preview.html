@@ -5,20 +5,18 @@
 <div xmlns:th="http://www.thymeleaf.org" th:remove="tag">
 
     <div th:if="${plan.error}" class="alert alert-danger mb-0" data-link-error>
-        <i class="bi bi-exclamation-circle me-2"></i><span th:text="${plan.error}">Error</span>
+        <span th:text="${plan.error}">Error</span>
     </div>
 
     <th:block th:unless="${plan.error}" th:with="group=${plan.matching.group}">
 
         <div th:if="${plan.merging}" class="alert alert-warning">
-            <i class="bi bi-exclamation-triangle me-2"></i>
             Some of these payments are already linked, in different groups. All these groups are merged into one:
             <ul class="mb-0 mt-1">
                 <li th:each="existing : ${plan.existingGroups}" th:text="${existing.labels}">A, B</li>
             </ul>
         </div>
         <div th:if="${#lists.size(plan.existingGroups) == 1}" class="alert alert-info">
-            <i class="bi bi-info-circle me-2"></i>
             They join the payments already linked: <span th:text="${plan.existingGroups[0].labels}">A, B</span>.
         </div>
 

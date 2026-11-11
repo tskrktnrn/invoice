@@ -25,6 +25,7 @@ import sa.datamine.invoice.dto.GpInvoiceFormDto;
 import sa.datamine.invoice.entity.GpInvoice;
 import sa.datamine.invoice.entity.GpInvoiceStatus;
 import sa.datamine.invoice.entity.Role;
+import sa.datamine.invoice.exception.BusinessException;
 import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.AuditService;
 import sa.datamine.invoice.service.AuditSnapshot;
@@ -89,16 +90,10 @@ public class GpInvoiceController {
     public String edit(
             @PathVariable Integer id,
             @RequestParam(defaultValue = "0") int historyPage,
-            Model model,
-            RedirectAttributes redirectAttributes) {
-        try {
-            GpInvoice gpInvoice = gpInvoiceService.findById(id);
-            loadForm(model, gpInvoiceService.toForm(gpInvoice), gpInvoice, historyPage);
-            return "gp-invoice/form";
-        } catch (IllegalArgumentException exception) {
-            redirectAttributes.addFlashAttribute("error", exception.getMessage());
-            return "redirect:/gp-invoices";
-        }
+            Model model) {
+        GpInvoice gpInvoice = gpInvoiceService.findById(id);
+        loadForm(model, gpInvoiceService.toForm(gpInvoice), gpInvoice, historyPage);
+        return "gp-invoice/form";
     }
 
     @PostMapping("/save")
@@ -113,7 +108,8 @@ public class GpInvoiceController {
             String message;
             if (creating) {
                 saved = create(form, principal);
-                message = "GP invoice " + saved.getReference() + " created: pending validation";
+                message = "GP invoice " + saved.getReference()
+                        + " created: it waits for the validation of an administrator.";
             } else {
                 // The "before" values are read before the update: the update changes the loaded GP invoice in place.
                 Map<String, Object> before = AuditSnapshot.gpInvoice(gpInvoiceService.findById(form.getIdGpInvoice()));
@@ -123,21 +119,13 @@ public class GpInvoiceController {
                 auditService.record("UPDATE", MODULE, saved.getIdGpInvoice(), description,
                         before, AuditSnapshot.gpInvoice(saved), "SUCCESS", null);
                 message = "GP invoice " + saved.getReference()
-                        + (backToPending ? " updated: back to pending validation" : " updated");
+                        + (backToPending ? " updated: it is back to pending validation." : " updated.");
             }
-            redirectAttributes.addFlashAttribute("success", message);
+            Flash.success(redirectAttributes, message);
             return "redirect:/gp-invoices";
-        } catch (IllegalArgumentException exception) {
-            model.addAttribute("error", exception.getMessage());
-            GpInvoice current = null;
-            if (!creating) {
-                try {
-                    current = gpInvoiceService.findById(form.getIdGpInvoice());
-                } catch (IllegalArgumentException notFound) {
-                    redirectAttributes.addFlashAttribute("error", notFound.getMessage());
-                    return "redirect:/gp-invoices";
-                }
-            }
+        } catch (BusinessException exception) {
+            Flash.error(model, exception.getMessage());
+            GpInvoice current = creating ? null : gpInvoiceService.findById(form.getIdGpInvoice());
             loadForm(model, form, current, 0);
             return "gp-invoice/form";
         }
@@ -155,7 +143,7 @@ public class GpInvoiceController {
         try {
             GpInvoice saved = create(form, principal);
             return ResponseEntity.ok(Map.of("id", saved.getIdGpInvoice(), "label", saved.getLabel()));
-        } catch (IllegalArgumentException exception) {
+        } catch (BusinessException exception) {
             return ResponseEntity.badRequest().body(Map.of("error", exception.getMessage()));
         }
     }
@@ -183,11 +171,11 @@ public class GpInvoiceController {
                     Map.of("status", GpInvoiceStatus.PENDING_VALIDATION),
                     Map.of("status", GpInvoiceStatus.VALIDATED), "SUCCESS",
                     Map.of("reference", validated.getReference()));
-            redirectAttributes.addFlashAttribute("success", "GP invoice " + validated.getReference() + " validated");
-        } catch (IllegalArgumentException exception) {
+            Flash.success(redirectAttributes, "GP invoice " + validated.getReference() + " validated.");
+        } catch (BusinessException exception) {
             auditService.record("VALIDATE", MODULE, id, "GP invoice validation refused",
                     null, null, "FAILURE", Map.of("reason", exception.getMessage()));
-            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+            Flash.error(redirectAttributes, exception.getMessage());
         }
         return paymentId == null ? "redirect:/gp-invoices" : "redirect:/payments/view/" + paymentId + "#gp-links";
     }
@@ -201,11 +189,11 @@ public class GpInvoiceController {
             Map<String, Object> before = AuditSnapshot.gpInvoice(gpInvoiceService.findById(id));
             gpInvoiceService.delete(id, isAdmin(principal));
             auditService.record("DELETE", MODULE, id, "GP invoice deleted", before, null, "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success", "GP invoice " + before.get("reference") + " deleted");
-        } catch (IllegalArgumentException exception) {
+            Flash.success(redirectAttributes, "GP invoice " + before.get("reference") + " deleted.");
+        } catch (BusinessException exception) {
             auditService.record("DELETE", MODULE, id, "GP invoice deletion refused",
                     null, null, "FAILURE", Map.of("reason", exception.getMessage()));
-            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+            Flash.error(redirectAttributes, exception.getMessage());
         }
         return "redirect:/gp-invoices";
     }

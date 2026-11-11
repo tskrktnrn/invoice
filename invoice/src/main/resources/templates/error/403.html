@@ -5,14 +5,9 @@
 <nav th:replace="~{fragments/navbar :: nav}"></nav>
 
 <main class="page-container narrow">
-    <section class="content-card">
-        <div class="empty-state">
-            <div class="empty-icon"><i class="bi bi-shield-lock"></i></div>
-            <h3>Access denied</h3>
-            <p>You do not have the right to open this page. It is reserved to administrators.</p>
-            <a class="btn btn-new" th:href="@{/dashboard}">Back to the dashboard</a>
-        </div>
-    </section>
+    <section th:replace="~{fragments/messages :: errorPage('bi-shield-lock', 'Access denied',
+             'You cannot open this page: it is reserved to administrators.',
+             '/dashboard', 'Back to the dashboard')}"></section>
 </main>
 </body>
 </html>

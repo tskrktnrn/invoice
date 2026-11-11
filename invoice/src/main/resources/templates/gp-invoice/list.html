@@ -30,12 +30,7 @@
         </a>
     </div>
 
-    <div th:if="${error}" class="alert alert-danger">
-        <i class="bi bi-exclamation-circle me-2"></i><span th:text="${error}">Error</span>
-    </div>
-    <div th:if="${success}" class="alert alert-success">
-        <i class="bi bi-check-circle me-2"></i><span th:text="${success}">Done</span>
-    </div>
+    <th:block th:replace="~{fragments/messages :: flash}"></th:block>
 
     <section class="content-card">
         <div class="card-toolbar">
@@ -79,7 +74,7 @@
         <div th:replace="~{fragments/filter :: summary(${page}, ${activeFilters}, '/gp-invoices')}"></div>
 
         <div class="table-responsive">
-            <table class="table">
+            <table class="table" data-sortable>
                 <thead>
                 <tr>
                     <th>GP ID</th>
@@ -122,7 +117,7 @@
                             <form th:if="${admin and !gp.validated}"
                                   th:action="@{/gp-invoices/validate/{id}(id=${gp.idGpInvoice})}"
                                   method="post"
-                                  th:attr="data-confirm=|Validate GP invoice ${gp.reference}?|">
+                                  th:attr="data-confirm=|Validate GP invoice ${gp.reference}? The payment that uses it gets its status recalculated.|">
                                 <button type="submit" class="btn-action btn-edit" title="Validate GP invoice">
                                     <i class="bi bi-check2-circle"></i>Validate
                                 </button>
@@ -131,7 +126,7 @@
                             <form th:if="${linked == null and (admin or !gp.validated)}"
                                   th:action="@{/gp-invoices/delete/{id}(id=${gp.idGpInvoice})}"
                                   method="post"
-                                  th:attr="data-confirm=|Delete GP invoice ${gp.reference}?|">
+                                  th:attr="data-confirm=|Delete GP invoice ${gp.reference}? Its status history is deleted too.|">
                                 <button type="submit" class="btn-action btn-delete" title="Delete GP invoice">
                                     <i class="bi bi-trash3"></i>Delete
                                 </button>

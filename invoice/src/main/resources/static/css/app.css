@@ -211,9 +211,56 @@ a:hover {
     gap: 8px;
 }
 
+/*
+ * Messages (CONVENTIONS.md, "Messages"): one look per kind, in the colours of the status scale. The colour is on
+ * the border, a light tint and the icon (added here, never in the template); the text stays in ink, so a message
+ * never relies on colour alone. success = done, info = to know, warning = needs attention, danger = refused or failed.
+ */
 .alert {
+    position: relative;
+    padding: 10px 14px 10px 42px;
+    border: 1px solid var(--alert-color);
+    border-left-width: 4px;
     border-radius: var(--radius);
+    background: color-mix(in srgb, var(--alert-color) 10%, var(--surface));
+    color: var(--ink);
     font-size: 0.88rem;
+}
+
+.alert::before {
+    position: absolute;
+    top: 10px;
+    left: 14px;
+    content: var(--alert-icon);
+    color: var(--alert-color);
+    font-family: "bootstrap-icons";
+    line-height: 1.5;
+}
+
+.alert-success {
+    --alert-color: var(--status-done);
+    --alert-icon: "\F26A";
+}
+
+.alert-info {
+    --alert-color: var(--status-progress);
+    --alert-icon: "\F430";
+}
+
+.alert-warning {
+    --alert-color: var(--status-waiting);
+    --alert-icon: "\F33A";
+}
+
+.alert-danger {
+    --alert-color: var(--status-problem);
+    --alert-icon: "\F622";
+}
+
+.alert .alert-link {
+    margin-left: 6px;
+    color: var(--ink);
+    font-weight: 600;
 }
 
 /* ---------- Buttons ---------- */
@@ -236,6 +283,17 @@ a:hover {
     --bs-btn-disabled-bg: var(--accent);
     --bs-btn-disabled-border-color: var(--accent);
     --bs-btn-focus-shadow-rgb: 96, 139, 166;
+}
+
+/* Confirm button of a destructive action (delete, remove, unlink): the red of the status scale. */
+.btn-danger {
+    --bs-btn-bg: var(--status-problem);
+    --bs-btn-border-color: var(--status-problem);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--status-problem) 80%, #000);
+    --bs-btn-hover-border-color: color-mix(in srgb, var(--status-problem) 80%, #000);
+    --bs-btn-active-bg: color-mix(in srgb, var(--status-problem) 80%, #000);
+    --bs-btn-active-border-color: color-mix(in srgb, var(--status-problem) 80%, #000);
+    --bs-btn-focus-shadow-rgb: 208, 59, 59;
 }
 
 /* Secondary buttons (Cancel, Back, Validate...). */
@@ -684,6 +742,38 @@ a:hover {
     font-variant-numeric: tabular-nums;
 }
 
+/* Sort by column (app.js): a header that sorts shows an arrow, the sorted one shows its direction. */
+.table th.is-sortable {
+    cursor: pointer;
+    user-select: none;
+}
+
+.table th.is-sortable::after {
+    content: "\F127";
+    margin-left: 6px;
+    font-family: "bootstrap-icons";
+    font-size: 0.7rem;
+    opacity: 0.35;
+}
+
+.table th.is-sortable:hover::after,
+.table th[aria-sort]::after {
+    opacity: 1;
+}
+
+.table th[aria-sort="ascending"]::after {
+    content: "\F235";
+}
+
+.table th[aria-sort="descending"]::after {
+    content: "\F229";
+}
+
+.table th.is-sortable:focus-visible {
+    outline: none;
+    box-shadow: inset var(--focus-ring);
+}
+
 /* Bootstrap 5.3 paints each cell: the hover colour is given to every cell, Actions included. */
 .table > tbody > tr:hover > * {
     --bs-table-bg-state: var(--surface-alt);
@@ -1001,6 +1091,15 @@ textarea.form-control {
 
 .dialog::backdrop {
     background: rgba(49, 48, 48, 0.4);
+}
+
+/* Confirmation dialog (app.js): a question and its consequence, narrower than the form dialogs. */
+.dialog-confirm {
+    width: min(480px, calc(100vw - 32px));
+}
+
+.dialog-confirm .form-body p {
+    margin: 0;
 }
 
 /* Collapsible action panels of the payment view (native <details>, no JavaScript). */

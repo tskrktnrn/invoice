@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import lombok.RequiredArgsConstructor;
+import sa.datamine.invoice.exception.BusinessException;
 import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.AppUserService;
 import sa.datamine.invoice.service.AuditService;
@@ -48,12 +49,12 @@ public class AuthController {
         try {
             appUserService.changePassword(principal.getId(), currentPassword, newPassword, confirmPassword);
             auditService.record("UPDATE", "AppUser", principal.getId(), "Password changed", null, null, "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success", "Your password has been changed");
+            Flash.success(redirectAttributes, "Password changed.");
             return "redirect:/account/password";
-        } catch (IllegalArgumentException exception) {
+        } catch (BusinessException exception) {
             auditService.record("UPDATE", "AppUser", principal.getId(), "Password change refused", null, null,
                     "FAILURE", Map.of("reason", exception.getMessage()));
-            model.addAttribute("error", exception.getMessage());
+            Flash.error(model, exception.getMessage());
             return "auth/password";
         }
     }

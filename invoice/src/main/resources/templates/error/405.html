@@ -5,14 +5,9 @@
 <nav th:replace="~{fragments/navbar :: nav}"></nav>
 
 <main class="page-container narrow">
-    <section class="content-card">
-        <div class="empty-state">
-            <div class="empty-icon"><i class="bi bi-slash-circle"></i></div>
-            <h3>Action not allowed</h3>
-            <p>This address does not accept this kind of request. Go back and use the buttons of the application.</p>
-            <a class="btn btn-new" th:href="@{/dashboard}">Back to the dashboard</a>
-        </div>
-    </section>
+    <section th:replace="~{fragments/messages :: errorPage('bi-slash-circle', 'Action not allowed',
+             'This address does not accept this kind of request. Go back and use the buttons of the application.',
+             '/dashboard', 'Back to the dashboard')}"></section>
 </main>
 </body>
 </html>

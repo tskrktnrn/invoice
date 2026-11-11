@@ -5,14 +5,9 @@
 <nav th:replace="~{fragments/navbar :: nav}"></nav>
 
 <main class="page-container narrow">
-    <section class="content-card">
-        <div class="empty-state">
-            <div class="empty-icon"><i class="bi bi-exclamation-octagon"></i></div>
-            <h3>Something went wrong</h3>
-            <p>An unexpected error occurred on the server. Try again, and tell an administrator if it continues.</p>
-            <a class="btn btn-new" th:href="@{/dashboard}">Back to the dashboard</a>
-        </div>
-    </section>
+    <section th:replace="~{fragments/messages :: errorPage('bi-exclamation-octagon', 'Something went wrong',
+             'An unexpected error occurred on the server. Try again, and tell an administrator if it continues.',
+             '/dashboard', 'Back to the dashboard')}"></section>
 </main>
 </body>
 </html>

@@ -12,6 +12,7 @@ import sa.datamine.invoice.dto.PaymentMatchingDto;
 import sa.datamine.invoice.entity.GpInvoice;
 import sa.datamine.invoice.entity.Payment;
 import sa.datamine.invoice.entity.PaymentDetails;
+import sa.datamine.invoice.exception.BusinessException;
 import sa.datamine.invoice.exception.GpAlreadyUsedException;
 import sa.datamine.invoice.repository.GpInvoiceRepository;
 import sa.datamine.invoice.repository.PaymentDetailsRepository;
@@ -45,7 +46,9 @@ public class PaymentDetailsService {
         return group.getDetails().stream()
                 .filter(detail -> detail.getIdPaymentDetails().equals(idDetail))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("This GP invoice does not belong to the current view"));
+                .orElseThrow(() -> new BusinessException(
+                        "This GP invoice link cannot be changed: it does not belong to this payment."
+                                + " Reload the payment and try again."));
     }
 
     /** Adds a GP invoice to the payment. The status is recalculated and written to the history. */
@@ -97,7 +100,7 @@ public class PaymentDetailsService {
 
     public void addNote(Integer idPayment, String note, Integer userId) {
         if (note == null || note.isBlank()) {
-            throw new IllegalArgumentException("The note cannot be empty");
+            throw new BusinessException("Note is required.");
         }
         matchingService.recordHistory(List.of(), idPayment, null, false, note, userId);
     }
@@ -108,10 +111,10 @@ public class PaymentDetailsService {
             return;
         }
         if (group.isOverAllocated()) {
-            throw new IllegalArgumentException("This payment is NOT RESOLVED: its GP invoices exceed the invoice "
-                    + "amount. Update or delete a GP invoice first.");
+            throw new BusinessException("No GP invoice can be added: the payment is NOT RESOLVED,"
+                    + " its GP invoices exceed the invoice amount. Update or delete a GP invoice first.");
         }
-        throw new IllegalArgumentException("This payment is already fully matched. "
+        throw new BusinessException("No GP invoice can be added: the payment is already fully matched. "
                 + "Update or delete a GP invoice to change it.");
     }
 
@@ -120,8 +123,9 @@ public class PaymentDetailsService {
         detailsRepository.findFirstByGpInvoice_IdGpInvoice(gpInvoice.getIdGpInvoice()).ifPresent(existing -> {
             Payment owner = existing.getPayment();
             if (group.getPaymentIds().contains(owner.getIdPayment())) {
-                throw new IllegalArgumentException("GP invoice " + existing.getGpId()
-                        + " is already linked to this payment. Use Edit in the GP invoice links to change it.");
+                throw new BusinessException("GP invoice " + existing.getGpId()
+                        + " cannot be linked: it is already linked to this payment."
+                        + " Use Edit in the GP invoice links to change it.");
             }
             throw new GpAlreadyUsedException(existing.getGpId(), owner.getIdPayment(), owner.getLabel());
         });
@@ -129,9 +133,9 @@ public class PaymentDetailsService {
 
     private GpInvoice findGpInvoice(Integer idGpInvoice) {
         if (idGpInvoice == null) {
-            throw new IllegalArgumentException("GP invoice is required");
+            throw new BusinessException("GP invoice is required.");
         }
         return gpInvoiceRepository.findById(idGpInvoice)
-                .orElseThrow(() -> new IllegalArgumentException("GP invoice not found"));
+                .orElseThrow(() -> new BusinessException("GP invoice not found: choose a GP invoice in the list."));
     }
 }

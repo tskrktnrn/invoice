@@ -1,7 +1,6 @@
 package sa.datamine.invoice.service;
 
 import java.util.List;
-import java.util.NoSuchElementException;
 
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
@@ -10,6 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.entity.Client;
 import sa.datamine.invoice.entity.Country;
+import sa.datamine.invoice.exception.BusinessException;
+import sa.datamine.invoice.exception.FieldException;
+import sa.datamine.invoice.exception.NotFoundException;
 import sa.datamine.invoice.repository.ClientRepository;
 import sa.datamine.invoice.repository.CountryRepository;
 
@@ -40,10 +42,29 @@ public class ClientService {
 
     public Client findById(Integer id) {
         return clientRepository.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Client not found"));
+                .orElseThrow(() -> new NotFoundException("Client"));
     }
 
+    /** Name and country are required; the texts fit their columns; an account number belongs to one client. */
     public Client save(Client client) {
+        if (client.getName() == null || client.getName().isBlank()) {
+            throw new BusinessException("Client is required.");
+        }
+        if (client.getCountry() == null || client.getCountry().getIdCountry() == null) {
+            throw new BusinessException("Country is required.");
+        }
+        PaymentService.checkLength(client.getName(), 150, "Client");
+        PaymentService.checkLength(client.getAccountNumber(), 100, "Account number");
+        PaymentService.checkLength(client.getBillingAddress(), 500, "Billing address");
+        if (client.getAccountNumber() != null) {
+            clientRepository.findFirstByAccountNumberIgnoreCase(client.getAccountNumber())
+                    .filter(other -> !other.getIdClient().equals(client.getIdClient()))
+                    .ifPresent(other -> {
+                        throw new FieldException("accountNumber", "Account number " + client.getAccountNumber()
+                                + " cannot be used: client " + other.getName() + " already has it."
+                                + " Use another account number or edit that client.");
+                    });
+        }
         return clientRepository.save(client);
     }
 

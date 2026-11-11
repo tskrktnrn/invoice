@@ -9,7 +9,6 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -21,12 +20,14 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import lombok.RequiredArgsConstructor;
-import sa.datamine.invoice.dto.PaymentGroupDto;
 import sa.datamine.invoice.dto.PaymentFormDto;
+import sa.datamine.invoice.dto.PaymentGroupDto;
 import sa.datamine.invoice.entity.Payment;
 import sa.datamine.invoice.entity.PaymentAttachments;
 import sa.datamine.invoice.entity.PaymentHistory;
 import sa.datamine.invoice.entity.PaymentStatus;
+import sa.datamine.invoice.exception.BusinessException;
+import sa.datamine.invoice.exception.NotFoundException;
 import sa.datamine.invoice.repository.ClientRepository;
 import sa.datamine.invoice.repository.CurrencyRepository;
 import sa.datamine.invoice.repository.PaymentAttachmentsRepository;
@@ -85,7 +86,7 @@ public class PaymentService {
     public Payment findById(Integer id) {
         return paymentRepository.findWithRelationsByIdPayment(id)
                 .orElseThrow(() ->
-                        new NoSuchElementException("Payment not found"));
+                        new NotFoundException("Payment"));
     }
 
     /** Current status (latest history entry) of each payment of a list page, in one query. */
@@ -112,25 +113,40 @@ public class PaymentService {
 
     public PaymentAttachments findAttachment(Integer id) {
         return attachmentsRepository.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Attachment not found"));
+                .orElseThrow(() -> new NotFoundException("Attachment"));
     }
 
     private static void checkNotNegative(BigDecimal amount, String name) {
         if (amount != null && amount.signum() < 0) {
-            throw new IllegalArgumentException(name + " cannot be negative");
+            throw new BusinessException(name + " cannot be negative.");
+        }
+        checkDigits(amount, name);
+    }
+
+    /** An amount fits DECIMAL(18, 2): at most 16 digits before the point and 2 after (null is accepted). */
+    static void checkDigits(BigDecimal amount, String name) {
+        if (amount != null && (amount.scale() > 2 || amount.precision() - amount.scale() > 16)) {
+            throw new BusinessException(name + " must have at most 16 digits and 2 decimals.");
+        }
+    }
+
+    /** A text fits its column (null is accepted). */
+    static void checkLength(String text, int max, String name) {
+        if (text != null && text.length() > max) {
+            throw new BusinessException(name + " cannot exceed " + max + " characters.");
         }
     }
 
     public Payment save(PaymentFormDto form, Integer userId) {
         boolean creating = form.getIdPayment() == null;
         if (creating && (form.getAttachment() == null || form.getAttachment().isEmpty())) {
-            throw new IllegalArgumentException("An attachment is required when creating a payment");
+            throw new BusinessException("Attachment is required for a new payment.");
         }
         if (form.getDatePayment() == null) {
-            throw new IllegalArgumentException("Payment date is required");
+            throw new BusinessException("Payment date is required.");
         }
         if (form.getReceivedAmount() == null || form.getReceivedCurrencyId() == null) {
-            throw new IllegalArgumentException("Amount received and its currency are required");
+            throw new BusinessException("Amount received and its currency are required.");
         }
 
         Payment payment = creating
@@ -138,30 +154,34 @@ public class PaymentService {
                 : findById(form.getIdPayment());
 
         if (form.getClientId() == null) {
-            throw new IllegalArgumentException("Client is required");
+            throw new BusinessException("Client is required.");
         }
         payment.setClient(clientRepository.findById(form.getClientId())
-            .orElseThrow(() -> new IllegalArgumentException("Client not found")));
+            .orElseThrow(() -> new BusinessException("Client not found: choose a client in the list.")));
         // Invoice: any currency, optional, but amount and currency go together.
         if ((form.getInvoiceAmount() == null) != (form.getInvoiceCurrencyId() == null)) {
-            throw new IllegalArgumentException("Invoice amount and currency must be supplied together");
+            throw new BusinessException("Invoice amount and its currency go together: fill both or leave both empty.");
         }
         payment.setInvoiceCurrency(form.getInvoiceCurrencyId() == null
             ? null
             : currencyRepository.findById(form.getInvoiceCurrencyId())
-                .orElseThrow(() -> new IllegalArgumentException("Invoice currency not found")));
+                .orElseThrow(() -> new BusinessException(
+                        "Invoice currency not found: choose a currency in the list.")));
         payment.setReceivedCurrency(currencyRepository.findById(form.getReceivedCurrencyId())
-                .orElseThrow(() -> new IllegalArgumentException("Received currency not found")));
+                .orElseThrow(() -> new BusinessException(
+                        "Currency received not found: choose a currency in the list.")));
         // The banks receive in USD or in ZAR only.
         if (!CurrencyService.RECEIVED_CODES.contains(payment.getReceivedCurrency().getCode().toUpperCase())) {
-            throw new IllegalArgumentException("The received currency must be "
-                    + String.join(" or ", CurrencyService.RECEIVED_CODES));
+            throw new BusinessException("Currency received must be "
+                    + String.join(" or ", CurrencyService.RECEIVED_CODES)
+                    + ": the banks receive in these currencies only.");
         }
         checkNotNegative(form.getInvoiceAmount(), "Invoice amount");
-        checkNotNegative(form.getReceivedAmount(), "Received amount");
+        checkNotNegative(form.getReceivedAmount(), "Amount received");
         checkNotNegative(form.getWhtAmount(), "WHT");
         payment.setDescription(form.getDescription() == null || form.getDescription().isBlank()
             ? null : form.getDescription().trim());
+        checkLength(payment.getDescription(), 500, "Description");
         payment.setInvoiceAmount(form.getInvoiceAmount());
         payment.setReceivedAmount(form.getReceivedAmount());
         payment.setWhtAmount(form.getWhtAmount());
@@ -202,7 +222,8 @@ public class PaymentService {
             }
             throw exception instanceof RuntimeException runtimeException
                     ? runtimeException
-                    : new IllegalStateException("Unable to store the attachment", exception);
+                    : new BusinessException("The payment could not be saved: the attachment could not be stored"
+                            + " on the server. Try again, and tell an administrator if it continues.", exception);
         }
     }
 
@@ -230,8 +251,8 @@ public class PaymentService {
     public void delete(Integer id) {
         Payment payment = findById(id);
         if (payment.getIdLink() != null) {
-            throw new IllegalArgumentException("Payment " + payment.getLabel()
-                    + " is linked to other payments: unlink it in its view before deleting it.");
+            throw new BusinessException("Payment " + payment.getLabel()
+                    + " cannot be deleted: it is linked to other payments. Unlink it in its view first.");
         }
         historyRepository.deleteByPayment_IdPayment(id);
         attachmentsRepository.deleteByPayment_IdPayment(id);

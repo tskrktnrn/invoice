@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  Page messages (CONVENTIONS.md, "Messages"), given by the controllers through Flash:
+  - error   : a refusal or a failure, with its reason and what to do;
+              errorLinkUrl / errorLinkLabel: a link to what it is about ("Open ...");
+  - success : what was done.
+  Placed under the page header, or above the fields of a form (in .form-alerts).
+  The colour and the icon of each kind come from app.css (.alert-*): never written here.
+-->
+<th:block th:fragment="flash">
+    <div th:if="${error}" class="alert alert-danger" role="alert">
+        <span th:text="${error}">Client Acme cannot be deleted: it is used by payments.</span>
+        <a th:if="${errorLinkUrl}" class="alert-link" th:href="@{${errorLinkUrl}}"
+           th:text="${errorLinkLabel}">Open ACC-1001</a>
+    </div>
+    <div th:if="${success}" class="alert alert-success" role="status">
+        <span th:text="${success}">Client Acme created.</span>
+    </div>
+</th:block>
+
+<!--
+  Content of an error page (templates/error/*.html): what happened, why and what to do, and the way back.
+  reason: the message given by GlobalExceptionHandler (record not found, refusal); the text of the page otherwise.
+-->
+<section th:fragment="errorPage(icon, title, text, backUrl, backLabel)" class="content-card">
+    <div class="empty-state">
+        <div class="empty-icon"><i class="bi" th:classappend="${icon}"></i></div>
+        <h3 th:text="${title}">Page not found</h3>
+        <p th:text="${reason != null ? reason : text}">The page you are looking for does not exist or has been moved.</p>
+        <a class="btn btn-new" th:href="@{${backUrl}}" th:text="${backLabel}">Back to the dashboard</a>
+    </div>
+</section>
+
+</body>
+</html>

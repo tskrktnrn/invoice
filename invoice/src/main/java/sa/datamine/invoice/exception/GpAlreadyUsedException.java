@@ -4,14 +4,14 @@ package sa.datamine.invoice.exception;
  * A GP invoice id can belong to a single payment. Thrown when someone tries to use an id that
  * another payment already uses; it carries that payment so the screen can link to it.
  */
-public class GpAlreadyUsedException extends IllegalArgumentException {
+public class GpAlreadyUsedException extends BusinessException {
 
     private final Integer paymentId;
     private final String paymentLabel;
 
     public GpAlreadyUsedException(String gpId, Integer paymentId, String paymentLabel) {
-        super("GP invoice " + gpId + " is already used by payment " + paymentLabel
-                + ". A GP invoice can belong to one payment only.");
+        super("GP invoice " + gpId + " cannot be linked: it is already used by payment " + paymentLabel
+                + ". A GP invoice belongs to one payment only.");
         this.paymentId = paymentId;
         this.paymentLabel = paymentLabel;
     }

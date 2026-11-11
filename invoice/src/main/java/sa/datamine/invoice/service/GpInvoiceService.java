@@ -19,6 +19,8 @@ import sa.datamine.invoice.entity.GpInvoiceStatus;
 import sa.datamine.invoice.entity.GpInvoiceStatusHistory;
 import sa.datamine.invoice.entity.Payment;
 import sa.datamine.invoice.entity.PaymentDetails;
+import sa.datamine.invoice.exception.BusinessException;
+import sa.datamine.invoice.exception.NotFoundException;
 import sa.datamine.invoice.repository.AppUserRepository;
 import sa.datamine.invoice.repository.CurrencyRepository;
 import sa.datamine.invoice.repository.GpInvoiceRepository;
@@ -66,7 +68,7 @@ public class GpInvoiceService {
     @Transactional(readOnly = true)
     public GpInvoice findById(Integer id) {
         return gpInvoiceRepository.findWithReferencesByIdGpInvoice(id)
-                .orElseThrow(() -> new IllegalArgumentException("GP invoice not found"));
+                .orElseThrow(() -> new NotFoundException("GP invoice"));
     }
 
     /** Every GP invoice, by reference (list of the payment view). */
@@ -128,18 +130,23 @@ public class GpInvoiceService {
     }
 
     /**
-     * Updates a GP invoice. A VALIDATED one that really changes goes back to PENDING VALIDATION.
-     * The payments that use it are not recalculated here.
+     * Updates a GP invoice. A VALIDATED one that really changes goes back to PENDING VALIDATION, and the payment that
+     * uses it gets its status recalculated (its amount or its validation may change the matching).
      */
     public GpInvoice update(Integer id, GpInvoiceFormDto form, Integer actorId) {
         GpInvoice gpInvoice = findById(id);
         String before = signature(gpInvoice);
         fill(gpInvoice, form);
-        if (gpInvoice.isValidated() && !before.equals(signature(gpInvoice))) {
+        if (before.equals(signature(gpInvoice))) {
+            return gpInvoice;
+        }
+        if (gpInvoice.isValidated()) {
             GpInvoiceStatus pending = findStatus(GpInvoiceStatus.PENDING_VALIDATION);
             gpInvoice.setStatus(pending);
             writeHistory(gpInvoice, pending, actorId, "Back to pending validation after an update");
         }
+        findPayment(id).ifPresent(payment -> matchingService.recordHistory(List.of(), payment.getIdPayment(), null,
+                false, "GP invoice " + gpInvoice.getReference() + " updated", actorId));
         return gpInvoice;
     }
 
@@ -148,12 +155,14 @@ public class GpInvoiceService {
      * (it leaves PENDING GP VALIDATION when this was its last GP invoice to validate).
      */
     public GpInvoice validate(Integer id, Integer actorId, boolean admin) {
-        if (!admin) {
-            throw new IllegalArgumentException("Only an administrator can validate a GP invoice");
-        }
         GpInvoice gpInvoice = findById(id);
+        if (!admin) {
+            throw new BusinessException("GP invoice " + gpInvoice.getReference()
+                    + " cannot be validated: only an administrator can validate a GP invoice.");
+        }
         if (gpInvoice.isValidated()) {
-            throw new IllegalArgumentException("GP invoice " + gpInvoice.getReference() + " is already validated");
+            throw new BusinessException("GP invoice " + gpInvoice.getReference()
+                    + " cannot be validated: it is already validated.");
         }
         GpInvoiceStatus validated = findStatus(GpInvoiceStatus.VALIDATED);
         gpInvoice.setStatus(validated);
@@ -167,13 +176,14 @@ public class GpInvoiceService {
     public void delete(Integer id, boolean admin) {
         GpInvoice gpInvoice = findById(id);
         findPayment(id).ifPresent(payment -> {
-            throw new IllegalArgumentException("GP invoice " + gpInvoice.getReference()
+            throw new BusinessException("GP invoice " + gpInvoice.getReference()
                     + " cannot be deleted: it is used by payment " + payment.getLabel()
                     + ". Remove it from that payment first.");
         });
         if (gpInvoice.isValidated() && !admin) {
-            throw new IllegalArgumentException("GP invoice " + gpInvoice.getReference()
-                    + " is validated: only an administrator can delete it");
+            throw new BusinessException("GP invoice " + gpInvoice.getReference()
+                    + " cannot be deleted: it is validated, and only an administrator"
+                    + " can delete a validated GP invoice.");
         }
         historyRepository.deleteByGpInvoice_IdGpInvoice(id);
         gpInvoiceRepository.delete(gpInvoice);
@@ -183,27 +193,24 @@ public class GpInvoiceService {
     private void fill(GpInvoice gpInvoice, GpInvoiceFormDto form) {
         String reference = form.getReference() == null ? "" : form.getReference().trim();
         if (reference.isEmpty()) {
-            throw new IllegalArgumentException("GP ID is required");
+            throw new BusinessException("GP ID is required.");
         }
-        if (reference.length() > 50) {
-            throw new IllegalArgumentException("GP ID cannot exceed 50 characters");
-        }
+        PaymentService.checkLength(reference, 50, "GP ID");
         gpInvoiceRepository.findFirstByReferenceIgnoreCase(reference)
                 .filter(other -> !other.getIdGpInvoice().equals(gpInvoice.getIdGpInvoice()))
                 .ifPresent(other -> {
-                    throw new IllegalArgumentException("GP invoice " + other.getReference() + " already exists");
+                    throw new BusinessException("The GP invoice cannot be saved: GP ID " + other.getReference()
+                            + " already exists. Use another GP ID or edit the existing GP invoice.");
                 });
         if (form.getAmount() == null || form.getAmount().signum() <= 0) {
-            throw new IllegalArgumentException("Amount must be greater than zero");
+            throw new BusinessException("Amount must be greater than zero.");
         }
-        if (form.getAmount().scale() > 2 || form.getAmount().precision() - form.getAmount().scale() > 16) {
-            throw new IllegalArgumentException("Amount must have at most 16 digits and 2 decimals");
-        }
+        PaymentService.checkDigits(form.getAmount(), "Amount");
         if (form.getCurrencyId() == null) {
-            throw new IllegalArgumentException("Currency is required");
+            throw new BusinessException("Currency is required.");
         }
         Currency currency = currencyRepository.findById(form.getCurrencyId())
-                .orElseThrow(() -> new IllegalArgumentException("Currency not found"));
+                .orElseThrow(() -> new BusinessException("Currency not found: choose a currency in the list."));
 
         gpInvoice.setReference(reference);
         gpInvoice.setAmount(form.getAmount());

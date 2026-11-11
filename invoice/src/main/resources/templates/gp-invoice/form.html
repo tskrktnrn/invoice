@@ -30,17 +30,15 @@
         </div>
 
         <div th:if="${error != null or (editing and (payment != null or gpInvoice.validated))}" class="form-alerts">
-            <div th:if="${error}" class="alert alert-danger">
-                <i class="bi bi-exclamation-circle me-2"></i><span th:text="${error}">Error</span>
-            </div>
+            <th:block th:replace="~{fragments/messages :: flash}"></th:block>
             <!-- Impact of a change: the payment that uses this GP invoice -->
             <div th:if="${editing and payment != null}" class="alert alert-warning">
-                <i class="bi bi-exclamation-triangle me-2"></i>Used by payment
+                Used by payment
                 <a th:href="@{/payments/view/{id}(id=${payment.idPayment})}" th:text="${payment.label}">ACC-1001 · 2026-11-03</a>:
                 a change of its amount or currency changes the matching of that payment. It cannot be deleted while it is used.
             </div>
             <div th:if="${editing and gpInvoice.validated}" class="alert alert-info">
-                <i class="bi bi-info-circle me-2"></i>Validated: saving a change sends it back to pending validation.
+                Validated: saving a change sends it back to pending validation.
             </div>
         </div>
 
@@ -102,7 +100,7 @@
 
         <form th:if="${editing and admin and !gpInvoice.validated}" id="validate-form"
               th:action="@{/gp-invoices/validate/{id}(id=${gpInvoice.idGpInvoice})}" method="post"
-              th:attr="data-confirm=|Validate GP invoice ${gpInvoice.reference}?|"></form>
+              th:attr="data-confirm=|Validate GP invoice ${gpInvoice.reference}? The payment that uses it gets its status recalculated.|"></form>
 
     </section>
 
@@ -126,7 +124,7 @@
                 </thead>
                 <tbody>
                 <tr th:each="entry : ${history.content}">
-                    <td th:text="${#temporals.format(entry.dateAdd, 'yyyy-MM-dd HH:mm')}">2026-01-01 00:00</td>
+                    <td th:text="${#temporals.format(entry.dateAdd, 'yyyy-MM-dd')}">2026-01-01</td>
                     <td><span class="status-badge" th:attr="data-status=${entry.status.code}" th:text="${entry.status.value}">Pending validation</span></td>
                     <td>
                         <span th:if="${entry.changedBy != null}" th:text="${entry.changedBy.name}">Admin</span>

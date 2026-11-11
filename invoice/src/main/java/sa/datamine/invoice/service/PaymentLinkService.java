@@ -18,6 +18,7 @@ import sa.datamine.invoice.dto.PaymentMatchingDto;
 import sa.datamine.invoice.entity.Client;
 import sa.datamine.invoice.entity.Payment;
 import sa.datamine.invoice.entity.PaymentDetails;
+import sa.datamine.invoice.exception.BusinessException;
 import sa.datamine.invoice.repository.PaymentDetailsRepository;
 import sa.datamine.invoice.repository.PaymentHistoryRepository;
 import sa.datamine.invoice.repository.PaymentRepository;
@@ -64,7 +65,8 @@ public class PaymentLinkService {
                 rows++;
             }
         }
-        String atLeastTwo = "Choose at least two payments to link (a group of linked payments counts as one).";
+        String atLeastTwo = "These payments cannot be linked: choose at least two payments "
+                + "(a group of linked payments counts as one).";
         if (involved.isEmpty()) {
             return new PaymentLinkPlanDto(null, List.of(), List.of(), List.of(), atLeastTwo);
         }
@@ -82,8 +84,9 @@ public class PaymentLinkService {
         if (rows < 2) {
             error = atLeastTwo;
         } else if (clients.size() > 1) {
-            error = "Payments of different clients cannot be linked: "
-                    + String.join(", ", clients.stream().map(Client::getName).toList()) + ".";
+            error = "These payments cannot be linked: they belong to different clients ("
+                    + String.join(", ", clients.stream().map(Client::getName).toList())
+                    + "). Choose payments of one client.";
         }
 
         PaymentMatchingDto matching = matchingService.summarize(payments, details);
@@ -100,7 +103,7 @@ public class PaymentLinkService {
     public PaymentGroupDto link(Collection<Integer> ids, Integer userId) {
         PaymentLinkPlanDto plan = plan(ids);
         if (plan.getError() != null) {
-            throw new IllegalArgumentException(plan.getError());
+            throw new BusinessException(plan.getError());
         }
         PaymentGroupDto group = plan.getMatching().getGroup();
         Integer idLink = plan.getExistingGroups().size() == 1
@@ -150,7 +153,7 @@ public class PaymentLinkService {
     private PaymentMatchingDto linkedGroup(Integer idPayment) {
         PaymentMatchingDto group = matchingService.loadGroup(idPayment);
         if (!group.getGroup().isLinked()) {
-            throw new IllegalArgumentException("This payment is not linked to other payments");
+            throw new BusinessException("This payment cannot be unlinked: it is not linked to other payments.");
         }
         return group;
     }

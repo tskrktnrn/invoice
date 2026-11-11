@@ -24,6 +24,10 @@
                 the account number is the client ID in the internal system and can be entered later.</p>
         </div>
 
+        <div th:if="${error}" class="form-alerts">
+            <th:block th:replace="~{fragments/messages :: flash}"></th:block>
+        </div>
+
         <form th:action="@{/clients/save}" th:object="${client}" method="post">
 
             <input type="hidden" th:field="*{idClient}">

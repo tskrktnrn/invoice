@@ -30,11 +30,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.PaymentImportDto;
-import sa.datamine.invoice.entity.Currency;
 import sa.datamine.invoice.entity.AppUser;
+import sa.datamine.invoice.entity.Currency;
 import sa.datamine.invoice.entity.Payment;
 import sa.datamine.invoice.entity.PaymentHistory;
 import sa.datamine.invoice.entity.PaymentStatus;
+import sa.datamine.invoice.exception.BusinessException;
 import sa.datamine.invoice.repository.AppUserRepository;
 import sa.datamine.invoice.repository.CurrencyRepository;
 import sa.datamine.invoice.repository.PaymentHistoryRepository;
@@ -77,7 +78,8 @@ public class PaymentCsvImportService {
     /** Reads a CSV (.csv) or Excel (.xls, .xlsx) file and returns the payments it gives, without saving them. */
     public PaymentImportDto preview(String fileName, byte[] content) throws IOException {
         if (content == null || content.length == 0) {
-            throw new IllegalArgumentException("Choose a non-empty CSV or Excel file");
+            throw new BusinessException(
+                    "The file cannot be imported: it is empty. Choose a CSV or Excel file that contains payments.");
         }
         String name = fileName == null ? "" : fileName.toLowerCase(Locale.ROOT);
         if (name.endsWith(".csv")) {
@@ -86,7 +88,7 @@ public class PaymentCsvImportService {
         if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
             return parseExcel(fileName, content);
         }
-        throw new IllegalArgumentException("Only .csv, .xls and .xlsx files can be imported");
+        throw new BusinessException("The file cannot be imported: only .csv, .xls and .xlsx files are accepted.");
     }
 
     /**
@@ -117,9 +119,11 @@ public class PaymentCsvImportService {
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(new ByteArrayInputStream(content), StandardCharsets.UTF_8))) {
             String header = reader.readLine();
-            List<String> columns = header == null ? List.of() : parseCsvRow(header.replace("\uFEFF", ""));
+            List<String> columns = header == null ? List.of()
+                    : parseCsvRow(header.replace("\uFEFF", ""), "the first row");
             if (columns.size() < 4) {
-                throw new IllegalArgumentException("The first row must be the header, with at least four columns");
+                throw new BusinessException(
+                        "The file cannot be imported: the first row must be the header, with at least four columns.");
             }
             List<String> headers = firstFour(columns);
             boolean hsbc = isHsbcHeader(headers);
@@ -132,7 +136,8 @@ public class PaymentCsvImportService {
                 lineNumber++;
                 // An empty line is not counted as read.
                 if (!line.isBlank()) {
-                    addRow(result, firstFour(parseCsvRow(line)), hsbc, currency, "CSV row " + lineNumber);
+                    String position = "CSV row " + lineNumber;
+                    addRow(result, firstFour(parseCsvRow(line, position)), hsbc, currency, position);
                 }
             }
             return result;
@@ -191,9 +196,15 @@ public class PaymentCsvImportService {
             // Standard: "DESCRIPTION - REFERENCE". HSBC: the narrative.
             payment.setDescription(hsbc ? description(values.get(3)) : description(values.get(2), values.get(3)));
             result.getPayments().add(payment);
-        } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException("Invalid " + position + ": " + exception.getMessage(), exception);
+        } catch (BusinessException exception) {
+            throw rowError(position, exception);
         }
+    }
+
+    /** A row that stops the import: where it is, what is wrong ("has an invalid amount (x)") and what to do. */
+    private static BusinessException rowError(String position, BusinessException cause) {
+        return new BusinessException("The file cannot be imported: " + position + " has " + cause.getMessage()
+                + ". Fix the file and import it again.", cause);
     }
 
     /** The currency of the layout: USD for an HSBC file, ZAR for a standard file. */
@@ -207,7 +218,7 @@ public class PaymentCsvImportService {
     private static LocalDateTime parseStandardDate(String value) {
         try {
             return parseDate(value, STANDARD_DATE_FORMAT);
-        } catch (IllegalArgumentException exception) {
+        } catch (BusinessException exception) {
             return parseDate(value, SHORT_STANDARD_DATE_FORMAT);
         }
     }
@@ -216,7 +227,7 @@ public class PaymentCsvImportService {
         try {
             return LocalDate.parse(value, format).atStartOfDay();
         } catch (DateTimeParseException exception) {
-            throw new IllegalArgumentException("invalid date " + value, exception);
+            throw new BusinessException("an invalid date (" + value + ")", exception);
         }
     }
 
@@ -226,7 +237,7 @@ public class PaymentCsvImportService {
      */
     private static BigDecimal parseAmount(String value) {
         if (value.isEmpty()) {
-            throw new IllegalArgumentException("amount is required");
+            throw new BusinessException("no amount");
         }
         String normalized = value.replace('\u00A0', ' ')
                 .replaceAll("\\s+", "")
@@ -239,11 +250,11 @@ public class PaymentCsvImportService {
             normalized = normalized.replace(',', '.');
         }
         if (!normalized.matches("[+-]?\\d+(\\.\\d+)?")) {
-            throw new IllegalArgumentException("invalid amount " + value);
+            throw new BusinessException("an invalid amount (" + value + ")");
         }
         BigDecimal amount = new BigDecimal(normalized);
         if (amount.signum() < 0) {
-            throw new IllegalArgumentException("negative amount " + value);
+            throw new BusinessException("a negative amount (" + value + ")");
         }
         return amount;
     }
@@ -295,7 +306,7 @@ public class PaymentCsvImportService {
     }
 
     /** Values of a CSV row: comma-separated, a value between double quotes may contain commas and "" for a quote. */
-    private static List<String> parseCsvRow(String row) {
+    private static List<String> parseCsvRow(String row, String position) {
         List<String> columns = new ArrayList<>();
         StringBuilder value = new StringBuilder();
         boolean quoted = false;
@@ -317,7 +328,7 @@ public class PaymentCsvImportService {
             }
         }
         if (quoted) {
-            throw new IllegalArgumentException("unterminated quoted value");
+            throw rowError(position, new BusinessException("a quoted value that is never closed"));
         }
         columns.add(value.toString());
         return columns;

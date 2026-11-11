@@ -16,13 +16,13 @@
 
         <div class="form-alerts" th:if="${param.error != null or param.unavailable != null or param.logout != null}">
             <div class="alert alert-danger" th:if="${param.error}">
-                <i class="bi bi-exclamation-circle me-2"></i>Email or password incorrect.
+                You cannot log in: the email or the password is incorrect. Type them again.
             </div>
             <div class="alert alert-danger" th:if="${param.unavailable}">
-                <i class="bi bi-exclamation-circle me-2"></i>Unavailable account.
+                You cannot log in: this account is inactive. Ask an administrator to activate it.
             </div>
             <div class="alert alert-success" th:if="${param.logout}">
-                <i class="bi bi-check-circle me-2"></i>You are logged out.
+                You are logged out.
             </div>
         </div>
 

@@ -1,5 +1,7 @@
 package sa.datamine.invoice.repository;
 
+import java.util.Optional;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -32,4 +34,7 @@ public interface ClientRepository extends JpaRepository<Client, Integer> {
             @Param("accountPattern") String accountPattern,
             @Param("countryId") Integer countryId,
             Pageable pageable);
+
+    /** The client that has this account number, whatever its case (the unique index ignores the case too). */
+    Optional<Client> findFirstByAccountNumberIgnoreCase(String accountNumber);
 }

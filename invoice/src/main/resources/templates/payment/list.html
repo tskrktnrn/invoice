@@ -48,12 +48,7 @@
 
         </div>
 
-        <div th:if="${error}" class="alert alert-danger">
-            <i class="bi bi-exclamation-circle me-2"></i><span th:text="${error}">Error</span>
-        </div>
-        <div th:if="${success}" class="alert alert-success">
-            <i class="bi bi-check-circle me-2"></i><span th:text="${success}">Done</span>
-        </div>
+        <th:block th:replace="~{fragments/messages :: flash}"></th:block>
 
         <!-- Payment list -->
         <section class="content-card">
@@ -164,7 +159,7 @@
             <!-- Table: a row is a payment alone, or payments linked together (their row unfolds them) -->
             <div class="table-responsive">
 
-                <table class="table" data-link-table th:attr="data-preview-url=@{/payments/link/preview}">
+                <table class="table" data-sortable data-link-table th:attr="data-preview-url=@{/payments/link/preview}">
 
                     <thead>
                     <tr>
@@ -349,7 +344,7 @@
                                 <form th:unless="${row.linked}"
                                       th:action="@{/payments/delete/{id}(id=${s.idPayment})}"
                                       method="post"
-                                      th:attr="data-confirm=|Delete payment ${s.label}? Its GP invoices, history and attachments are deleted too.|">
+                                      th:attr="data-confirm=|Delete payment ${s.label}? Its GP invoice links, history and attachments are deleted too.|">
                                     <button type="submit" class="btn-action btn-delete" title="Delete payment">
                                         <i class="bi bi-trash3"></i>Delete
                                     </button>

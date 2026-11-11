@@ -32,13 +32,7 @@
         </div>
     </div>
 
-    <div th:if="${error}" class="alert alert-danger">
-        <i class="bi bi-exclamation-circle me-2"></i><span th:text="${error}">Error</span>
-        <a th:if="${errorLinkUrl}" class="alert-link ms-2" th:href="@{${errorLinkUrl}}" th:text="${errorLinkLabel}">Open payment</a>
-    </div>
-    <div th:if="${success}" class="alert alert-success">
-        <i class="bi bi-check-circle me-2"></i><span th:text="${success}">Success</span>
-    </div>
+    <th:block th:replace="~{fragments/messages :: flash}"></th:block>
 
     <!-- 1. Matching of the group (the payments linked together share it), at the top -->
     <section class="content-card">
@@ -63,7 +57,7 @@
         <dl class="kv">
             <div>
                 <dt>Payment date</dt>
-                <dd th:text="${#temporals.format(payment.datePayment, 'yyyy-MM-dd HH:mm')}">2026-11-03 10:00</dd>
+                <dd th:text="${#temporals.format(payment.datePayment, 'yyyy-MM-dd')}">2026-11-03</dd>
             </div>
             <div>
                 <dt>Client</dt>
@@ -232,7 +226,7 @@
                 <dl class="kv">
                     <div>
                         <dt>Payment date</dt>
-                        <dd th:text="${#temporals.format(linked.datePayment, 'yyyy-MM-dd HH:mm')}">2026-11-03 10:00</dd>
+                        <dd th:text="${#temporals.format(linked.datePayment, 'yyyy-MM-dd')}">2026-11-03</dd>
                     </div>
                     <div>
                         <dt>Description</dt>
@@ -340,14 +334,14 @@
                         </div>
                     </td>
                     <td><span class="status-badge" th:attr="data-status=${detail.gpInvoice.status.code}" th:text="${detail.gpInvoice.status.value}">Pending validation</span></td>
-                    <td th:text="${#temporals.format(detail.dateAdd, 'yyyy-MM-dd HH:mm')}">2026-01-01 00:00</td>
+                    <td th:text="${#temporals.format(detail.dateAdd, 'yyyy-MM-dd')}">2026-01-01</td>
                     <td>
                         <div class="action-buttons">
                             <!-- Administrators: validate the GP invoice here, then back to this view -->
                             <form th:if="${admin and !detail.gpInvoice.validated}"
                                   th:action="@{/gp-invoices/validate/{id}(id=${detail.gpInvoice.idGpInvoice}, paymentId=${payment.idPayment})}"
                                   method="post"
-                                  th:attr="data-confirm=|Validate GP invoice ${detail.gpId}?|">
+                                  th:attr="data-confirm=|Validate GP invoice ${detail.gpId}? The status of the payment is recalculated.|">
                                 <button type="submit" class="btn-action" title="Validate GP invoice">
                                     <i class="bi bi-check2-circle"></i>Validate
                                 </button>
@@ -358,7 +352,7 @@
                             </a>
                             <form th:action="@{/payments/view/{id}/details/{detailId}/delete(id=${payment.idPayment}, detailId=${detail.idPaymentDetails})}"
                                   method="post"
-                                  th:attr="data-confirm=|Remove GP invoice ${detail.gpId} from payment ${detail.payment.label}?|">
+                                  th:attr="data-confirm=|Delete the link to GP invoice ${detail.gpId}? Its history entries are deleted and the status of the payment is recalculated.|">
                                 <button type="submit" class="btn-action btn-delete" title="Delete GP invoice link">
                                     <i class="bi bi-trash3"></i>Delete
                                 </button>
@@ -393,12 +387,17 @@
         <div th:replace="~{fragments/pagination :: pager(${gpLinks}, ${gpPageBase}, 'gpPage', '#gp-links')}"></div>
     </section>
 
+    <!-- A blocked matching: why, and what to do (warning) -->
     <div th:if="${matching.overAllocated}" class="alert alert-warning">
-        <i class="bi bi-exclamation-triangle me-2"></i>
-        <strong>Not resolved.</strong>
-        The GP invoices exceed the invoice amount by
+        <strong>Not resolved:</strong> the GP invoices exceed the invoice amount by
         <strong th:text="${#numbers.formatDecimal(matching.excess, 1, 'COMMA', 2, 'POINT')}">0.00</strong>.
-        Adding is disabled: update or delete a GP invoice above to resolve it.
+        Update or delete a GP invoice above to resolve it; adding is disabled until then.
+    </div>
+    <div th:if="${matching.invoiceAmountMissing}" class="alert alert-warning">
+        <strong>Matching blocked:</strong>
+        <span th:text="${matching.group.linked} ? 'a payment of the group has no invoice amount yet'
+                       : 'this payment has no invoice amount yet'">this payment has no invoice amount yet</span>,
+        so the status stays NOT MATCHED. Edit the payment to enter it; GP invoices can still be linked meanwhile.
     </div>
 
     <!-- Link a GP invoice: chosen in the list, or created in the dialog (then selected in the list) -->
@@ -448,7 +447,7 @@
 
                 <div class="form-alerts" data-error hidden>
                     <div class="alert alert-danger">
-                        <i class="bi bi-exclamation-circle me-2"></i><span>Error</span>
+                        <span>Error</span>
                     </div>
                 </div>
 
@@ -533,7 +532,7 @@
                 </thead>
                 <tbody>
                 <tr th:each="history : ${histories.content}">
-                    <td th:text="${#temporals.format(history.dateAdd, 'yyyy-MM-dd HH:mm')}">2026-01-01 00:00</td>
+                    <td th:text="${#temporals.format(history.dateAdd, 'yyyy-MM-dd')}">2026-01-01</td>
                     <td><span th:replace="~{fragments/matching :: statusBadge(${history.paymentStatus})}"></span></td>
                     <td>
                         <th:block th:if="${history.paymentDetails != null}">

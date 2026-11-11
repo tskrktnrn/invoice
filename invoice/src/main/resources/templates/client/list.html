@@ -26,12 +26,7 @@
         </a>
     </div>
 
-    <div th:if="${error}" class="alert alert-danger">
-        <i class="bi bi-exclamation-circle me-2"></i><span th:text="${error}">Error</span>
-    </div>
-    <div th:if="${success}" class="alert alert-success">
-        <i class="bi bi-check-circle me-2"></i><span th:text="${success}">Done</span>
-    </div>
+    <th:block th:replace="~{fragments/messages :: flash}"></th:block>
 
     <section class="content-card">
         <div class="card-toolbar">
@@ -85,7 +80,7 @@
         <div th:replace="~{fragments/filter :: summary(${page}, ${activeFilters}, '/clients')}"></div>
 
         <div class="table-responsive">
-            <table class="table">
+            <table class="table" data-sortable>
                 <thead>
                 <tr>
                     <th>Client</th>
@@ -121,7 +116,7 @@
                             </a>
                             <form th:action="@{/clients/delete/{id}(id=${client.idClient})}"
                                   method="post"
-                                  th:attr="data-confirm=|Delete client ${client.name}?|">
+                                  th:attr="data-confirm=|Delete client ${client.name}? It cannot be undone.|">
                                 <button type="submit" class="btn-action btn-delete" title="Delete client">
                                     <i class="bi bi-trash3"></i>Delete
                                 </button>

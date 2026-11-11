@@ -17,24 +17,24 @@ public class UserFormDto {
 
     private Integer idUser;
 
-    @NotBlank(message = "Name is required")
-    @Size(max = 150, message = "150 characters maximum")
+    @NotBlank(message = "Name is required.")
+    @Size(max = 150, message = "Name cannot exceed 150 characters.")
     private String name;
 
-    @NotBlank(message = "Email is required")
-    @Email(message = "Email invalid")
-    @Size(max = 255, message = "255 characters maximum")
+    @NotBlank(message = "Email is required.")
+    @Email(message = "Email must be a valid address, like name@company.com.")
+    @Size(max = 255, message = "Email cannot exceed 255 characters.")
     private String email;
 
-    @NotNull(message = "Role is required")
+    @NotNull(message = "Role is required.")
     private Integer roleId;
 
     /** Active (default) or Inactive. Only an active user can log in. */
-    @NotNull(message = "Status is required")
+    @NotNull(message = "Status is required.")
     private Integer statusId;
 
     /** Saved in the history of the user together with a change of status. */
-    @Size(max = 1000, message = "1000 characters maximum")
+    @Size(max = 1000, message = "Note cannot exceed 1000 characters.")
     private String note;
 
     /** Registration only. Checked by AppUserService.checkNewPassword (8 to 72 characters, typed twice). */

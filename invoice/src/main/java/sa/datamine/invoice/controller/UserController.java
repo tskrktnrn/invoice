@@ -2,7 +2,6 @@ package sa.datamine.invoice.controller;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import jakarta.validation.Valid;
@@ -24,7 +23,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 import sa.datamine.invoice.dto.ActiveFilterDto;
 import sa.datamine.invoice.dto.UserFormDto;
 import sa.datamine.invoice.entity.AppUser;
-import sa.datamine.invoice.exception.EmailAlreadyUsedException;
+import sa.datamine.invoice.exception.BusinessException;
+import sa.datamine.invoice.exception.FieldException;
 import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.AppUserService;
 
@@ -104,14 +104,8 @@ public class UserController {
     public String editForm(@PathVariable Integer id,
                            @RequestParam(defaultValue = "0") int historyPage,
                            @AuthenticationPrincipal CustomUserDetails principal,
-                           Model model,
-                           RedirectAttributes redirectAttributes) {
-        try {
-            return formView(appUserService.findForm(id), principal, model, historyPage);
-        } catch (NoSuchElementException e) {
-            redirectAttributes.addFlashAttribute("error", e.getMessage());
-            return "redirect:/users";
-        }
+                           Model model) {
+        return formView(appUserService.findForm(id), principal, model, historyPage);
     }
 
     @PostMapping("/save")
@@ -126,19 +120,13 @@ public class UserController {
         }
         try {
             appUserService.save(form, principal.getId());
-        } catch (EmailAlreadyUsedException e) {
-            result.rejectValue("email", "duplicate", e.getMessage());
-            return formView(form, principal, model, 0);
-        } catch (NoSuchElementException e) {
-            redirectAttributes.addFlashAttribute("error", e.getMessage());
-            return "redirect:/users";
-        } catch (IllegalArgumentException e) {
-            // "own role" and "unknown role" belong to the role field, the others to the status field.
-            result.rejectValue(e.getMessage().contains("status") ? "statusId" : "roleId", "invalid", e.getMessage());
+        } catch (FieldException exception) {
+            // Email already used, own role or status, role or status not found: shown under its field.
+            result.rejectValue(exception.getField(), "invalid", exception.getMessage());
             return formView(form, principal, model, 0);
         }
-        redirectAttributes.addFlashAttribute("success",
-                "User " + (form.isCreation() ? "created" : "updated"));
+        Flash.success(redirectAttributes,
+                "User " + form.getName().trim() + (form.isCreation() ? " created." : " updated."));
         return "redirect:/users";
     }
 
@@ -147,7 +135,7 @@ public class UserController {
         if (form.isCreation()) {
             try {
                 AppUserService.checkNewPassword(form.getPassword(), form.getConfirmPassword());
-            } catch (IllegalArgumentException exception) {
+            } catch (BusinessException exception) {
                 result.rejectValue("password", "invalid", exception.getMessage());
             }
         }
@@ -160,10 +148,10 @@ public class UserController {
                                RedirectAttributes redirectAttributes) {
         try {
             AppUser user = appUserService.switchStatus(id, principal.getId());
-            redirectAttributes.addFlashAttribute("success",
-                    "User " + user.getName() + " is now " + user.getUserStatus().getValue().toLowerCase());
-        } catch (IllegalArgumentException exception) {
-            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+            Flash.success(redirectAttributes,
+                    "User " + user.getName() + " is now " + user.getUserStatus().getValue().toLowerCase() + ".");
+        } catch (BusinessException exception) {
+            Flash.error(redirectAttributes, exception.getMessage());
         }
         return "redirect:/users";
     }

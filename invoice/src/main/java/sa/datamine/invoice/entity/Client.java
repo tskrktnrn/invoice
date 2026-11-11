@@ -31,7 +31,7 @@ public class Client {
     @Column(name = "billing_address", length = 500)
     private String billingAddress;
 
-    /** Client ID in the internal system (CID001...): optional, entered later. */
+    /** Client ID in the internal system (CID001...): optional, entered later; unique when given. */
     @Column(name = "account_number", length = 100)
     private String accountNumber;
 

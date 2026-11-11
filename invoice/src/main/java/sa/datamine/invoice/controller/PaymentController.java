@@ -36,8 +36,8 @@ import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.ActiveFilterDto;
 import sa.datamine.invoice.dto.PaymentDetailsFormDto;
-import sa.datamine.invoice.dto.PaymentGroupDto;
 import sa.datamine.invoice.dto.PaymentFormDto;
+import sa.datamine.invoice.dto.PaymentGroupDto;
 import sa.datamine.invoice.dto.PaymentImportDto;
 import sa.datamine.invoice.dto.PaymentMatchingDto;
 import sa.datamine.invoice.entity.Client;
@@ -45,15 +45,16 @@ import sa.datamine.invoice.entity.Country;
 import sa.datamine.invoice.entity.Currency;
 import sa.datamine.invoice.entity.Payment;
 import sa.datamine.invoice.entity.PaymentStatus;
+import sa.datamine.invoice.exception.BusinessException;
 import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.AuditService;
 import sa.datamine.invoice.service.AuditSnapshot;
 import sa.datamine.invoice.service.ClientService;
 import sa.datamine.invoice.service.CurrencyService;
 import sa.datamine.invoice.service.GpInvoiceService;
+import sa.datamine.invoice.service.PaymentCsvImportService;
 import sa.datamine.invoice.service.PaymentMatchingService;
 import sa.datamine.invoice.service.PaymentService;
-import sa.datamine.invoice.service.PaymentCsvImportService;
 
 /** Payment list (with filters), form, view page, attachments and deletion. Every change is written to the audit log. */
 @Controller
@@ -269,13 +270,12 @@ public class PaymentController {
             auditService.record(creating ? "CREATE" : "UPDATE", "Payment", saved.getIdPayment(),
                     creating ? "Payment created" : "Payment updated",
                     before, AuditSnapshot.payment(saved), "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success",
-                    "Payment " + saved.getLabel() + (creating ? " created" : " updated"));
+            Flash.success(redirectAttributes, "Payment " + saved.getLabel() + (creating ? " created." : " updated."));
             return "redirect:/payments";
-        } catch (IllegalArgumentException exception) {
+        } catch (BusinessException exception) {
             // Back to the form with what was typed (the attachment is chosen again) and the reason.
             model.addAttribute("payment", payment);
-            model.addAttribute("error", exception.getMessage());
+            Flash.error(model, exception.getMessage());
             loadReferences(model);
             return "payment/form";
         }
@@ -304,7 +304,7 @@ public class PaymentController {
         } catch (IOException | RuntimeException exception) {
             session.removeAttribute(IMPORT_FILE);
             session.removeAttribute(IMPORT_NAME);
-            model.addAttribute("error", importError(exception));
+            Flash.error(model, importError(exception));
         }
         return "payment/import";
     }
@@ -322,7 +322,8 @@ public class PaymentController {
         boolean chosen = file != null && !file.isEmpty();
         String name = chosen ? file.getOriginalFilename() : (String) session.getAttribute(IMPORT_NAME);
         if (!chosen && name == null) {
-            redirectAttributes.addFlashAttribute("error", "Choose a CSV or Excel file to import");
+            Flash.error(redirectAttributes,
+                    "The import cannot start: no file is chosen. Choose a CSV or Excel file first.");
             return "redirect:/payments/import";
         }
         try {
@@ -332,14 +333,14 @@ public class PaymentController {
             session.removeAttribute(IMPORT_NAME);
             auditService.record("IMPORT", "Payment", null, "Payments imported", null, importSummary(result),
                     "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success", "Import done: " + count(result.getRowsRead(), "row")
+            Flash.success(redirectAttributes, "Import done: " + count(result.getRowsRead(), "row")
                     + " read, " + count(result.getImported(), "payment") + " imported, "
-                    + count(result.getIgnored(), "row") + " ignored");
+                    + count(result.getIgnored(), "row") + " ignored.");
             return "redirect:/payments";
         } catch (IOException | RuntimeException exception) {
             auditService.record("IMPORT", "Payment", null, "Payment import failed", null,
                     Map.of("file", String.valueOf(name)), "FAILURE", Map.of("error", importError(exception)));
-            redirectAttributes.addFlashAttribute("error", importError(exception));
+            Flash.error(redirectAttributes, importError(exception));
             return "redirect:/payments/import";
         }
     }
@@ -359,11 +360,10 @@ public class PaymentController {
     }
 
     /** Message of a file that cannot be read (a message of the service, or the reason given by the reader). */
+    /** The reason of a refused import; a file that cannot be read gets this message, never a technical one. */
     private static String importError(Exception exception) {
-        String message = exception.getMessage();
-        return exception instanceof IOException || message == null || message.isBlank()
-                ? "The file cannot be read: check that it is a valid CSV or Excel file"
-                : message;
+        return exception instanceof BusinessException ? exception.getMessage()
+                : "The file cannot be imported: it cannot be read. Check that it is a valid CSV or Excel file.";
     }
 
     /** POST (with the CSRF token), not GET: deleting a payment is not a link that can be followed by accident. */
@@ -375,9 +375,9 @@ public class PaymentController {
         try {
             paymentService.delete(id);
             auditService.record("DELETE", "Payment", id, "Payment deleted", before, null, "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success", "Payment " + label + " deleted");
-        } catch (IllegalArgumentException exception) {
-            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+            Flash.success(redirectAttributes, "Payment " + label + " deleted.");
+        } catch (BusinessException exception) {
+            Flash.error(redirectAttributes, exception.getMessage());
         }
         return "redirect:/payments";
     }

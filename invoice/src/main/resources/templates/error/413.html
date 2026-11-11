@@ -5,14 +5,9 @@
 <nav th:replace="~{fragments/navbar :: nav}"></nav>
 
 <main class="page-container narrow">
-    <section class="content-card">
-        <div class="empty-state">
-            <div class="empty-icon"><i class="bi bi-file-earmark-x"></i></div>
-            <h3>File too large</h3>
-            <p>The attachment is larger than the 20 MB limit. Choose a smaller file and try again.</p>
-            <a class="btn btn-new" th:href="@{/payments}">Back to the payments</a>
-        </div>
-    </section>
+    <section th:replace="~{fragments/messages :: errorPage('bi-file-earmark-x', 'File too large',
+             'The file cannot be sent: it is larger than the 20 MB limit. Choose a smaller file and try again.',
+             '/payments', 'Back to the payments')}"></section>
 </main>
 </body>
 </html>
