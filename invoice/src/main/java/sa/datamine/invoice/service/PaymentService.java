@@ -7,11 +7,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -23,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import lombok.RequiredArgsConstructor;
+import sa.datamine.invoice.dto.PaymentGroupDto;
 import sa.datamine.invoice.dto.PaymentFormDto;
 import sa.datamine.invoice.entity.Payment;
 import sa.datamine.invoice.entity.PaymentAttachments;
@@ -60,20 +59,27 @@ public class PaymentService {
         return paymentRepository.findAll();
     }
 
-    /** One page of the payment list, filtered by the selected clients and countries (empty = all). */
+    /**
+     * One page of the payment list, filtered by the selected clients and countries (empty = all). A row is a payment
+     * alone, or the payments linked together: shown when one of them matches the filters, with all of them.
+     */
     @Transactional(readOnly = true)
-    public Page<Payment> search(List<Integer> clientIds, List<Integer> countryIds,
-                                    String statusCode,
-                                    LocalDateTime dateFrom, LocalDateTime dateTo, int page) {
+    public Page<PaymentGroupDto> search(List<Integer> clientIds, List<Integer> countryIds,
+                                        String statusCode,
+                                        LocalDateTime dateFrom, LocalDateTime dateTo, int page) {
         boolean filterClients = clientIds != null && !clientIds.isEmpty();
         boolean filterCountries = countryIds != null && !countryIds.isEmpty();
         List<Integer> clients = filterClients ? clientIds : List.of(-1);
         List<Integer> countries = filterCountries ? countryIds : List.of(-1);
         String status = statusCode == null || statusCode.isBlank() ? null : statusCode;
 
-        return PageSupport.query(page, LIST_PAGE_SIZE, pageable -> paymentRepository.search(
+        Page<Integer> keys = PageSupport.query(page, LIST_PAGE_SIZE, pageable -> paymentRepository.searchRowKeys(
                 filterClients, clients, filterCountries, countries,
                 status, dateFrom, dateTo, pageable));
+        Map<Integer, List<Payment>> rows = keys.isEmpty() ? Map.of()
+                : paymentRepository.findByRowKeys(keys.getContent()).stream().collect(Collectors.groupingBy(
+                        payment -> payment.getIdLink() == null ? payment.getIdPayment() : -payment.getIdLink()));
+        return keys.map(key -> new PaymentGroupDto(key < 0 ? -key : null, rows.get(key)));
     }
 
     public List<PaymentStatus> findStatuses() {
@@ -93,10 +99,6 @@ public class PaymentService {
         }
         return historyRepository.findLatestByPaymentIds(ids(payments)).stream()
                 .collect(Collectors.toMap(history -> history.getPayment().getIdPayment(), Function.identity()));
-    }
-
-    public List<PaymentAttachments> findAttachments(Integer idPayment) {
-        return attachmentsRepository.findByPayment_IdPaymentOrderByDateAddDesc(idPayment);
     }
 
     /** Attachments of each payment of a list page, newest first, in one query. */
@@ -168,6 +170,11 @@ public class PaymentService {
         payment.setReceivedAmount(form.getReceivedAmount());
         payment.setWhtAmount(form.getWhtAmount());
         payment.setDatePayment(form.getDatePayment());
+        if (payment.getIdLink() != null) {
+            // The payments linked together share their client.
+            paymentRepository.findByIdLinkOrderByDatePaymentAscIdPaymentAsc(payment.getIdLink())
+                    .forEach(linked -> linked.setClient(payment.getClient()));
+        }
 
         Payment savedPayment = paymentRepository.save(payment);
         Path storedPath = null;
@@ -223,19 +230,16 @@ public class PaymentService {
         return target;
     }
 
-    public void delete(Integer id, Integer userId) {
-        Set<Integer> linked = new HashSet<>(matchingService.loadGroup(id).getPaymentIds());
-        linked.remove(id);
-
+    /** A payment linked to others is not deleted: it is unlinked first, in its view. */
+    public void delete(Integer id) {
+        Payment payment = findById(id);
+        if (payment.getIdLink() != null) {
+            throw new IllegalArgumentException("Payment " + payment.getLabel()
+                    + " is linked to other payments: unlink it in its view before deleting it.");
+        }
         historyRepository.deleteByPayment_IdPayment(id);
         attachmentsRepository.deleteByPayment_IdPayment(id);
         detailsRepository.deleteByPayment_IdPayment(id);
-        paymentRepository.deleteById(id);
-        paymentRepository.flush();
-
-        // Payments that were matched with the deleted one get their status recalculated.
-        if (!linked.isEmpty()) {
-            matchingService.recordHistory(linked, null, null, false, null, userId);
-        }
+        paymentRepository.delete(payment);
     }
 }

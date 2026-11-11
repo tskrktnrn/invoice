@@ -16,9 +16,6 @@ public interface PaymentDetailsRepository extends JpaRepository<PaymentDetails, 
     @EntityGraph(attributePaths = {"payment", "gpInvoice", "gpInvoice.currency", "gpInvoice.status"})
     List<PaymentDetails> findByPayment_IdPaymentIn(Collection<Integer> idPayments);
 
-    @EntityGraph(attributePaths = {"payment", "gpInvoice", "gpInvoice.currency", "gpInvoice.status"})
-    List<PaymentDetails> findByGpInvoice_ReferenceIn(Collection<String> references);
-
     /** The link (and its payment) of a GP invoice, if it is assigned: a GP invoice belongs to one payment. */
     @EntityGraph(attributePaths = {"payment", "payment.client"})
     Optional<PaymentDetails> findFirstByGpInvoice_IdGpInvoice(Integer idGpInvoice);

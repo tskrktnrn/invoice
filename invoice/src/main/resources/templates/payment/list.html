@@ -134,6 +134,14 @@
                         <a class="reset-button" th:href="@{/payments}">
                             Reset
                         </a>
+                        <!-- Linking: a check box appears on every row; "Link (N)" opens the confirmation -->
+                        <button type="button" class="reset-button" data-link-start>
+                            <i class="bi bi-link-45deg me-1"></i>Link payments
+                        </button>
+                        <button type="button" class="filter-button" data-link-open hidden disabled>
+                            <i class="bi bi-link-45deg me-1"></i>Link (<span data-link-count>0</span>)
+                        </button>
+                        <button type="button" class="reset-button" data-link-cancel hidden>Cancel</button>
                     </div>
                 </div>
             </form>
@@ -141,13 +149,14 @@
             <!-- Result count and active filters: click a chip to remove that filter -->
             <div th:replace="~{fragments/filter :: summary(${page}, ${activeFilters}, '/payments')}"></div>
 
-            <!-- Table -->
+            <!-- Table: a row is a payment alone, or payments linked together (their row unfolds them) -->
             <div class="table-responsive">
 
-                <table class="table" id="paymentsTable">
+                <table class="table" data-link-table th:attr="data-preview-url=@{/payments/link/preview}">
 
                     <thead>
                     <tr>
+                        <th class="select-cell"><span class="visually-hidden">Link</span></th>
                         <th>Description</th>
                         <th>Payment Date</th>
                         <th>Client</th>
@@ -163,26 +172,99 @@
 
                     <tbody>
 
-                    <!-- A click on the row opens the payment (links and buttons of the row keep their own action) -->
-                    <tr th:each="s : ${payments}"
+                    <th:block th:each="row : ${rows}" th:with="carrier=${row.carrier}">
+
+                    <!-- Linked payments: first date, client, totals and status of the group; a click unfolds its payments -->
+                    <tr th:if="${row.linked}" class="group-row" th:attr="data-group-toggle=${row.idLink}"
+                        title="Show the linked payments">
+                        <td class="select-cell">
+                            <input type="checkbox" class="form-check-input" th:value="${carrier.idPayment}"
+                                   aria-label="Choose these linked payments">
+                        </td>
+                        <td>
+                            <i class="bi bi-chevron-right group-chevron"></i>
+                            <span class="client-name" th:text="|${#lists.size(row.payments)} linked payments|">3 linked payments</span>
+                        </td>
+                        <td th:text="${#temporals.format(row.datePayment, 'yyyy-MM-dd')}">2026-01-01</td>
+                        <td>
+                            <span th:if="${row.client != null}" class="client-name"
+                                  th:title="${row.client.accountNumber}" th:text="${row.client.name}">ACC-1001</span>
+                            <span th:unless="${row.client != null}" class="no-description">Not assigned</span>
+                        </td>
+                        <td th:text="${row.client != null ? row.client.country.name : 'Not provided'}">Country</td>
+                        <td class="num">
+                            <div class="money" th:if="${row.receivedTotal != null}">
+                                <span class="amount" th:text="${row.receivedTotal}">1000.00</span>
+                                <span th:if="${row.receivedCurrency != null}" class="currency-badge" th:text="${row.receivedCurrency}">USD</span>
+                            </div>
+                            <span th:if="${row.receivedTotal == null}" class="no-description">None</span>
+                        </td>
+                        <td class="num">
+                            <div class="money" th:if="${row.invoiceTotal != null}">
+                                <span class="amount" th:text="${row.invoiceTotal}">1000.00</span>
+                                <span th:if="${row.invoiceCurrency != null}" class="currency-badge" th:text="${row.invoiceCurrency}">USD</span>
+                            </div>
+                            <span th:if="${row.invoiceTotal == null}" class="no-description">None</span>
+                        </td>
+                        <td class="num">
+                            <div class="money" th:if="${row.whtTotal != null}">
+                                <span class="amount" th:text="${row.whtTotal}">1000.00</span>
+                                <span th:if="${row.invoiceCurrency != null}" class="currency-badge" th:text="${row.invoiceCurrency}">USD</span>
+                            </div>
+                            <span th:if="${row.whtTotal == null}" class="no-description">None</span>
+                        </td>
+                        <td>
+                            <span class="status-badge"
+                                  th:text="${latestHistoryByPayment[carrier.idPayment] != null
+                                          ? latestHistoryByPayment[carrier.idPayment].paymentStatus.value : 'Not matched'}">
+                                Not matched
+                            </span>
+                        </td>
+                        <td>
+                            <div class="attachment-list">
+                                <th:block th:each="linked : ${row.payments}">
+                                    <a th:each="attachment : ${attachmentsByPayment[linked.idPayment]}"
+                                       class="attachment-link" target="_blank" rel="noopener"
+                                       th:href="@{/payments/attachments/{id}(id=${attachment.idPaymentAttachments})}"
+                                       th:title="${attachment.name}">
+                                        <i class="bi bi-paperclip me-1"></i><span th:text="${attachment.name}">invoice.pdf</span>
+                                    </a>
+                                </th:block>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="action-buttons">
+                                <a th:href="@{/payments/view/{id}(id=${carrier.idPayment})}"
+                                   class="btn-action btn-view" title="View the linked payments">
+                                    <i class="bi bi-eye"></i>View
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <!-- A payment alone, or a payment of the group above (hidden until the group is unfolded).
+                         A click on the row opens the payment (links and buttons of the row keep their own action). -->
+                    <tr th:each="s : ${row.payments}"
                         th:data-href="@{/payments/view/{id}(id=${s.idPayment})}"
+                        th:classappend="${row.linked} ? 'group-child'"
+                        th:attr="data-group-child=${row.linked ? row.idLink : null}"
+                        th:hidden="${row.linked}"
                         title="View payment">
+
+                        <td class="select-cell">
+                            <input th:unless="${row.linked}" type="checkbox" class="form-check-input"
+                                   th:value="${s.idPayment}" aria-label="Choose this payment">
+                        </td>
 
                         <!-- Description -->
                         <td class="description-cell">
-                            <span th:if="${s.description != null
-                                          and !#strings.isEmpty(s.description)}"
+                            <span th:if="${s.description != null}"
                                   class="description-text"
                                   th:text="${#strings.abbreviate(s.description, 40)}"
                                   th:title="${s.description}">
                                 Payment description
                             </span>
-
-                            <span th:if="${s.description == null
-                                          or #strings.isEmpty(s.description)}"
-                                  class="no-description">
-                                No description
-                            </span>
+                            <span th:if="${s.description == null}" class="no-description">No description</span>
                         </td>
 
                         <!-- Payment date -->
@@ -195,15 +277,11 @@
                                   th:title="${s.client.accountNumber}"
                                   th:text="${s.client.name}">ACC-1001</span>
                             <!-- An imported payment has no client until one is selected -->
-                            <span th:unless="${s.client != null}" class="client-name">
-                                Not assigned
-                            </span>
+                            <span th:unless="${s.client != null}" class="no-description">Not assigned</span>
                         </td>
 
                         <!-- Client country: plain text -->
-                        <td th:text="${s.client != null and s.client.country != null ? s.client.country.name : 'Not provided'}">
-                            Country
-                        </td>
+                        <td th:text="${s.client != null ? s.client.country.name : 'Not provided'}">Country</td>
 
                         <!-- Received amount -->
                         <td class="num">
@@ -217,8 +295,7 @@
                         <td class="num">
                             <div class="money" th:if="${s.invoiceAmount != null}">
                                 <span class="amount" th:text="${s.invoiceAmount}">1000.00</span>
-                                <span th:if="${s.invoiceCurrency != null}" class="currency-badge"
-                                      th:text="${s.invoiceCurrency.code}">USD</span>
+                                <span th:if="${s.invoiceCurrency != null}" class="currency-badge" th:text="${s.invoiceCurrency.code}">USD</span>
                             </div>
                             <span th:if="${s.invoiceAmount == null}" class="no-description">None</span>
                         </td>
@@ -227,15 +304,13 @@
                         <td class="num">
                             <div class="money" th:if="${s.whtAmount != null}">
                                 <span class="amount" th:text="${s.whtAmount}">1000.00</span>
-                                <span th:if="${s.invoiceCurrency != null}" class="currency-badge"
-                                      th:text="${s.invoiceCurrency.code}">USD</span>
+                                <span th:if="${s.invoiceCurrency != null}" class="currency-badge" th:text="${s.invoiceCurrency.code}">USD</span>
                             </div>
                             <span th:if="${s.whtAmount == null}" class="no-description">None</span>
                         </td>
 
-                        <!-- Status -->
+                        <!-- Status (no history yet: payment imported before its status was written) -->
                         <td>
-                            <!-- No history yet (payment imported before its status was written): NOT MATCHED -->
                             <span class="status-badge"
                                   th:text="${latestHistoryByPayment[s.idPayment] != null
                                           ? latestHistoryByPayment[s.idPayment].paymentStatus.value : 'Not matched'}">
@@ -243,73 +318,49 @@
                             </span>
                         </td>
 
-                    <!-- Attachments -->
+                        <!-- Attachments -->
                         <td>
-                            <div class="attachment-list"
-                                 th:if="${attachmentsByPayment[s.idPayment] != null
-                                          and !#lists.isEmpty(attachmentsByPayment[s.idPayment])}">
+                            <div class="attachment-list" th:if="${attachmentsByPayment[s.idPayment] != null}">
                                 <a th:each="attachment : ${attachmentsByPayment[s.idPayment]}"
-                                   class="attachment-link"
-                                   target="_blank"
-                                   rel="noopener"
+                                   class="attachment-link" target="_blank" rel="noopener"
                                    th:href="@{/payments/attachments/{id}(id=${attachment.idPaymentAttachments})}"
                                    th:title="${attachment.name}">
-                                    <i class="bi bi-paperclip me-1"></i>
-                                    <span th:text="${attachment.name}">invoice.pdf</span>
+                                    <i class="bi bi-paperclip me-1"></i><span th:text="${attachment.name}">invoice.pdf</span>
                                 </a>
                             </div>
-                            <span th:if="${attachmentsByPayment[s.idPayment] == null
-                                          or #lists.isEmpty(attachmentsByPayment[s.idPayment])}"
-                                  class="no-description">
-                                None
-                            </span>
+                            <span th:if="${attachmentsByPayment[s.idPayment] == null}" class="no-description">None</span>
                         </td>
 
-                        <!-- Actions -->
+                        <!-- Actions: a linked payment is unlinked in its view before it can be deleted -->
                         <td>
                             <div class="action-buttons">
-
                                 <a th:href="@{/payments/edit/{id}(id=${s.idPayment})}"
-                                   class="btn-action btn-edit"
-                                   title="Edit payment">
-                                    <i class="bi bi-pencil-square"></i>
-                                    Edit
+                                   class="btn-action btn-edit" title="Edit payment">
+                                    <i class="bi bi-pencil-square"></i>Edit
                                 </a>
-
-                                <form th:action="@{/payments/delete/{id}(id=${s.idPayment})}"
+                                <form th:unless="${row.linked}"
+                                      th:action="@{/payments/delete/{id}(id=${s.idPayment})}"
                                       method="post"
                                       th:attr="data-confirm=|Delete payment ${s.label}? Its GP invoices, history and attachments are deleted too.|">
                                     <button type="submit" class="btn-action btn-delete" title="Delete payment">
-                                        <i class="bi bi-trash3"></i>
-                                        Delete
+                                        <i class="bi bi-trash3"></i>Delete
                                     </button>
                                 </form>
-
                             </div>
                         </td>
-
                     </tr>
 
+                    </th:block>
+
                     <!-- Empty list -->
-                    <tr th:if="${#lists.isEmpty(payments)}">
-                        <td colspan="10" class="empty-state">
-
-                            <div class="empty-icon">
-                                <i class="bi bi-receipt"></i>
-                            </div>
-
+                    <tr th:if="${#lists.isEmpty(rows)}">
+                        <td colspan="11" class="empty-state">
+                            <div class="empty-icon"><i class="bi bi-receipt"></i></div>
                             <h3>No payments yet</h3>
-
-                            <p>
-                                Create the first payment.
-                            </p>
-
-                            <a th:href="@{/payments/new}"
-                               class="btn btn-new">
-                                <i class="bi bi-plus-lg me-2"></i>
-                                New payment
+                            <p>Create the first payment.</p>
+                            <a th:href="@{/payments/new}" class="btn btn-new">
+                                <i class="bi bi-plus-lg me-2"></i>New payment
                             </a>
-
                         </td>
                     </tr>
 
@@ -323,6 +374,26 @@
             <div th:replace="~{fragments/pagination :: pager(${page}, ${pageBase}, 'page', '')}"></div>
 
         </section>
+
+        <!-- Linking: the group the chosen payments will make, and what changes; nothing is saved before Confirm -->
+        <dialog id="link-dialog" class="dialog">
+            <form th:action="@{/payments/link}" method="post" data-link-form>
+                <div class="form-header">
+                    <div class="header-icon"><i class="bi bi-link-45deg"></i></div>
+                    <h1>Link payments</h1>
+                    <p>Check what linking changes, then confirm.</p>
+                </div>
+                <div class="form-body" data-link-preview></div>
+                <div class="form-footer">
+                    <button type="button" class="btn btn-light" data-dialog-close>
+                        <i class="bi bi-x-circle me-2"></i>Cancel
+                    </button>
+                    <button type="submit" class="btn btn-primary" data-link-submit>
+                        <i class="bi bi-link-45deg me-2"></i>Confirm link
+                    </button>
+                </div>
+            </form>
+        </dialog>
 
         <p class="text-center text-secondary small mt-4">
             Invoice Manager &copy; 2026

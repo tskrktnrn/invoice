@@ -16,7 +16,6 @@ import sa.datamine.invoice.exception.GpAlreadyUsedException;
 import sa.datamine.invoice.repository.GpInvoiceRepository;
 import sa.datamine.invoice.repository.PaymentDetailsRepository;
 import sa.datamine.invoice.repository.PaymentHistoryRepository;
-import sa.datamine.invoice.repository.PaymentRepository;
 
 /**
  * CRUD on payment_details: the GP invoices of a payment.
@@ -33,7 +32,6 @@ import sa.datamine.invoice.repository.PaymentRepository;
 public class PaymentDetailsService {
 
     private final PaymentMatchingService matchingService;
-    private final PaymentRepository paymentRepository;
     private final PaymentDetailsRepository detailsRepository;
     private final PaymentHistoryRepository historyRepository;
     private final GpInvoiceRepository gpInvoiceRepository;
@@ -56,10 +54,11 @@ public class PaymentDetailsService {
 
         PaymentMatchingDto group = matchingService.loadGroup(idPayment);
         checkCanAddGp(group);
-        checkGpInvoiceIsFree(idPayment, gpInvoice);
+        checkGpInvoiceIsFree(group, gpInvoice);
 
+        // Linked payments: the GP invoice links of the group are carried by its oldest payment.
         PaymentDetails detail = new PaymentDetails();
-        detail.setPayment(paymentRepository.getReferenceById(idPayment));
+        detail.setPayment(group.getGroup().getCarrier());
         detail.setGpInvoice(gpInvoice);
         detailsRepository.save(detail);
 
@@ -73,7 +72,7 @@ public class PaymentDetailsService {
         PaymentDetails detail = findDetail(group, idDetail);
         GpInvoice gpInvoice = findGpInvoice(form.getGpInvoiceId());
         if (!gpInvoice.getIdGpInvoice().equals(detail.getGpInvoice().getIdGpInvoice())) {
-            checkGpInvoiceIsFree(idPayment, gpInvoice);
+            checkGpInvoiceIsFree(group, gpInvoice);
             detail.setGpInvoice(gpInvoice);
         }
 
@@ -120,10 +119,10 @@ public class PaymentDetailsService {
     }
 
     /** A GP invoice belongs to one payment only. */
-    private void checkGpInvoiceIsFree(Integer idPayment, GpInvoice gpInvoice) {
+    private void checkGpInvoiceIsFree(PaymentMatchingDto group, GpInvoice gpInvoice) {
         detailsRepository.findFirstByGpInvoice_IdGpInvoice(gpInvoice.getIdGpInvoice()).ifPresent(existing -> {
             Payment owner = existing.getPayment();
-            if (owner.getIdPayment().equals(idPayment)) {
+            if (group.getPaymentIds().contains(owner.getIdPayment())) {
                 throw new IllegalArgumentException("GP invoice " + existing.getGpId()
                         + " is already linked to this payment. Use Edit in the GP invoice links to change it.");
             }

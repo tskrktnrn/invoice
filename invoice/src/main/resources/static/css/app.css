@@ -609,17 +609,51 @@ a:hover {
     --bs-table-bg-state: var(--surface-alt);
 }
 
-/* A row that opens a page (payment list): stronger hover and a mark on the left. */
-.table > tbody > tr[data-href] {
+/* A row that opens a page or unfolds a group (payment list): stronger hover and a mark on the left. */
+.table > tbody > tr[data-href],
+.table > tbody > tr.group-row {
     cursor: pointer;
 }
 
-.table > tbody > tr[data-href]:hover > * {
+.table > tbody > tr[data-href]:hover > *,
+.table > tbody > tr.group-row:hover > * {
     --bs-table-bg-state: var(--accent-tint);
 }
 
-.table > tbody > tr[data-href]:hover > :first-child {
+.table > tbody > tr[data-href]:hover > :first-child,
+.table > tbody > tr.group-row:hover > :first-child {
     box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 9999px var(--bs-table-bg-state);
+}
+
+/* Payment list, linked payments: the mother row unfolds its payments, shown in retreat under it. */
+.group-chevron {
+    display: inline-block;
+    margin-right: 6px;
+    color: var(--muted);
+    transition: transform 0.15s;
+}
+
+.group-row.is-open .group-chevron {
+    transform: rotate(90deg);
+}
+
+.table > tbody > tr.group-child > td:nth-child(2) {
+    padding-left: 40px;
+}
+
+/* Payment list, linking: the check box column appears and the row actions wait (Filter and the pages still work). */
+.select-cell {
+    display: none;
+    width: 36px;
+}
+
+.is-linking .select-cell {
+    display: table-cell;
+}
+
+.is-linking .action-buttons {
+    opacity: 0.45;
+    pointer-events: none;
 }
 
 .table-footer {
@@ -933,6 +967,19 @@ textarea.form-control {
 
 .panel-body {
     padding: 16px var(--pad-x);
+}
+
+/* A key / value list inside a panel or a dialog: their body already has the side padding. */
+.panel-body .kv,
+.form-body .kv {
+    padding: 0 0 12px;
+}
+
+/* Linking dialog: what linking changes. */
+.link-consequences {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 0.88rem;
 }
 
 /* ---------- Login ---------- */

@@ -13,7 +13,7 @@ import sa.datamine.invoice.entity.PaymentDetails;
 import sa.datamine.invoice.entity.PaymentStatus;
 
 /**
- * Matching group: every payment and GP invoice connected through payment_details.
+ * Matching group: a payment alone, or the payments linked together, with the GP invoice links they carry.
  * Opening any payment of the group shows the same group, and the status is shared by all of them.
  */
 @Getter
@@ -24,7 +24,7 @@ public class PaymentMatchingDto {
 
     private final List<PaymentDetails> details;
 
-    /** One amount per distinct GP id: a GP invoice is counted once even when linked to several payments. */
+    /** One amount per GP invoice (by GP ID), in the order of the links. */
     private final Map<String, BigDecimal> gpAmounts;
 
     private final BigDecimal receivedTotal;
@@ -32,6 +32,11 @@ public class PaymentMatchingDto {
     private final BigDecimal gpTotal;
 
     private final PaymentStatus status;
+
+    /** The payments as a group: first date, client, totals, and the payment that carries the GP invoice links. */
+    public PaymentGroupDto getGroup() {
+        return new PaymentGroupDto(payments.get(0).getIdLink(), payments);
+    }
 
     public Set<Integer> getPaymentIds() {
         return payments.stream()

@@ -1,11 +1,8 @@
 package sa.datamine.invoice.service;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -29,8 +26,9 @@ import sa.datamine.invoice.repository.PaymentRepository;
 import sa.datamine.invoice.repository.PaymentStatusRepository;
 
 /**
- * Computes matching groups (bank payments <-> GP invoices, many-to-many) and their status,
- * and writes the payment history. The status is always recalculated, never edited by hand.
+ * Computes the matching group of a payment and its status, and writes the payment history.
+ * A group is a payment alone, or the payments linked together (same id_link); its GP invoice links are carried by
+ * its oldest payment. Every payment of a group shares the status of the group, always recalculated, never edited.
  */
 @Service
 @RequiredArgsConstructor
@@ -55,46 +53,31 @@ public class PaymentMatchingService {
     private final PaymentStatusRepository statusRepository;
     private final AppUserRepository appUserRepository;
 
-    /** Follows payment -> GP id -> payment links until no new detail is found. */
+    /** The payment and the payments linked with it, with the GP invoice links of the group. */
     public PaymentMatchingDto loadGroup(Integer idPayment) {
-        Set<Integer> paymentIds = new HashSet<>(List.of(idPayment));
-        Set<String> gpIds = new HashSet<>();
-        Map<Integer, PaymentDetails> details = new LinkedHashMap<>();
-
-        boolean grown = true;
-        while (grown) {
-            grown = false;
-            List<PaymentDetails> found = new ArrayList<>(
-                    detailsRepository.findByPayment_IdPaymentIn(paymentIds));
-            if (!gpIds.isEmpty()) {
-                found.addAll(detailsRepository.findByGpInvoice_ReferenceIn(gpIds));
-            }
-            for (PaymentDetails detail : found) {
-                if (details.putIfAbsent(detail.getIdPaymentDetails(), detail) == null) {
-                    grown = true;
-                    paymentIds.add(detail.getPayment().getIdPayment());
-                    gpIds.add(detail.getGpId());
-                }
-            }
-        }
-
-        List<Payment> payments = paymentRepository.findAllById(paymentIds).stream()
-                .sorted(Comparator.comparing(Payment::getDatePayment).thenComparing(Payment::getIdPayment))
+        Payment payment = paymentRepository.findById(idPayment)
+                .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
+        List<Payment> payments = payment.getIdLink() == null ? List.of(payment)
+                : paymentRepository.findByIdLinkOrderByDatePaymentAscIdPaymentAsc(payment.getIdLink());
+        List<PaymentDetails> details = detailsRepository
+                .findByPayment_IdPaymentIn(payments.stream().map(Payment::getIdPayment).toList()).stream()
+                .sorted(Comparator.comparing(PaymentDetails::getDateAdd).thenComparing(PaymentDetails::getIdPaymentDetails))
                 .toList();
-        List<PaymentDetails> sortedDetails = details.values().stream()
-                .sorted(Comparator.comparing(PaymentDetails::getDateAdd)
-                        .thenComparing(PaymentDetails::getIdPaymentDetails))
-                .toList();
-
-        return summarize(payments, sortedDetails, gpAmounts(sortedDetails));
+        return summarize(payments, details);
     }
 
-    /** Builds the totals and the status of a group. */
-    private PaymentMatchingDto summarize(List<Payment> payments, List<PaymentDetails> details,
-            Map<String, BigDecimal> gpAmounts) {
+    /**
+     * Totals and status of the given payments with the given GP invoice links; also used to show the status
+     * a group will have before it is linked.
+     */
+    public PaymentMatchingDto summarize(List<Payment> payments, List<PaymentDetails> details) {
         BigDecimal receivedTotal = payments.stream()
                 .map(Payment::getReceivedAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+        Map<String, BigDecimal> gpAmounts = new LinkedHashMap<>();
+        for (PaymentDetails detail : details) {
+            gpAmounts.putIfAbsent(detail.getGpId(), detail.getAmount());
+        }
         BigDecimal gpTotal = gpAmounts.values().stream()
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
@@ -108,16 +91,7 @@ public class PaymentMatchingService {
             code = comparison < 0 ? PARTIAL : comparison == 0 ? COMPLETED : NOT_RESOLVED;
         }
 
-        return new PaymentMatchingDto(payments, details, gpAmounts, receivedTotal, gpTotal,
-                findStatus(code));
-    }
-
-    private static Map<String, BigDecimal> gpAmounts(Collection<PaymentDetails> details) {
-        Map<String, BigDecimal> amounts = new LinkedHashMap<>();
-        for (PaymentDetails detail : details) {
-            amounts.putIfAbsent(detail.getGpId(), detail.getAmount());
-        }
-        return amounts;
+        return new PaymentMatchingDto(payments, details, gpAmounts, receivedTotal, gpTotal, findStatus(code));
     }
 
     private PaymentStatus findStatus(String code) {
@@ -140,14 +114,14 @@ public class PaymentMatchingService {
     }
 
     /**
-     * Recalculates the status of the given payments (each within its own group) and writes history:
+     * Recalculates the status of the given payments and of every payment linked with them, and writes history:
      * the concerned payment gets an entry when it has a note, a created detail or a status change;
      * the other payments only when their status changes.
      *
-     * @param paymentIds payments that may be affected (group before and after the change)
-     * @param concernedId    payment the user acted on, or null
-     * @param detail         detail attached to the concerned entry, or null
-     * @param detailCreated  true when the action created the detail
+     * @param paymentIds    payments that may be affected
+     * @param concernedId   payment the user acted on, or null
+     * @param detail        detail attached to the concerned entry, or null
+     * @param detailCreated true when the action created the detail
      */
     public void recordHistory(Collection<Integer> paymentIds, Integer concernedId, PaymentDetails detail,
             boolean detailCreated, String note, Integer userId) {
@@ -156,37 +130,54 @@ public class PaymentMatchingService {
             ids.add(concernedId);
         }
         ids.addAll(paymentIds);
+        Map<Integer, PaymentMatchingDto> groups = loadGroups(ids);
 
         String trimmedNote = note == null || note.isBlank() ? null : note.trim();
-        Map<Integer, PaymentMatchingDto> groups = new HashMap<>();
-
-        for (Integer id : ids) {
-            PaymentMatchingDto group = groups.get(id);
-            if (group == null) {
-                group = loadGroup(id);
-                for (Integer member : group.getPaymentIds()) {
-                    groups.put(member, group);
-                }
-            }
-
+        for (Map.Entry<Integer, PaymentMatchingDto> entry : groups.entrySet()) {
+            Integer id = entry.getKey();
+            PaymentStatus status = entry.getValue().getStatus();
             String latestCode = historyRepository
                     .findFirstByPayment_IdPaymentOrderByDateAddDescIdPaymentHistoryDesc(id)
                     .map(history -> history.getPaymentStatus().getCode())
                     .orElse(null);
-            boolean statusChanged = !group.getStatus().getCode().equals(latestCode);
+            boolean statusChanged = !status.getCode().equals(latestCode);
             boolean concerned = id.equals(concernedId);
-
-            if (!statusChanged && !(concerned && (trimmedNote != null || detailCreated))) {
-                continue;
+            if (statusChanged || (concerned && (trimmedNote != null || detailCreated))) {
+                save(id, status, concerned ? detail : null, concerned ? trimmedNote : LINKED_CHANGE_NOTE, userId);
             }
-
-            PaymentHistory history = new PaymentHistory();
-            history.setPayment(paymentRepository.getReferenceById(id));
-            history.setPaymentStatus(group.getStatus());
-            history.setUser(appUserRepository.getReferenceById(userId));
-            history.setPaymentDetails(concerned ? detail : null);
-            history.setNote(concerned ? trimmedNote : LINKED_CHANGE_NOTE);
-            historyRepository.save(history);
         }
+    }
+
+    /** One history entry for each of the given payments, with the status of its group and the note (link, unlink). */
+    public void writeHistory(Collection<Integer> paymentIds, String note, Integer userId) {
+        Map<Integer, PaymentMatchingDto> groups = loadGroups(paymentIds);
+        for (Integer id : paymentIds) {
+            save(id, groups.get(id).getStatus(), null, note, userId);
+        }
+    }
+
+    /** The group of each payment, and of each payment linked with them (a group is loaded once). */
+    private Map<Integer, PaymentMatchingDto> loadGroups(Collection<Integer> paymentIds) {
+        Map<Integer, PaymentMatchingDto> groups = new LinkedHashMap<>();
+        for (Integer id : paymentIds) {
+            if (!groups.containsKey(id)) {
+                PaymentMatchingDto group = loadGroup(id);
+                groups.put(id, group);
+                for (Integer member : group.getPaymentIds()) {
+                    groups.putIfAbsent(member, group);
+                }
+            }
+        }
+        return groups;
+    }
+
+    private void save(Integer idPayment, PaymentStatus status, PaymentDetails detail, String note, Integer userId) {
+        PaymentHistory history = new PaymentHistory();
+        history.setPayment(paymentRepository.getReferenceById(idPayment));
+        history.setPaymentStatus(status);
+        history.setUser(appUserRepository.getReferenceById(userId));
+        history.setPaymentDetails(detail);
+        history.setNote(note);
+        historyRepository.save(history);
     }
 }

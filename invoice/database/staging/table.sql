@@ -220,6 +220,16 @@ GO
 -- 4. Payment (money received at the bank) and its matching with GP invoices
 -- ---------------------------------------------------------------------
 
+-- One value per group of linked payments (payment.id_link). NEXT VALUE FOR needs the UPDATE permission:
+-- db_datawriter does not give it on a sequence, so it is granted to the application account.
+IF OBJECT_ID(N'dbo.seq_id_link', N'SO') IS NULL
+    CREATE SEQUENCE dbo.seq_id_link AS INT START WITH 1 INCREMENT BY 1;
+GO
+
+IF DATABASE_PRINCIPAL_ID(N'invoice_app') IS NOT NULL
+    GRANT UPDATE ON OBJECT::dbo.seq_id_link TO invoice_app;
+GO
+
 IF OBJECT_ID(N'dbo.payment', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.payment (
@@ -232,6 +242,7 @@ BEGIN
         received_amount      DECIMAL(18,2)     NOT NULL,
         received_currency_id INT               NOT NULL,  -- USD or ZAR (checked by the application)
         wht_amount           DECIMAL(18,2)     NULL,      -- withholding tax, free amount (invoice currency)
+        id_link              INT               NULL,      -- payments linked together share it (dbo.seq_id_link); NULL = alone
         CONSTRAINT PK_payment PRIMARY KEY CLUSTERED (id_payment),
         CONSTRAINT FK_payment_client
             FOREIGN KEY (client_id) REFERENCES dbo.client (id_client),
@@ -253,6 +264,8 @@ BEGIN
     CREATE NONCLUSTERED INDEX IX_payment_invoice_currency_id  ON dbo.payment (invoice_currency_id)
         WHERE invoice_currency_id IS NOT NULL;
     CREATE NONCLUSTERED INDEX IX_payment_received_currency_id ON dbo.payment (received_currency_id);
+    CREATE NONCLUSTERED INDEX IX_payment_id_link              ON dbo.payment (id_link)
+        WHERE id_link IS NOT NULL;
 END;
 GO
 

@@ -132,12 +132,143 @@ document.addEventListener("submit", async function (event) {
 });
 
 /*
- * Payment list: a click on a row opens the payment. Links, buttons and forms of the row keep their own action.
+ * Payment list: a click on a row opens the payment (not while choosing payments to link). Links, buttons and forms
+ * of the row keep their own action.
  */
 document.addEventListener("click", function (event) {
     const row = event.target.closest("tr[data-href]");
-    if (!row || event.target.closest("a, button, form, input, select, label")) {
+    if (!row || row.closest(".is-linking") || event.target.closest("a, button, form, input, select, label")) {
         return;
     }
     window.location.href = row.dataset.href;
 });
+
+/*
+ * Payment list: a click on the row of linked payments unfolds (or folds) its payments.
+ */
+document.addEventListener("click", function (event) {
+    const mother = event.target.closest("tr[data-group-toggle]");
+    if (!mother || event.target.closest("a, button, form, input, label")) {
+        return;
+    }
+    const open = mother.classList.toggle("is-open");
+    document.querySelectorAll('tr[data-group-child="' + mother.dataset.groupToggle + '"]').forEach(function (row) {
+        row.hidden = !open;
+    });
+});
+
+/*
+ * Payment list, linking: "Link payments" shows a check box on every row (linked payments have one for their group);
+ * the row actions wait. The choice is kept while filtering and changing page (session storage of the tab).
+ * "Link (N)" opens the confirmation dialog, filled by the server with the group the payments will make.
+ */
+(function () {
+    const table = document.querySelector("[data-link-table]");
+    if (!table) {
+        return;
+    }
+    const MODE = "payments.linking";
+    const CHOSEN = "payments.linkChosen";
+    function read(key) {
+        try {
+            return sessionStorage.getItem(key);
+        } catch (error) {
+            return null;
+        }
+    }
+    function write(key, value) {
+        try {
+            if (value === null) {
+                sessionStorage.removeItem(key);
+            } else {
+                sessionStorage.setItem(key, value);
+            }
+        } catch (error) {
+            // Storage refused: the choice lasts for this page only.
+        }
+    }
+
+    const start = document.querySelector("[data-link-start]");
+    const open = document.querySelector("[data-link-open]");
+    const cancel = document.querySelector("[data-link-cancel]");
+    const count = document.querySelector("[data-link-count]");
+    const dialog = document.getElementById("link-dialog");
+    const form = dialog.querySelector("[data-link-form]");
+    const preview = form.querySelector("[data-link-preview]");
+    const submit = form.querySelector("[data-link-submit]");
+    let chosen = new Set(JSON.parse(read(CHOSEN) || "[]"));
+
+    function refreshCount() {
+        count.textContent = chosen.size;
+        open.disabled = chosen.size < 2;
+    }
+    function show(linking) {
+        table.classList.toggle("is-linking", linking);
+        start.hidden = linking;
+        open.hidden = !linking;
+        cancel.hidden = !linking;
+        table.querySelectorAll(".select-cell input").forEach(function (box) {
+            box.checked = chosen.has(box.value);
+        });
+        refreshCount();
+    }
+    function stop() {
+        write(MODE, null);
+        write(CHOSEN, null);
+        chosen = new Set();
+    }
+
+    start.addEventListener("click", function () {
+        write(MODE, "on");
+        show(true);
+    });
+    cancel.addEventListener("click", function () {
+        stop();
+        show(false);
+    });
+    table.addEventListener("change", function (event) {
+        const box = event.target.closest(".select-cell input");
+        if (!box) {
+            return;
+        }
+        if (box.checked) {
+            chosen.add(box.value);
+        } else {
+            chosen.delete(box.value);
+        }
+        write(CHOSEN, JSON.stringify(Array.from(chosen)));
+        refreshCount();
+    });
+    open.addEventListener("click", async function () {
+        form.querySelectorAll("input[name=ids]").forEach(function (input) {
+            input.remove();
+        });
+        chosen.forEach(function (id) {
+            const input = document.createElement("input");
+            input.type = "hidden";
+            input.name = "ids";
+            input.value = id;
+            form.append(input);
+        });
+        preview.textContent = "Loading...";
+        submit.disabled = true;
+        dialog.showModal();
+        try {
+            const query = new URLSearchParams(Array.from(chosen).map(function (id) {
+                return ["ids", id];
+            }));
+            const response = await fetch(table.dataset.previewUrl + "?" + query);
+            if (!response.ok || response.redirected) {
+                throw new Error("preview");
+            }
+            preview.innerHTML = await response.text();
+            submit.disabled = preview.querySelector("[data-link-error]") !== null;
+        } catch (error) {
+            preview.textContent = "The preview could not be loaded: reload the page and try again.";
+        }
+    });
+    // Confirmed: the choice is done.
+    form.addEventListener("submit", stop);
+
+    show(read(MODE) === "on");
+})();

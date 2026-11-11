@@ -11,7 +11,5 @@ public interface PaymentAttachmentsRepository extends JpaRepository<PaymentAttac
 
     void deleteByPayment_IdPayment(Integer idPayment);
 
-    List<PaymentAttachments> findByPayment_IdPaymentOrderByDateAddDesc(Integer idPayment);
-
     List<PaymentAttachments> findByPayment_IdPaymentInOrderByDateAddDesc(Collection<Integer> idPayments);
 }

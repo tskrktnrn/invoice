@@ -62,6 +62,10 @@ public class Payment {
     @Column(name = "wht_amount", precision = 18, scale = 2)
     private BigDecimal whtAmount;
 
+    /** Shared by the payments linked together (dbo.seq_id_link); null for a payment alone. */
+    @Column(name = "id_link")
+    private Integer idLink;
+
     /** How a payment is named on the screens and in the messages (it has no number): client and date. */
     public String getLabel() {
         String who = client == null ? "Not assigned" : client.getName();

@@ -35,6 +35,7 @@ import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.ActiveFilterDto;
 import sa.datamine.invoice.dto.PaymentDetailsFormDto;
+import sa.datamine.invoice.dto.PaymentGroupDto;
 import sa.datamine.invoice.dto.PaymentFormDto;
 import sa.datamine.invoice.dto.PaymentImportDto;
 import sa.datamine.invoice.dto.PaymentMatchingDto;
@@ -76,15 +77,16 @@ public class PaymentController {
             @RequestParam(defaultValue = "0") int page,
             Model model) {
 
-        Page<Payment> result = paymentService.search(
+        Page<PaymentGroupDto> result = paymentService.search(
                 clientIds, countryIds, statusCode,
                 dateFrom == null ? null : dateFrom.atStartOfDay(),
                 dateTo == null ? null : dateTo.plusDays(1).atStartOfDay(),
                 page);
-        var payments = result.getContent();
+        // Every payment of the page, the payments of the linked groups included.
+        List<Payment> payments = result.getContent().stream().flatMap(row -> row.getPayments().stream()).toList();
 
         model.addAttribute("page", result);
-        model.addAttribute("payments", payments);
+        model.addAttribute("rows", result.getContent());
         model.addAttribute("latestHistoryByPayment",
                 paymentService.findLatestHistoryByPayment(payments));
         model.addAttribute("attachmentsByPayment",
@@ -203,7 +205,9 @@ public class PaymentController {
 
     @GetMapping("/edit/{id}")
     public String edit(@PathVariable Integer id, Model model) {
-        model.addAttribute("payment", toForm(paymentService.findById(id)));
+        Payment payment = paymentService.findById(id);
+        model.addAttribute("payment", toForm(payment));
+        model.addAttribute("linked", payment.getIdLink() != null);
         loadReferences(model);
         return "payment/form";
     }
@@ -228,7 +232,7 @@ public class PaymentController {
         // Each pager keeps the page of the other table.
         model.addAttribute("gpPageBase", "/payments/view/" + id + "?historyPage=" + histories.getNumber() + "&");
         model.addAttribute("historyPageBase", "/payments/view/" + id + "?gpPage=" + gpLinks.getNumber() + "&");
-        model.addAttribute("attachments", paymentService.findAttachments(id));
+        model.addAttribute("attachmentsByPayment", paymentService.findAttachmentsByPayment(matching.getPayments()));
         model.addAttribute("gpInvoices", gpInvoiceService.findAll());
         model.addAttribute("currencies", currencyService.findAll());   // "New GP invoice" dialog, USD first
         model.addAttribute("detailsForm", new PaymentDetailsFormDto());
@@ -349,16 +353,17 @@ public class PaymentController {
 
     /** POST (with the CSRF token), not GET: deleting a payment is not a link that can be followed by accident. */
     @PostMapping("/delete/{id}")
-    public String delete(
-            @PathVariable Integer id,
-            @AuthenticationPrincipal CustomUserDetails principal,
-            RedirectAttributes redirectAttributes) {
+    public String delete(@PathVariable Integer id, RedirectAttributes redirectAttributes) {
         Payment payment = paymentService.findById(id);
         Map<String, Object> before = AuditSnapshot.payment(payment);
         String label = payment.getLabel();
-        paymentService.delete(id, principal.getId());
-        auditService.record("DELETE", "Payment", id, "Payment deleted", before, null, "SUCCESS", null);
-        redirectAttributes.addFlashAttribute("success", "Payment " + label + " deleted");
+        try {
+            paymentService.delete(id);
+            auditService.record("DELETE", "Payment", id, "Payment deleted", before, null, "SUCCESS", null);
+            redirectAttributes.addFlashAttribute("success", "Payment " + label + " deleted");
+        } catch (IllegalArgumentException exception) {
+            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+        }
         return "redirect:/payments";
     }
 

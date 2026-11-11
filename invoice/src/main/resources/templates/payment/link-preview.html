@@ -1,0 +1,90 @@
+<!--
+  Content of the "Link payments" dialog of the payment list (GET /payments/link/preview): the group the chosen
+  payments will make (the mother), and what linking changes. Nothing is saved before "Confirm link".
+-->
+<div xmlns:th="http://www.thymeleaf.org" th:remove="tag">
+
+    <div th:if="${plan.error}" class="alert alert-danger mb-0" data-link-error>
+        <i class="bi bi-exclamation-circle me-2"></i><span th:text="${plan.error}">Error</span>
+    </div>
+
+    <th:block th:unless="${plan.error}" th:with="group=${plan.matching.group}">
+
+        <div th:if="${plan.merging}" class="alert alert-warning">
+            <i class="bi bi-exclamation-triangle me-2"></i>
+            Some of these payments are already linked, in different groups. All these groups are merged into one:
+            <ul class="mb-0 mt-1">
+                <li th:each="existing : ${plan.existingGroups}" th:text="${existing.labels}">A, B</li>
+            </ul>
+        </div>
+        <div th:if="${#lists.size(plan.existingGroups) == 1}" class="alert alert-info">
+            <i class="bi bi-info-circle me-2"></i>
+            They join the payments already linked: <span th:text="${plan.existingGroups[0].labels}">A, B</span>.
+        </div>
+
+        <!-- The mother: the group as it will be -->
+        <dl class="kv">
+            <div>
+                <dt>Payments</dt>
+                <dd th:text="${group.labels}">ACC-1001 · 2026-11-03, ACC-1001 · 2026-11-05</dd>
+            </div>
+            <div>
+                <dt>Payment date</dt>
+                <dd th:text="${#temporals.format(group.datePayment, 'yyyy-MM-dd')}">2026-11-03</dd>
+            </div>
+            <div>
+                <dt>Client</dt>
+                <dd>
+                    <span th:if="${group.client != null}" th:text="${group.client.name}">ACC-1001</span>
+                    <span th:if="${group.client == null}" class="no-description">Not assigned</span>
+                </dd>
+            </div>
+            <div>
+                <dt>Amount received</dt>
+                <dd>
+                    <div class="money">
+                        <span class="amount" th:text="${group.receivedTotal}">3000.00</span>
+                        <span class="currency-badge" th:text="${group.receivedCurrency}">USD</span>
+                    </div>
+                </dd>
+            </div>
+            <div>
+                <dt>Invoice amount</dt>
+                <dd>
+                    <div class="money" th:if="${group.invoiceTotal != null}">
+                        <span class="amount" th:text="${group.invoiceTotal}">3000.00</span>
+                        <span class="currency-badge" th:text="${group.invoiceCurrency}">USD</span>
+                    </div>
+                    <span th:if="${group.invoiceTotal == null}" class="no-description">None</span>
+                </dd>
+            </div>
+            <div>
+                <dt>GP invoices</dt>
+                <dd>
+                    <span th:if="${plan.matching.hasDetails()}"
+                          th:text="|${#strings.listJoin(plan.matching.gpAmounts.keySet(), ', ')}, carried by ${group.carrier.label}|">S005, S007</span>
+                    <span th:unless="${plan.matching.hasDetails()}" class="no-description">None</span>
+                </dd>
+            </div>
+            <div>
+                <dt>Status after linking</dt>
+                <dd><span class="status-badge" th:text="${plan.matching.status.value}">Partial</span></dd>
+            </div>
+        </dl>
+
+        <ul class="link-consequences">
+            <li th:if="${!#lists.isEmpty(plan.clientGivenTo)}">
+                Client <strong th:text="${group.client.name}">ACC-1001</strong> is given to:
+                <span th:text="${#strings.listJoin(plan.clientGivenTo.![label], ', ')}">Not assigned · 2026-11-05</span>.
+            </li>
+            <li th:each="moved : ${plan.movedLinks}">
+                GP invoice <strong th:text="${moved.gpId}">S007</strong> moves from
+                <span th:text="${moved.payment.label}">B</span> to the oldest payment,
+                <span th:text="${group.carrier.label}">A</span>.
+            </li>
+            <li>Every payment of the group gets its status: <strong th:text="${plan.matching.status.value}">Partial</strong>.</li>
+        </ul>
+
+    </th:block>
+
+</div>
