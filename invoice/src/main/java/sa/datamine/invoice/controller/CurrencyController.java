@@ -2,6 +2,7 @@ package sa.datamine.invoice.controller;
 
 import java.util.Map;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,6 +15,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.entity.Currency;
+import sa.datamine.invoice.exception.BusinessException;
 import sa.datamine.invoice.service.AuditService;
 import sa.datamine.invoice.service.AuditSnapshot;
 import sa.datamine.invoice.service.CurrencyService;
@@ -63,8 +65,9 @@ public class CurrencyController {
             auditService.record(creating ? "CREATE" : "UPDATE", "Currency", saved.getIdCurrency(),
                     creating ? "Currency created" : "Currency updated",
                     before, AuditSnapshot.currency(saved), "SUCCESS", null);
-        } catch (IllegalArgumentException exception) {
-            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+            Flash.success(redirectAttributes, "Currency " + saved.getCode() + (creating ? " created." : " updated."));
+        } catch (BusinessException exception) {
+            Flash.error(redirectAttributes, exception.getMessage());
         }
         return "redirect:/currencies";
     }
@@ -72,12 +75,17 @@ public class CurrencyController {
     /** POST (with the CSRF token), not GET: deleting a currency is not a link that can be followed by accident. */
     @PostMapping("/delete/{id}")
     public String delete(@PathVariable Integer id, RedirectAttributes redirectAttributes) {
+        Map<String, Object> before = AuditSnapshot.currency(currencyService.findById(id));
         try {
-            Map<String, Object> before = AuditSnapshot.currency(currencyService.findById(id));
             currencyService.delete(id);
             auditService.record("DELETE", "Currency", id, "Currency deleted", before, null, "SUCCESS", null);
-        } catch (IllegalArgumentException exception) {
-            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+            Flash.success(redirectAttributes, "Currency " + before.get("code") + " deleted.");
+        } catch (BusinessException exception) {
+            Flash.error(redirectAttributes, exception.getMessage());
+        } catch (DataIntegrityViolationException exception) {
+            // Still used by payments or GP invoices: the foreign keys refuse the deletion.
+            Flash.error(redirectAttributes, "Currency " + before.get("code")
+                    + " cannot be deleted: it is used by payments or GP invoices. Give them another currency first.");
         }
         return "redirect:/currencies";
     }

@@ -1,128 +1,143 @@
 package sa.datamine.invoice.service;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
-import java.util.TreeSet;
+import java.util.stream.Collectors;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.DashboardDto;
-import sa.datamine.invoice.dto.PaymentMatchingDto;
-import sa.datamine.invoice.entity.Payment;
+import sa.datamine.invoice.dto.DashboardDto.Bucket;
+import sa.datamine.invoice.dto.DashboardDto.Part;
+import sa.datamine.invoice.dto.DashboardDto.Received;
 import sa.datamine.invoice.entity.PaymentStatus;
+import sa.datamine.invoice.repository.PaymentDetailsRepository;
+import sa.datamine.invoice.repository.PaymentHistoryRepository;
+import sa.datamine.invoice.repository.PaymentRepository;
 
+/** Figures of the dashboard for the payments dated in a period: a few aggregates computed by the database. */
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class DashboardService {
 
-    /** Display order of the statuses on the dashboard; any other status goes last. */
+    /** The statuses in the order of the work, from nothing done to completed; any other status goes last. */
     private static final List<String> STATUS_ORDER = List.of(
             PaymentMatchingService.NOT_MATCHED,
+            PaymentMatchingService.PENDING_GP_VALIDATION,
             PaymentMatchingService.PARTIAL,
             PaymentMatchingService.NOT_RESOLVED,
             PaymentMatchingService.COMPLETED);
 
+    private static final int TOP_CLIENTS = 8;
+
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd MMM", Locale.ENGLISH);
+    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH);
+
+    private final PaymentRepository paymentRepository;
+    private final PaymentHistoryRepository historyRepository;
+    private final PaymentDetailsRepository detailsRepository;
     private final PaymentService paymentService;
-    private final ClientService clientService;
-    private final PaymentMatchingService matchingService;
+    private final CurrencyService currencyService;
 
-    @Transactional(readOnly = true)
-    public DashboardDto load() {
-        List<Payment> payments = paymentService.findAll();
-        Map<String, PaymentMatchingDto> groups = new LinkedHashMap<>();
-        Map<Integer, ClientAccumulator> clients = new HashMap<>();
-        BigDecimal invoicedTotal = BigDecimal.ZERO;
-        BigDecimal receivedTotal = BigDecimal.ZERO;
+    /** The dashboard of the payments dated from the first to the last day, both included. */
+    public DashboardDto load(LocalDate from, LocalDate to) {
+        LocalDateTime start = from.atStartOfDay();
+        LocalDateTime end = to.plusDays(1).atStartOfDay();
 
-        for (Payment payment : payments) {
-            invoicedTotal = invoicedTotal.add(valueOrZero(payment.getInvoiceAmount()));
-            receivedTotal = receivedTotal.add(valueOrZero(payment.getReceivedAmount()));
+        Map<String, PaymentRepository.CurrencyTotal> totals = paymentRepository.sumReceivedByCurrency(start, end)
+                .stream().collect(Collectors.toMap(PaymentRepository.CurrencyTotal::getCode, total -> total));
+        long payments = totals.values().stream().mapToLong(PaymentRepository.CurrencyTotal::getPayments).sum();
+        List<Received> received = currencyService.findReceivedCurrencies().stream().map(currency -> {
+            PaymentRepository.CurrencyTotal total = totals.get(currency.getCode());
+            return new Received(currency.getIdCurrency(), currency.getCode(),
+                    total == null ? 0 : total.getPayments(), total == null ? BigDecimal.ZERO : total.getAmount());
+        }).toList();
 
-            ClientAccumulator client = clients.computeIfAbsent(
-                    payment.getClient().getIdClient(),
-                    key -> new ClientAccumulator(payment.getClient().getName()));
-            client.invoiceCount++;
-            client.invoicedTotal = client.invoicedTotal.add(valueOrZero(payment.getInvoiceAmount()));
-
-            PaymentMatchingDto group = matchingService.loadGroup(payment.getIdPayment());
-            groups.putIfAbsent(groupKey(group), group);
-        }
-
-        Map<String, Long> countByStatus = new HashMap<>();
-        BigDecimal gpTotal = BigDecimal.ZERO;
-        long gpInvoiceCount = 0;
-        BigDecimal unallocatedTotal = BigDecimal.ZERO;
-        long unallocatedGroupCount = 0;
-
-        for (PaymentMatchingDto group : groups.values()) {
-            // Every payment of a group shares the status of the group.
-            countByStatus.merge(group.getStatus().getCode(), (long) group.getPayments().size(), Long::sum);
-            gpTotal = gpTotal.add(group.getGpTotal());
-            gpInvoiceCount += group.getGpAmounts().size();
-            unallocatedTotal = unallocatedTotal.add(group.getUnallocated());
-            if (group.getUnallocated().signum() > 0) {
-                unallocatedGroupCount++;
-            }
-        }
-
-        List<DashboardDto.StatusCount> statusCounts = paymentService.findStatuses().stream()
-                .sorted(Comparator.comparingInt(DashboardService::statusRank))
-                .map(status -> new DashboardDto.StatusCount(
-                        status.getCode(), status.getValue(), countByStatus.getOrDefault(status.getCode(), 0L)))
+        List<Part> topClients = paymentRepository.countByClient(start, end, PageRequest.of(0, TOP_CLIENTS)).stream()
+                .map(client -> new Part(String.valueOf(client.getIdClient()), client.getName(),
+                        client.getPayments(), share(client.getPayments(), payments)))
                 .toList();
 
-        List<DashboardDto.ClientSummary> topClients = clients.entrySet().stream()
-                .map(entry -> new DashboardDto.ClientSummary(
-                        entry.getKey(), entry.getValue().name,
-                        entry.getValue().invoiceCount, entry.getValue().invoicedTotal))
-                .sorted(Comparator.comparingLong(DashboardDto.ClientSummary::getInvoiceCount)
-                        .reversed()
-                        .thenComparing(DashboardDto.ClientSummary::getInvoicedTotal, Comparator.reverseOrder())
-                        .thenComparing(DashboardDto.ClientSummary::getName))
-                .limit(10)
-                .toList();
-
-        return new DashboardDto(
-                payments.size(),
-                clientService.findAll().size(),
-                invoicedTotal,
-                receivedTotal,
-                gpTotal,
-                gpInvoiceCount,
-                unallocatedTotal,
-                unallocatedGroupCount,
-                statusCounts,
+        String unit = unit(from, to);
+        return new DashboardDto(from, to, payments,
+                paymentRepository.countClients(start, end),
+                paymentRepository.countWithoutClient(start, end),
+                detailsRepository.countInPeriod(start, end),
+                received,
+                statuses(start, end, payments),
+                unit,
+                timeline(from, to, unit, start, end),
                 topClients);
+    }
+
+    /** Every status with its payments. A payment without history yet is NOT MATCHED, as in the payment list. */
+    private List<Part> statuses(LocalDateTime start, LocalDateTime end, long payments) {
+        Map<String, Long> counts = historyRepository.countCurrentStatuses(start, end).stream()
+                .collect(Collectors.toMap(PaymentHistoryRepository.StatusCount::getCode,
+                        PaymentHistoryRepository.StatusCount::getPayments));
+        long withoutHistory = payments - counts.values().stream().mapToLong(Long::longValue).sum();
+        return paymentService.findStatuses().stream()
+                .sorted(Comparator.comparingInt(DashboardService::statusRank))
+                .map(status -> {
+                    long count = counts.getOrDefault(status.getCode(), 0L)
+                            + (PaymentMatchingService.NOT_MATCHED.equals(status.getCode()) ? withoutHistory : 0);
+                    return new Part(status.getCode(), status.getValue(), count, share(count, payments));
+                })
+                .toList();
+    }
+
+    /** Days up to a month, weeks up to six months, months beyond: about 30 bars at most. */
+    private static String unit(LocalDate from, LocalDate to) {
+        long days = ChronoUnit.DAYS.between(from, to) + 1;
+        return days <= 31 ? "day" : days <= 183 ? "week" : "month";
+    }
+
+    /** Every day, week (Monday to Sunday) or month of the period, the empty ones included, with its payments. */
+    private List<Bucket> timeline(LocalDate from, LocalDate to, String unit, LocalDateTime start, LocalDateTime end) {
+        Map<LocalDate, Long> perDay = paymentRepository.countByDay(start, end).stream()
+                .collect(Collectors.toMap(PaymentRepository.DayCount::getDay, PaymentRepository.DayCount::getPayments));
+        List<Bucket> buckets = new ArrayList<>();
+        for (LocalDate first = from; !first.isAfter(to); ) {
+            LocalDate last = switch (unit) {
+                case "day" -> first;
+                case "week" -> first.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
+                default -> first.with(TemporalAdjusters.lastDayOfMonth());
+            };
+            if (last.isAfter(to)) {
+                last = to;
+            }
+            String label = switch (unit) {
+                case "day" -> first.format(DAY);
+                case "week" -> "Week of " + first.format(DAY);
+                default -> first.format(MONTH);
+            };
+            long count = first.datesUntil(last.plusDays(1)).mapToLong(day -> perDay.getOrDefault(day, 0L)).sum();
+            buckets.add(new Bucket(first, last, label, count));
+            first = last.plusDays(1);
+        }
+        return buckets;
+    }
+
+    private static int share(long count, long total) {
+        return total == 0 ? 0 : (int) Math.round(count * 100.0 / total);
     }
 
     private static int statusRank(PaymentStatus status) {
         int index = STATUS_ORDER.indexOf(status.getCode());
         return index < 0 ? STATUS_ORDER.size() : index;
-    }
-
-    private String groupKey(PaymentMatchingDto group) {
-        Set<Integer> ids = new TreeSet<>(group.getPaymentIds());
-        return ids.toString();
-    }
-
-    private BigDecimal valueOrZero(BigDecimal value) {
-        return value == null ? BigDecimal.ZERO : value;
-    }
-
-    private static class ClientAccumulator {
-        private final String name;
-        private long invoiceCount;
-        private BigDecimal invoicedTotal = BigDecimal.ZERO;
-
-        private ClientAccumulator(String name) {
-            this.name = name;
-        }
     }
 }

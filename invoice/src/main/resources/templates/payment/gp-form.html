@@ -8,57 +8,60 @@
 
     <div class="breadcrumb-custom">
         <i class="bi bi-house-door me-1"></i>
+        <a th:href="@{/}">Home</a>
+        <i class="bi bi-chevron-right mx-2"></i>
         <a th:href="@{/payments}">Payments</a>
         <i class="bi bi-chevron-right mx-2"></i>
-        <a th:href="@{/payments/view/{id}(id=${payment.idPayment})}"
-           th:text="${payment.invoiceId}">INV-001</a>
+        <a th:href="@{/payments/view/{id}(id=${payment.idPayment})}" th:text="${payment.label}">ACC-1001 · 2026-11-03</a>
         <i class="bi bi-chevron-right mx-2"></i>
-        <span class="text-dark fw-semibold">Edit GP invoice</span>
-    </div>
-
-    <div class="page-header">
-        <div>
-            <h1 class="page-title">
-                Edit GP invoice <span th:text="${detail.gpId}">S005</span>
-            </h1>
-            <p class="page-description">Update the amount of this GP invoice. The status of the payment is recalculated.</p>
-        </div>
+        <span class="text-dark fw-semibold">Edit GP invoice link</span>
     </div>
 
     <section class="form-card">
+
+        <div class="form-header">
+            <div class="header-icon"><i class="bi bi-link-45deg"></i></div>
+            <h1>Edit GP invoice link <span th:text="${detail.gpId}">S005</span></h1>
+            <p>Replace the GP invoice of this link. The status of the payment is recalculated.</p>
+        </div>
+
         <form th:action="@{/payments/view/{id}/details/{detailId}/update(id=${payment.idPayment}, detailId=${detail.idPaymentDetails})}"
-              th:object="${detailsForm}"
-              method="post">
+              th:object="${detailsForm}" method="post">
+
             <div class="form-body">
+
+                <!-- 1. GP invoice | Note -->
                 <div class="form-grid">
                     <div>
-                        <label for="amount" class="form-label">Amount</label>
-                        <input type="number" id="amount" class="form-control" th:field="*{amount}"
-                               step="0.01" min="0.01" required>
-                    </div>
-                    <div>
-                        <label for="currencyId" class="form-label">Currency</label>
-                        <select id="currencyId" class="form-select" th:field="*{currencyId}" required>
-                            <option th:each="currency : ${currencies}"
-                                    th:value="${currency.idCurrency}"
-                                    th:text="${currency.code}">USD</option>
+                        <label for="gpInvoiceId" class="form-label">GP invoice <span class="required">*</span></label>
+                        <select id="gpInvoiceId" th:field="*{gpInvoiceId}" class="form-select" required>
+                            <option value="">Select a GP invoice</option>
+                            <option th:each="gp : ${gpInvoices}" th:value="${gp.idGpInvoice}"
+                                    th:text="${gp.label}">S005 - 1,000.00 USD</option>
                         </select>
                     </div>
+                    <div>
+                        <label for="note" class="form-label">History note <span class="optional-label">Optional</span></label>
+                        <input type="text" id="note" th:field="*{note}" class="form-control"
+                               placeholder="Saved in the history of the payment">
+                    </div>
                 </div>
-                <div>
-                    <label for="note" class="form-label">Note <span class="optional-label">Optional</span></label>
-                    <input type="text" id="note" class="form-control" th:field="*{note}">
-                </div>
+
             </div>
 
             <div class="form-footer">
-                <a th:href="@{/payments/view/{id}(id=${payment.idPayment})}" class="btn btn-light">Cancel</a>
+                <a th:href="@{/payments/view/{id}(id=${payment.idPayment})}" class="btn btn-light">
+                    <i class="bi bi-x-circle me-2"></i>Cancel
+                </a>
                 <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-check-lg me-2"></i>Save
+                    <i class="bi bi-check-circle me-2"></i>Save
                 </button>
             </div>
+
         </form>
+
     </section>
+
 </main>
 </body>
 </html>

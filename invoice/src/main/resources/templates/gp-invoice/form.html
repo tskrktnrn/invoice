@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/header :: head('GP invoice')}"></head>
+<body>
+<nav th:replace="~{fragments/navbar :: nav}"></nav>
+
+<main class="page-container narrow"
+      th:with="admin=${#authorization.expression('hasRole(''ADMINISTRATOR'')')}, editing=${gpInvoice != null}">
+
+    <div class="breadcrumb-custom">
+        <i class="bi bi-house-door me-1"></i>
+        <a th:href="@{/}">Home</a>
+        <i class="bi bi-chevron-right mx-2"></i>
+        <a th:href="@{/gp-invoices}">GP invoices</a>
+        <i class="bi bi-chevron-right mx-2"></i>
+        <span class="text-dark fw-semibold" th:text="${editing} ? 'Edit' : 'New'">New</span>
+    </div>
+
+    <section class="form-card">
+
+        <div class="form-header">
+            <div class="header-icon"><i class="bi bi-receipt"></i></div>
+            <h1 th:text="${editing} ? |Edit GP invoice ${gpInvoice.reference}| : 'New GP invoice'">New GP invoice</h1>
+            <p th:unless="${editing}">Same order as the GP invoice list. A new GP invoice is pending validation until an administrator validates it.</p>
+            <p th:if="${editing}">
+                Status:
+                <span class="status-badge" th:attr="data-status=${gpInvoice.status.code}"
+                      th:text="${gpInvoice.status.value}">Pending validation</span>
+            </p>
+        </div>
+
+        <div th:if="${error != null or (editing and (payment != null or gpInvoice.validated))}" class="form-alerts">
+            <th:block th:replace="~{fragments/messages :: flash}"></th:block>
+            <!-- Impact of a change: the payment that uses this GP invoice -->
+            <div th:if="${editing and payment != null}" class="alert alert-warning">
+                Used by payment
+                <a th:href="@{/payments/view/{id}(id=${payment.idPayment})}" th:text="${payment.label}">ACC-1001 · 2026-11-03</a>:
+                a change of its amount or currency changes the matching of that payment. It cannot be deleted while it is used.
+            </div>
+            <div th:if="${editing and gpInvoice.validated}" class="alert alert-info">
+                Validated: saving a change sends it back to pending validation.
+            </div>
+        </div>
+
+        <form th:action="@{/gp-invoices/save}" th:object="${form}" method="post">
+
+            <input type="hidden" th:field="*{idGpInvoice}">
+
+            <div class="form-body">
+
+                <!-- 1. GP ID | Invoice date -->
+                <div class="form-grid">
+                    <div>
+                        <label for="reference" class="form-label">GP ID <span class="required">*</span></label>
+                        <input type="text" id="reference" th:field="*{reference}" class="form-control"
+                               maxlength="50" required placeholder="e.g. S005">
+                    </div>
+                    <div>
+                        <label for="dateInvoice" class="form-label">
+                            Invoice date <span class="optional-label">Optional</span>
+                        </label>
+                        <input type="date" id="dateInvoice" th:field="*{dateInvoice}" class="form-control">
+                    </div>
+                </div>
+
+                <!-- 2. Amount with its currency on one line -->
+                <div class="form-grid">
+                    <div>
+                        <label for="amount" class="form-label">Amount <span class="required">*</span></label>
+                        <div class="input-group">
+                            <input type="number" id="amount" th:field="*{amount}" class="form-control"
+                                   placeholder="0.00" step="0.01" min="0.01" required>
+                            <select th:field="*{currencyId}" class="form-select currency-select"
+                                    aria-label="Currency" required>
+                                <option value="">-</option>
+                                <option th:each="currency : ${currencies}" th:value="${currency.idCurrency}"
+                                        th:text="${currency.code}">USD</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="form-footer">
+                <a th:href="@{/gp-invoices}" class="btn btn-light">
+                    <i class="bi bi-x-circle me-2"></i>Cancel
+                </a>
+                <!-- Validate: administrators only, pending GP invoices only (submits the form below) -->
+                <button th:if="${editing and admin and !gpInvoice.validated}" type="submit" form="validate-form"
+                        class="btn btn-light">
+                    <i class="bi bi-check2-circle me-2"></i>Validate
+                </button>
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-check-circle me-2"></i>Save
+                </button>
+            </div>
+
+        </form>
+
+        <form th:if="${editing and admin and !gpInvoice.validated}" id="validate-form"
+              th:action="@{/gp-invoices/validate/{id}(id=${gpInvoice.idGpInvoice})}" method="post"
+              th:attr="data-confirm=|Validate GP invoice ${gpInvoice.reference}? The payment that uses it gets its status recalculated.|"></form>
+
+    </section>
+
+    <!-- Status history (existing GP invoices only), 5 per page -->
+    <section class="content-card" id="history" th:if="${editing}">
+        <div class="card-toolbar">
+            <h2>
+                Status history
+                <span class="record-count" th:text="${#numbers.formatInteger(history.totalElements, 1, 'COMMA')}">0</span>
+            </h2>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-compact">
+                <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Status</th>
+                    <th>Changed by</th>
+                    <th>Note</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="entry : ${history.content}">
+                    <td th:text="${#temporals.format(entry.dateAdd, 'yyyy-MM-dd')}">2026-01-01</td>
+                    <td><span class="status-badge" th:attr="data-status=${entry.status.code}" th:text="${entry.status.value}">Pending validation</span></td>
+                    <td>
+                        <span th:if="${entry.changedBy != null}" th:text="${entry.changedBy.name}">Admin</span>
+                        <span th:if="${entry.changedBy == null}" class="no-description">System</span>
+                    </td>
+                    <td>
+                        <span th:if="${entry.note != null}" th:text="${entry.note}">Note</span>
+                        <span th:if="${entry.note == null}" class="no-description">No note</span>
+                    </td>
+                </tr>
+                <tr th:if="${history.totalElements == 0}">
+                    <td colspan="4" class="empty-state">No history</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div th:replace="~{fragments/pagination :: pager(${history}, ${historyBase}, 'historyPage', '#history')}"></div>
+    </section>
+</main>
+</body>
+</html>

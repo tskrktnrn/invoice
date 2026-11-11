@@ -1,36 +1,39 @@
 package sa.datamine.invoice.service;
 
-import java.util.List;
-import java.util.NoSuchElementException;
-import java.util.Map;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Set;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.util.UUID;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.multipart.MultipartFile;
 
 import lombok.RequiredArgsConstructor;
+import sa.datamine.invoice.dto.PaymentFormDto;
+import sa.datamine.invoice.dto.PaymentGroupDto;
 import sa.datamine.invoice.entity.Payment;
 import sa.datamine.invoice.entity.PaymentAttachments;
 import sa.datamine.invoice.entity.PaymentHistory;
 import sa.datamine.invoice.entity.PaymentStatus;
+import sa.datamine.invoice.exception.BusinessException;
+import sa.datamine.invoice.exception.NotFoundException;
 import sa.datamine.invoice.repository.ClientRepository;
 import sa.datamine.invoice.repository.CurrencyRepository;
-import sa.datamine.invoice.repository.PaymentRepository;
-import sa.datamine.invoice.dto.PaymentFormDto;
 import sa.datamine.invoice.repository.PaymentAttachmentsRepository;
 import sa.datamine.invoice.repository.PaymentDetailsRepository;
 import sa.datamine.invoice.repository.PaymentHistoryRepository;
+import sa.datamine.invoice.repository.PaymentRepository;
 import sa.datamine.invoice.repository.PaymentStatusRepository;
 
 @Service
@@ -53,24 +56,27 @@ public class PaymentService {
     @Value("${invoice.upload-dir:uploads}")
     private String uploadDirectory;
 
-    public List<Payment> findAll() {
-        return paymentRepository.findAll();
-    }
-
-    /** One page of the payment list, filtered by the selected clients and countries (empty = all). */
+    /**
+     * One page of the payment list, filtered by the selected clients and countries (empty = all). A row is a payment
+     * alone, or the payments linked together: shown when one of them matches the filters, with all of them.
+     */
     @Transactional(readOnly = true)
-    public Page<Payment> search(List<Integer> clientIds, List<Integer> countryIds,
-                                    String statusCode,
-                                    LocalDateTime dateFrom, LocalDateTime dateTo, int page) {
+    public Page<PaymentGroupDto> search(List<Integer> clientIds, List<Integer> countryIds, Integer currencyId,
+                                        String statusCode,
+                                        LocalDateTime dateFrom, LocalDateTime dateTo, int page) {
         boolean filterClients = clientIds != null && !clientIds.isEmpty();
         boolean filterCountries = countryIds != null && !countryIds.isEmpty();
         List<Integer> clients = filterClients ? clientIds : List.of(-1);
         List<Integer> countries = filterCountries ? countryIds : List.of(-1);
         String status = statusCode == null || statusCode.isBlank() ? null : statusCode;
 
-        return PageSupport.query(page, LIST_PAGE_SIZE, pageable -> paymentRepository.search(
-                filterClients, clients, filterCountries, countries,
+        Page<Integer> keys = PageSupport.query(page, LIST_PAGE_SIZE, pageable -> paymentRepository.searchRowKeys(
+                filterClients, clients, filterCountries, countries, currencyId,
                 status, dateFrom, dateTo, pageable));
+        Map<Integer, List<Payment>> rows = keys.isEmpty() ? Map.of()
+                : paymentRepository.findByRowKeys(keys.getContent()).stream().collect(Collectors.groupingBy(
+                        payment -> payment.getIdLink() == null ? payment.getIdPayment() : -payment.getIdLink()));
+        return keys.map(key -> new PaymentGroupDto(key < 0 ? -key : null, rows.get(key)));
     }
 
     public List<PaymentStatus> findStatuses() {
@@ -78,75 +84,112 @@ public class PaymentService {
     }
 
     public Payment findById(Integer id) {
-        return paymentRepository.findByIdWithRelations(id)
+        return paymentRepository.findWithRelationsByIdPayment(id)
                 .orElseThrow(() ->
-                        new NoSuchElementException("Payment not found"));
+                        new NotFoundException("Payment"));
     }
 
+    /** Current status (latest history entry) of each payment of a list page, in one query. */
     public Map<Integer, PaymentHistory> findLatestHistoryByPayment(List<Payment> payments) {
-        Map<Integer, PaymentHistory> histories = new HashMap<>();
-        for (Payment payment : payments) {
-            historyRepository.findFirstByPayment_IdPaymentOrderByDateAddDescIdPaymentHistoryDesc(
-                    payment.getIdPayment())
-                    .ifPresent(history -> histories.put(payment.getIdPayment(), history));
+        if (payments.isEmpty()) {
+            return Map.of();
         }
-        return histories;
+        return historyRepository.findLatestByPaymentIds(ids(payments)).stream()
+                .collect(Collectors.toMap(history -> history.getPayment().getIdPayment(), Function.identity()));
     }
 
-    public List<PaymentAttachments> findAttachments(Integer idPayment) {
-        return attachmentsRepository.findByPayment_IdPaymentOrderByDateAddDesc(idPayment);
-    }
-
+    /** Attachments of each payment of a list page, newest first, in one query. */
     public Map<Integer, List<PaymentAttachments>> findAttachmentsByPayment(List<Payment> payments) {
-        Map<Integer, List<PaymentAttachments>> attachments = new HashMap<>();
-        for (Payment payment : payments) {
-            attachments.put(payment.getIdPayment(),
-                    attachmentsRepository.findByPayment_IdPaymentOrderByDateAddDesc(
-                            payment.getIdPayment()));
+        if (payments.isEmpty()) {
+            return Map.of();
         }
-        return attachments;
+        return attachmentsRepository.findByPayment_IdPaymentInOrderByDateAddDesc(ids(payments)).stream()
+                .collect(Collectors.groupingBy(attachment -> attachment.getPayment().getIdPayment()));
+    }
+
+    private static List<Integer> ids(List<Payment> payments) {
+        return payments.stream().map(Payment::getIdPayment).toList();
     }
 
     public PaymentAttachments findAttachment(Integer id) {
         return attachmentsRepository.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Attachment not found"));
+                .orElseThrow(() -> new NotFoundException("Attachment"));
+    }
+
+    private static void checkNotNegative(BigDecimal amount, String name) {
+        if (amount != null && amount.signum() < 0) {
+            throw new BusinessException(name + " cannot be negative.");
+        }
+        checkDigits(amount, name);
+    }
+
+    /** An amount fits DECIMAL(18, 2): at most 16 digits before the point and 2 after (null is accepted). */
+    static void checkDigits(BigDecimal amount, String name) {
+        if (amount != null && (amount.scale() > 2 || amount.precision() - amount.scale() > 16)) {
+            throw new BusinessException(name + " must have at most 16 digits and 2 decimals.");
+        }
+    }
+
+    /** A text fits its column (null is accepted). */
+    static void checkLength(String text, int max, String name) {
+        if (text != null && text.length() > max) {
+            throw new BusinessException(name + " cannot exceed " + max + " characters.");
+        }
     }
 
     public Payment save(PaymentFormDto form, Integer userId) {
         boolean creating = form.getIdPayment() == null;
         if (creating && (form.getAttachment() == null || form.getAttachment().isEmpty())) {
-            throw new IllegalArgumentException("An attachment is required when creating a payment");
+            throw new BusinessException("Attachment is required for a new payment.");
         }
-        if (form.getDateAdd() == null) {
-            throw new IllegalArgumentException("Creation date is required");
+        if (form.getDatePayment() == null) {
+            throw new BusinessException("Payment date is required.");
+        }
+        if (form.getReceivedAmount() == null || form.getReceivedCurrencyId() == null) {
+            throw new BusinessException("Amount received and its currency are required.");
         }
 
         Payment payment = creating
                 ? new Payment()
                 : findById(form.getIdPayment());
 
-        payment.setClient(clientRepository.findById(form.getClientId())
-            .orElseThrow(() -> new NoSuchElementException("Client not found")));
-        payment.setInvoiceCurrency(currencyRepository.findByCode("USD")
-            .orElseThrow(() -> new RuntimeException("USD currency not found")));
-        payment.setReceivedCurrency(form.getReceivedCurrencyId() == null
-            ? null
-            : currencyRepository.findById(form.getReceivedCurrencyId())
-                .orElseThrow(() -> new IllegalArgumentException("Received currency not found")));
-        // The banks receive in USD or in ZAR only.
-        if (payment.getReceivedCurrency() != null
-                && !CurrencyService.RECEIVED_CODES.contains(payment.getReceivedCurrency().getCode().toUpperCase())) {
-            throw new IllegalArgumentException("The received currency must be "
-                    + String.join(" or ", CurrencyService.RECEIVED_CODES));
+        if (form.getClientId() == null) {
+            throw new BusinessException("Client is required.");
         }
-        payment.setDescription(form.getDescription());
-        payment.setInvoiceId(form.getInvoiceId());
+        payment.setClient(clientRepository.findById(form.getClientId())
+            .orElseThrow(() -> new BusinessException("Client not found: choose a client in the list.")));
+        // Invoice: any currency, optional, but amount and currency go together.
+        if ((form.getInvoiceAmount() == null) != (form.getInvoiceCurrencyId() == null)) {
+            throw new BusinessException("Invoice amount and its currency go together: fill both or leave both empty.");
+        }
+        payment.setInvoiceCurrency(form.getInvoiceCurrencyId() == null
+            ? null
+            : currencyRepository.findById(form.getInvoiceCurrencyId())
+                .orElseThrow(() -> new BusinessException(
+                        "Invoice currency not found: choose a currency in the list.")));
+        payment.setReceivedCurrency(currencyRepository.findById(form.getReceivedCurrencyId())
+                .orElseThrow(() -> new BusinessException(
+                        "Currency received not found: choose a currency in the list.")));
+        // The banks receive in USD or in ZAR only.
+        if (!CurrencyService.RECEIVED_CODES.contains(payment.getReceivedCurrency().getCode().toUpperCase())) {
+            throw new BusinessException("Currency received must be "
+                    + String.join(" or ", CurrencyService.RECEIVED_CODES)
+                    + ": the banks receive in these currencies only.");
+        }
+        checkNotNegative(form.getInvoiceAmount(), "Invoice amount");
+        checkNotNegative(form.getReceivedAmount(), "Amount received");
+        checkNotNegative(form.getWhtAmount(), "WHT");
+        payment.setDescription(form.getDescription() == null || form.getDescription().isBlank()
+            ? null : form.getDescription().trim());
+        checkLength(payment.getDescription(), 500, "Description");
         payment.setInvoiceAmount(form.getInvoiceAmount());
         payment.setReceivedAmount(form.getReceivedAmount());
-        payment.setDateAdd(form.getDateAdd());
-
-        if ((form.getReceivedAmount() == null) != (form.getReceivedCurrencyId() == null)) {
-            throw new IllegalArgumentException("Received amount and currency must be supplied together");
+        payment.setWhtAmount(form.getWhtAmount());
+        payment.setDatePayment(form.getDatePayment());
+        if (payment.getIdLink() != null) {
+            // The payments linked together share their client.
+            paymentRepository.findByIdLinkOrderByDatePaymentAscIdPaymentAsc(payment.getIdLink())
+                    .forEach(linked -> linked.setClient(payment.getClient()));
         }
 
         Payment savedPayment = paymentRepository.save(payment);
@@ -163,7 +206,7 @@ public class PaymentService {
                 attachmentsRepository.save(attachment);
             }
 
-            // New payment: no GP link yet, so NOT MATCHED. Edit: received amount may change the whole group.
+            // New payment: no GP link yet, so NOT MATCHED. Edit: the invoice amount may change the group status.
             Integer id = savedPayment.getIdPayment();
             matchingService.recordHistory(matchingService.loadGroup(id).getPaymentIds(), id, null, false,
                     form.getNote(), userId);
@@ -179,12 +222,12 @@ public class PaymentService {
             }
             throw exception instanceof RuntimeException runtimeException
                     ? runtimeException
-                    : new IllegalStateException("Unable to store the attachment", exception);
+                    : new BusinessException("The payment could not be saved: the attachment could not be stored"
+                            + " on the server. Try again, and tell an administrator if it continues.", exception);
         }
     }
 
-    private Path storeAttachment(org.springframework.web.multipart.MultipartFile attachment)
-            throws IOException {
+    private Path storeAttachment(MultipartFile attachment) throws IOException {
         Path directory = Paths.get(uploadDirectory).toAbsolutePath().normalize();
         Files.createDirectories(directory);
 
@@ -204,19 +247,16 @@ public class PaymentService {
         return target;
     }
 
-    public void delete(Integer id, Integer userId) {
-        Set<Integer> linked = new HashSet<>(matchingService.loadGroup(id).getPaymentIds());
-        linked.remove(id);
-
+    /** A payment linked to others is not deleted: it is unlinked first, in its view. */
+    public void delete(Integer id) {
+        Payment payment = findById(id);
+        if (payment.getIdLink() != null) {
+            throw new BusinessException("Payment " + payment.getLabel()
+                    + " cannot be deleted: it is linked to other payments. Unlink it in its view first.");
+        }
         historyRepository.deleteByPayment_IdPayment(id);
         attachmentsRepository.deleteByPayment_IdPayment(id);
         detailsRepository.deleteByPayment_IdPayment(id);
-        paymentRepository.deleteById(id);
-        paymentRepository.flush();
-
-        // Payments that were matched with the deleted one get their status recalculated.
-        if (!linked.isEmpty()) {
-            matchingService.recordHistory(linked, null, null, false, null, userId);
-        }
+        paymentRepository.delete(payment);
     }
 }

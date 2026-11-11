@@ -1,18 +1,13 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/header :: head('Bad request')}"></head>
+<head th:replace="~{fragments/header :: head('Action refused')}"></head>
 <body>
 <nav th:replace="~{fragments/navbar :: nav}"></nav>
 
 <main class="page-container narrow">
-    <section class="content-card">
-        <div class="empty-state">
-            <div class="empty-icon"><i class="bi bi-exclamation-circle"></i></div>
-            <h3>Bad request</h3>
-            <p>The request could not be understood. Check the values you entered and try again.</p>
-            <a class="btn btn-new" th:href="@{/dashboard}">Back to the dashboard</a>
-        </div>
-    </section>
+    <section th:replace="~{fragments/messages :: errorPage('bi-exclamation-circle', 'Action refused',
+             'The request could not be understood. Check the values you entered and try again.',
+             '/dashboard', 'Back to the dashboard')}"></section>
 </main>
 </body>
 </html>

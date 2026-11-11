@@ -15,8 +15,8 @@
 --     it never creates or drops tables (the application only validates the schema).
 --
 -- Run it ONCE as a server administrator (for example "sa"), connected to the server.
--- Then run table.sql. (The numbered migrations describe the former "spreadsheet" schema: since the rename to
--- "payment", a database is created with table.sql only.)
+-- Then run table.sql, then data.sql. (Migrations 000 to 011 describe the former "spreadsheet" schema: since the rename to
+-- "payment", a database is created with table.sql + data.sql; migrations from 012 on apply to such a database.)
 -- Safe to run again: nothing is created twice and an existing password is never changed.
 --
 -- Requirements: the server must accept SQL Server authentication ("SQL Server and Windows

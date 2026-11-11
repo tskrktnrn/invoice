@@ -13,7 +13,6 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import java.time.LocalDateTime;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
@@ -26,7 +25,6 @@ import org.hibernate.annotations.CreationTimestamp;
         uniqueConstraints = @UniqueConstraint(name = "UQ_user_email", columnNames = "email"))
 @Getter
 @Setter
-@NoArgsConstructor
 public class AppUser {
 
     @Id
@@ -40,7 +38,7 @@ public class AppUser {
     @Column(name = "name", nullable = false, length = 150)
     private String name;
 
-    /** Hash du mot de passe(Crypt, Argon2...), jamais en clair. */
+    /** BCrypt hash of the password, never the password itself. */
     @Column(name = "password", nullable = false, length = 255)
     private String password;
 

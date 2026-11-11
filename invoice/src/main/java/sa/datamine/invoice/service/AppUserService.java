@@ -1,14 +1,15 @@
 package sa.datamine.invoice.service;
 
 import java.util.List;
-import java.util.NoSuchElementException;
 
 import sa.datamine.invoice.dto.UserFormDto;
 import sa.datamine.invoice.entity.AppUser;
 import sa.datamine.invoice.entity.Role;
 import sa.datamine.invoice.entity.UserHistory;
 import sa.datamine.invoice.entity.UserStatus;
-import sa.datamine.invoice.exception.EmailAlreadyUsedException;
+import sa.datamine.invoice.exception.BusinessException;
+import sa.datamine.invoice.exception.FieldException;
+import sa.datamine.invoice.exception.NotFoundException;
 import sa.datamine.invoice.repository.AppUserRepository;
 import sa.datamine.invoice.repository.RoleRepository;
 import sa.datamine.invoice.repository.UserHistoryRepository;
@@ -28,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
  *       of the user, with who did it and an optional note.</li>
  *   <li>A user is never deleted: setting the status to INACTIVE is the way to retire an account.</li>
  *   <li>An administrator cannot change their own role or status: so at least one active administrator always remains.</li>
+ *   <li>A password is chosen at registration; afterwards only its owner changes it (current password required).</li>
  * </ul>
  */
 @Service
@@ -39,6 +41,10 @@ public class AppUserService {
 
     /** Rows per page of the history of a user. */
     public static final int HISTORY_PAGE_SIZE = 5;
+
+    /** Length of a password: 72 is the limit of BCrypt (bytes). */
+    private static final int PASSWORD_MIN = 8;
+    private static final int PASSWORD_MAX = 72;
 
     private final AppUserRepository appUserRepository;
     private final RoleRepository roleRepository;
@@ -70,14 +76,14 @@ public class AppUserService {
 
     /**
      * One page of the users whose name contains the first text OR whose email contains the second one
-     * (a blank text is ignored; both blank = every user).
+     * (a blank text is ignored; both blank = every user), with the given status (null = any).
      */
     @Transactional(readOnly = true)
-    public Page<AppUser> findPage(String name, String email, int page) {
+    public Page<AppUser> findPage(String name, String email, Integer statusId, int page) {
         String namePattern = PageSupport.containsPattern(name);
         String emailPattern = PageSupport.containsPattern(email);
         return PageSupport.query(page, LIST_PAGE_SIZE,
-                pageable -> appUserRepository.search(namePattern, emailPattern, pageable));
+                pageable -> appUserRepository.search(namePattern, emailPattern, statusId, pageable));
     }
 
     /** One page of the history of a user, newest first. */
@@ -90,7 +96,7 @@ public class AppUserService {
     @Transactional(readOnly = true)
     public UserFormDto findForm(Integer idUser) {
         AppUser user = appUserRepository.findWithRoleByIdUser(idUser)
-                .orElseThrow(() -> new NoSuchElementException("User not found"));
+                .orElseThrow(() -> new NotFoundException("User"));
         UserFormDto form = new UserFormDto();
         form.setIdUser(user.getIdUser());
         form.setName(user.getName());
@@ -109,7 +115,7 @@ public class AppUserService {
     private AppUser register(UserFormDto form, Integer actorId) {
         String email = form.getEmail().trim().toLowerCase();
         if (appUserRepository.existsByEmail(email)) {
-            throw new EmailAlreadyUsedException(email);
+            throw emailUsed(email);
         }
         UserStatus status = findStatus(form.getStatusId());
 
@@ -127,10 +133,10 @@ public class AppUserService {
 
     private AppUser update(UserFormDto form, Integer actorId) {
         AppUser user = appUserRepository.findWithRoleByIdUser(form.getIdUser())
-                .orElseThrow(() -> new NoSuchElementException("User not found"));
+                .orElseThrow(() -> new NotFoundException("User"));
         String email = form.getEmail().trim().toLowerCase();
         if (appUserRepository.existsByEmailAndIdUserNot(email, user.getIdUser())) {
-            throw new EmailAlreadyUsedException(email);
+            throw emailUsed(email);
         }
 
         Role role = findRole(form.getRoleId());
@@ -138,19 +144,17 @@ public class AppUserService {
         boolean ownAccount = user.getIdUser().equals(actorId);
         boolean statusChanged = !user.getUserStatus().getIdUserStatus().equals(status.getIdUserStatus());
         if (ownAccount && !user.getRole().getIdRole().equals(role.getIdRole())) {
-            throw new IllegalArgumentException("You cannot change your own role.");
+            throw new FieldException("roleId", "Your own role cannot be changed: another administrator must do it.");
         }
         if (ownAccount && statusChanged) {
-            throw new IllegalArgumentException("You cannot change your own status.");
+            throw new FieldException("statusId",
+                    "Your own status cannot be changed: another administrator must do it.");
         }
 
         user.setName(form.getName().trim());
         user.setEmail(email);
         user.setRole(role);
         user.setUserStatus(status);
-        if (form.hasPassword()) {
-            user.setPassword(passwordEncoder.encode(form.getPassword()));
-        }
         AppUser saved = persist(user, email);
 
         if (statusChanged) {
@@ -159,11 +163,54 @@ public class AppUserService {
         return saved;
     }
 
+    /** User list button: an ACTIVE user becomes INACTIVE and the other way round. Never your own account. */
+    @Transactional
+    public AppUser switchStatus(Integer idUser, Integer actorId) {
+        if (idUser.equals(actorId)) {
+            throw new BusinessException("Your own status cannot be changed: another administrator must do it.");
+        }
+        AppUser user = appUserRepository.findWithRoleByIdUser(idUser)
+                .orElseThrow(() -> new NotFoundException("User"));
+        String code = UserStatus.ACTIVE.equals(user.getUserStatus().getCode()) ? UserStatus.INACTIVE : UserStatus.ACTIVE;
+        UserStatus status = userStatusRepository.findByCode(code)
+                .orElseThrow(() -> new IllegalStateException("User status not found: " + code));
+        user.setUserStatus(status);
+        writeHistory(user, status, actorId, null);
+        return user;
+    }
+
+    /** The logged-in user changes their own password: the current one must be given. */
+    @Transactional
+    public void changePassword(Integer idUser, String currentPassword, String newPassword, String confirmPassword) {
+        AppUser user = appUserRepository.findById(idUser)
+                .orElseThrow(() -> new NotFoundException("User"));
+        if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw new BusinessException(
+                    "The password cannot be changed: the current password is incorrect. Type it again.");
+        }
+        checkNewPassword(newPassword, confirmPassword);
+        user.setPassword(passwordEncoder.encode(newPassword));
+    }
+
+    /** Rules of a new password (registration and change): 8 to 72 characters, typed twice. */
+    public static void checkNewPassword(String password, String confirmPassword) {
+        if (password == null || password.isBlank()) {
+            throw new BusinessException("Password is required.");
+        }
+        if (password.length() < PASSWORD_MIN || password.length() > PASSWORD_MAX) {
+            throw new BusinessException(
+                    "Password must have between " + PASSWORD_MIN + " and " + PASSWORD_MAX + " characters.");
+        }
+        if (!password.equals(confirmPassword)) {
+            throw new BusinessException("Password confirmation must be the same as the password.");
+        }
+    }
+
     private void writeHistory(AppUser user, UserStatus status, Integer actorId, String note) {
         UserHistory entry = new UserHistory();
         entry.setUser(user);
         entry.setUserStatus(status);
-        entry.setChangedBy(actorId == null ? null : appUserRepository.getReferenceById(actorId));
+        entry.setChangedBy(appUserRepository.getReferenceById(actorId));
         entry.setNote(note);
         userHistoryRepository.save(entry);
     }
@@ -174,19 +221,24 @@ public class AppUserService {
 
     private Role findRole(Integer idRole) {
         return roleRepository.findById(idRole)
-                .orElseThrow(() -> new IllegalArgumentException("Unknown role"));
+                .orElseThrow(() -> new FieldException("roleId", "Role not found: choose a role in the list."));
     }
 
     private UserStatus findStatus(Integer idStatus) {
         return userStatusRepository.findById(idStatus)
-                .orElseThrow(() -> new IllegalArgumentException("Unknown status"));
+                .orElseThrow(() -> new FieldException("statusId", "Status not found: choose a status in the list."));
+    }
+
+    /** Two accounts never share an email: shown under the Email field. */
+    private static FieldException emailUsed(String email) {
+        return new FieldException("email", "Email " + email + " cannot be used: another account already uses it.");
     }
 
     private AppUser persist(AppUser user, String email) {
         try {
             return appUserRepository.saveAndFlush(user);
         } catch (DataIntegrityViolationException e) {
-            throw new EmailAlreadyUsedException(email);
+            throw emailUsed(email);
         }
     }
 }

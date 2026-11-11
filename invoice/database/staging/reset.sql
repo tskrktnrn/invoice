@@ -7,7 +7,8 @@
 --   payment_details      -> GP invoice lines
 --   payment              -> the payments themselves
 --
--- NOT touched: client, country, currency, payment_status, role, user_status, app_user, user_history.
+-- NOT touched: client, country, currency, payment_status, role, user_status, app_user, user_history,
+--              gp_invoice, gp_invoice_status, gp_invoice_status_history.
 --
 -- Everything runs in one transaction: either all rows are deleted or none.
 -- Run it only on a development database: the deletion cannot be undone.
@@ -26,6 +27,8 @@ BEGIN TRANSACTION;
     DELETE FROM dbo.payment_attachments;
     DELETE FROM dbo.payment_details;
     DELETE FROM dbo.payment;
+    DELETE FROM dbo.client;
+    DELETE FROM dbo.gp_invoice;
 
 COMMIT TRANSACTION;
 GO

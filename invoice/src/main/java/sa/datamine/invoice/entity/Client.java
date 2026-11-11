@@ -11,14 +11,12 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
 @Table(name = "client")
 @Getter
 @Setter
-@NoArgsConstructor
 public class Client {
 
     @Id
@@ -26,12 +24,14 @@ public class Client {
     @Column(name = "id_client")
     private Integer idClient;
 
+    /** What the bank gives: client or company name, bank account number... */
     @Column(name = "name", nullable = false, length = 150)
     private String name;
 
     @Column(name = "billing_address", length = 500)
     private String billingAddress;
 
+    /** Client ID in the internal system (CID001...): optional, entered later; unique when given. */
     @Column(name = "account_number", length = 100)
     private String accountNumber;
 

@@ -14,7 +14,6 @@ public class CustomUserDetails implements UserDetails{
     private final String displayName;
     private final String passwordHash;
     private final String roleCode;
-    private final String roleLabel;
     private final String statusCode;
 
     public CustomUserDetails(AppUser user) {
@@ -23,11 +22,10 @@ public class CustomUserDetails implements UserDetails{
         this.displayName = user.getName();
         this.passwordHash = user.getPassword();
         this.roleCode = user.getRole().getCode();
-        this.roleLabel = user.getRole().getValue();
         this.statusCode = user.getUserStatus().getCode();
     }
 
-    @Override 
+    @Override
     public Collection<? extends GrantedAuthority> getAuthorities(){
         return List.of(new SimpleGrantedAuthority("ROLE_" + roleCode));
     }
@@ -37,24 +35,9 @@ public class CustomUserDetails implements UserDetails{
         return passwordHash;
     }
 
-    @Override 
+    @Override
     public String getUsername() {
         return email;
-    }
-
-    @Override
-    public boolean isAccountNonExpired() {
-        return true;
-    }
-
-    @Override
-    public boolean isAccountNonLocked() {
-        return true;
-    }
-
-    @Override
-    public boolean isCredentialsNonExpired() {
-        return true;
     }
 
     @Override
@@ -67,19 +50,11 @@ public class CustomUserDetails implements UserDetails{
         return id;
     }
 
-    public String getEmail() {
-        return email;
-    }
-
     public String getDisplayName() {
         return displayName;
     }
 
     public String getRoleCode() {
         return roleCode;
-    }
-
-    public String getRoleLabel() {
-        return roleLabel;
     }
 }

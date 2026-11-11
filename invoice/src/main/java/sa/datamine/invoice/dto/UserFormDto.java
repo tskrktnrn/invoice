@@ -9,7 +9,7 @@ import lombok.Setter;
 
 /**
  * Form of the user management screen, used to register a user and to edit one.
- * When editing, a blank password means "keep the current password".
+ * The password is only part of the registration: afterwards only its owner changes it.
  */
 @Getter
 @Setter
@@ -17,27 +17,27 @@ public class UserFormDto {
 
     private Integer idUser;
 
-    @NotBlank(message = "Name is required")
-    @Size(max = 150, message = "150 characters maximum")
+    @NotBlank(message = "Name is required.")
+    @Size(max = 150, message = "Name cannot exceed 150 characters.")
     private String name;
 
-    @NotBlank(message = "Email is required")
-    @Email(message = "Email invalid")
-    @Size(max = 255, message = "255 characters maximum")
+    @NotBlank(message = "Email is required.")
+    @Email(message = "Email must be a valid address, like name@company.com.")
+    @Size(max = 255, message = "Email cannot exceed 255 characters.")
     private String email;
 
-    @NotNull(message = "Role is required")
+    @NotNull(message = "Role is required.")
     private Integer roleId;
 
     /** Active (default) or Inactive. Only an active user can log in. */
-    @NotNull(message = "Status is required")
+    @NotNull(message = "Status is required.")
     private Integer statusId;
 
     /** Saved in the history of the user together with a change of status. */
-    @Size(max = 1000, message = "1000 characters maximum")
+    @Size(max = 1000, message = "Note cannot exceed 1000 characters.")
     private String note;
 
-    /** Required when registering, optional when editing. Checked by the controller (8 to 72 characters). */
+    /** Registration only. Checked by AppUserService.checkNewPassword (8 to 72 characters, typed twice). */
     private String password;
 
     private String confirmPassword;
@@ -45,9 +45,5 @@ public class UserFormDto {
     /** True while registering a new user (no id yet). */
     public boolean isCreation() {
         return idUser == null;
-    }
-
-    public boolean hasPassword() {
-        return password != null && !password.isBlank();
     }
 }

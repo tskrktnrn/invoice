@@ -1,49 +1,71 @@
 package sa.datamine.invoice.dto;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
+/**
+ * The dashboard of a period: headline figures, then three breakdowns of its payments (each one a chart and its
+ * table, whose rows open the payment list with the same filter). Every figure counts the payments dated in the period.
+ */
 @Getter
 @AllArgsConstructor
 public class DashboardDto {
 
+    /** First and last day of the period, both included. */
+    private final LocalDate from;
+    private final LocalDate to;
+
     private final long paymentCount;
     private final long clientCount;
-    private final BigDecimal invoicedTotal;
-    private final BigDecimal receivedTotal;
+    private final long withoutClientCount;
 
-    /** Sum of the GP invoice amounts of every matching group (a GP invoice is counted once). */
-    private final BigDecimal gpTotal;
-
-    /** Number of distinct GP invoices linked to at least one payment. */
+    /** GP invoices linked to the payments of the period. */
     private final long gpInvoiceCount;
 
-    /** Received money not yet covered by GP invoices, and the number of groups concerned. */
-    private final BigDecimal unallocatedTotal;
-    private final long unallocatedGroupCount;
+    /** One per currency of the banks (USD first), zero when nothing was received in it. */
+    private final List<Received> received;
 
-    /** Number of payments per status, always one entry per status, in display order. */
-    private final List<StatusCount> statusCounts;
+    /** Every payment status, in the order of the work: not matched first, completed last. */
+    private final List<Part> statuses;
 
-    private final List<ClientSummary> topClients;
+    /** Payments per "day", "week" or "month", from the first to the last day of the period. */
+    private final String timelineUnit;
+    private final List<Bucket> timeline;
+
+    /** The clients with the most payments. */
+    private final List<Part> topClients;
 
     @Getter
     @AllArgsConstructor
-    public static class StatusCount {
+    public static class Received {
+        private final Integer currencyId;
         private final String code;
-        private final String label;
-        private final long count;
+        private final long payments;
+        private final BigDecimal amount;
     }
 
+    /** A line of a breakdown. The key (a status code or a client id) is the filter of its payment list. */
     @Getter
     @AllArgsConstructor
-    public static class ClientSummary {
-        private final Integer id;
-        private final String name;
-        private final long invoiceCount;
-        private final BigDecimal invoicedTotal;
+    public static class Part {
+        private final String key;
+        private final String label;
+        private final long payments;
+        /** Share of the payments of the period, in percent. */
+        private final int share;
+    }
+
+    /** A step of the timeline: its first and last day (the filter of its payment list). */
+    @Getter
+    @AllArgsConstructor
+    public static class Bucket {
+        private final LocalDate from;
+        private final LocalDate to;
+        private final String label;
+        private final long payments;
     }
 }

@@ -16,11 +16,12 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.PaymentDetailsFormDto;
 import sa.datamine.invoice.entity.PaymentDetails;
+import sa.datamine.invoice.exception.BusinessException;
 import sa.datamine.invoice.exception.GpAlreadyUsedException;
 import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.AuditService;
 import sa.datamine.invoice.service.AuditSnapshot;
-import sa.datamine.invoice.service.CurrencyService;
+import sa.datamine.invoice.service.GpInvoiceService;
 import sa.datamine.invoice.service.PaymentDetailsService;
 import sa.datamine.invoice.service.PaymentService;
 
@@ -32,7 +33,7 @@ public class PaymentDetailsController {
 
     private final PaymentDetailsService detailsService;
     private final PaymentService paymentService;
-    private final CurrencyService currencyService;
+    private final GpInvoiceService gpInvoiceService;
     private final AuditService auditService;
 
     @PostMapping("/details")
@@ -45,15 +46,14 @@ public class PaymentDetailsController {
         try {
             PaymentDetails detail = detailsService.addGp(paymentId, form, principal.getId());
             auditService.record("CREATE", "PaymentDetails", detail.getIdPaymentDetails(),
-                    "GP invoice created", null, AuditSnapshot.detail(detail), "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success", "GP invoice created");
+                    "GP invoice linked", null, AuditSnapshot.detail(detail), "SUCCESS", null);
+            Flash.success(redirectAttributes, "GP invoice " + detail.getGpId() + " linked.");
         } catch (GpAlreadyUsedException exception) {
             // The GP invoice belongs to another payment: warn, with a link to that payment.
-            redirectAttributes.addFlashAttribute("error", exception.getMessage());
-            redirectAttributes.addFlashAttribute("errorLinkUrl", "/payments/view/" + exception.getPaymentId());
-            redirectAttributes.addFlashAttribute("errorLinkLabel", "Open " + exception.getInvoiceId());
-        } catch (IllegalArgumentException exception) {
-            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+            Flash.error(redirectAttributes, exception.getMessage(),
+                    "/payments/view/" + exception.getPaymentId(), "Open " + exception.getPaymentLabel());
+        } catch (BusinessException exception) {
+            Flash.error(redirectAttributes, exception.getMessage());
         }
         return redirectToView(paymentId);
     }
@@ -69,17 +69,15 @@ public class PaymentDetailsController {
             PaymentDetails detail = detailsService.findDetailInGroup(paymentId, detailId);
 
             PaymentDetailsFormDto form = new PaymentDetailsFormDto();
-            form.setGpId(detail.getGpId());
-            form.setAmount(detail.getAmount());
-            form.setCurrencyId(detail.getCurrency().getIdCurrency());
+            form.setGpInvoiceId(detail.getGpInvoice().getIdGpInvoice());
 
             model.addAttribute("payment", paymentService.findById(paymentId));
             model.addAttribute("detail", detail);
-            model.addAttribute("currencies", currencyService.findAll());
+            model.addAttribute("gpInvoices", gpInvoiceService.findAll());
             model.addAttribute("detailsForm", form);
             return "payment/gp-form";
-        } catch (IllegalArgumentException exception) {
-            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+        } catch (BusinessException exception) {
+            Flash.error(redirectAttributes, exception.getMessage());
             return redirectToView(paymentId);
         }
     }
@@ -95,13 +93,13 @@ public class PaymentDetailsController {
         try {
             // The "before" values are read before the update: the update changes the loaded GP invoice in place.
             Map<String, Object> before = AuditSnapshot.detail(detailsService.findDetailInGroup(paymentId, detailId));
-            detailsService.updateGp(paymentId, detailId, form, principal.getId());
-            Map<String, Object> after = AuditSnapshot.detail(detailsService.findDetailInGroup(paymentId, detailId));
-            auditService.record("UPDATE", "PaymentDetails", detailId, "GP invoice updated",
-                    before, after, "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success", "GP invoice updated");
-        } catch (IllegalArgumentException exception) {
-            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+            PaymentDetails updated = detailsService.updateGp(paymentId, detailId, form, principal.getId());
+            auditService.record("UPDATE", "PaymentDetails", detailId, "GP invoice link updated",
+                    before, AuditSnapshot.detail(updated), "SUCCESS", null);
+            Flash.success(redirectAttributes,
+                    "GP invoice link updated: it now uses GP invoice " + updated.getGpId() + ".");
+        } catch (BusinessException exception) {
+            Flash.error(redirectAttributes, exception.getMessage());
         }
         return redirectToView(paymentId);
     }
@@ -116,11 +114,11 @@ public class PaymentDetailsController {
         try {
             Map<String, Object> before = AuditSnapshot.detail(detailsService.findDetailInGroup(paymentId, detailId));
             detailsService.deleteDetail(paymentId, detailId, principal.getId());
-            auditService.record("DELETE", "PaymentDetails", detailId, "GP invoice deleted",
+            auditService.record("DELETE", "PaymentDetails", detailId, "GP invoice link deleted",
                     before, null, "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success", "GP invoice deleted");
-        } catch (IllegalArgumentException exception) {
-            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+            Flash.success(redirectAttributes, "GP invoice " + before.get("gpId") + " removed from the payment.");
+        } catch (BusinessException exception) {
+            Flash.error(redirectAttributes, exception.getMessage());
         }
         return redirectToView(paymentId);
     }
@@ -137,9 +135,9 @@ public class PaymentDetailsController {
             // The record is the payment (its id), so the module is Payment.
             auditService.record("UPDATE", "Payment", paymentId, "Note created",
                     null, Map.of("note", note), "SUCCESS", null);
-            redirectAttributes.addFlashAttribute("success", "Note created");
-        } catch (IllegalArgumentException exception) {
-            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+            Flash.success(redirectAttributes, "Note added.");
+        } catch (BusinessException exception) {
+            Flash.error(redirectAttributes, exception.getMessage());
         }
         return redirectToView(paymentId);
     }

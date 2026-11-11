@@ -1,13 +1,16 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org"
-      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/header :: head('Dashboard')}"></head>
 <body>
 <nav th:replace="~{fragments/navbar :: nav}"></nav>
 
-<main class="page-container">
+<!--
+  Dashboard of a period (this month by default). Every figure counts the payments dated in the period; every
+  "Open payments" link, table row and chart bar opens the payment list with the same filter.
+  The charts are drawn by app.js from the table of their card (View chart / View table).
+-->
+<main class="page-container" th:with="from=${dashboard.from}, to=${dashboard.to}">
 
-    <!-- Header: title on the left, the one main action on the right -->
     <div class="page-header">
         <div>
             <h1 class="page-title">
@@ -15,318 +18,215 @@
                 Dashboard
             </h1>
             <p class="page-description">
-                Welcome back, <span sec:authentication="principal.displayName">there</span>.
-                Here is where your invoices and payments stand.
+                Payments dated from <strong th:text="${from}">2026-11-01</strong>
+                to <strong th:text="${to}">2026-11-11</strong>.
             </p>
         </div>
-
         <div class="header-actions">
-            <a class="btn btn-new" th:href="@{/payments/new}">
-                <i class="bi bi-plus-lg me-2"></i>New payment
+            <a class="btn btn-new" th:href="@{/powerbi/Report.pbix}" download
+               title="Downloads the report, to open with Power BI Desktop">
+                <i class="bi bi-bar-chart-line me-2"></i>Open the Power BI report
             </a>
         </div>
     </div>
 
-    <!-- Row 1: four tiles, information only (label, value, caption) -->
+    <!-- Period: ready-made periods, or any dates -->
+    <section class="content-card">
+        <form class="filter-form" method="get" th:action="@{/dashboard}">
+            <div class="filter-row filter-row-end period-row">
+                <div class="filter-actions">
+                    <a class="reset-button" th:each="period : ${periods}"
+                       th:href="@{/dashboard(from=${period.from}, to=${period.to})}"
+                       th:attr="aria-current=${period.from == from and period.to == to} ? 'true'"
+                       th:text="${period.label}">This month</a>
+                </div>
+                <div>
+                    <label for="from">From</label>
+                    <input id="from" name="from" type="date" th:value="${from}" required>
+                </div>
+                <div>
+                    <label for="to">To</label>
+                    <input id="to" name="to" type="date" th:value="${to}" required>
+                </div>
+                <div class="filter-actions">
+                    <button class="filter-button" type="submit">
+                        <i class="bi bi-funnel me-1"></i>Filter
+                    </button>
+                </div>
+            </div>
+        </form>
+    </section>
+
+    <!-- Headline figures: label, value, caption, and the list behind the figure -->
     <section class="kpi-grid">
         <article class="kpi-tile">
             <div class="kpi-label"><i class="bi bi-receipt-cutoff"></i>Payments</div>
-            <div class="kpi-value" th:text="${dashboard.paymentCount}">0</div>
-            <div class="kpi-caption" th:text="|${dashboard.clientCount} clients|">0 clients</div>
-        </article>
-
-        <article class="kpi-tile">
-            <div class="kpi-label"><i class="bi bi-cash-stack"></i>Total invoiced</div>
-            <div class="kpi-value"
-                 th:text="${#numbers.formatDecimal(dashboard.invoicedTotal, 1, 'COMMA', 2, 'POINT')}">0.00</div>
-            <div class="kpi-caption">Invoice amounts, USD</div>
-        </article>
-
-        <article class="kpi-tile">
-            <div class="kpi-label"><i class="bi bi-wallet2"></i>Total received</div>
-            <div class="kpi-value"
-                 th:text="${#numbers.formatDecimal(dashboard.receivedTotal, 1, 'COMMA', 2, 'POINT')}">0.00</div>
-            <div class="kpi-caption">Bank payments recorded</div>
-        </article>
-
-        <article class="kpi-tile">
-            <div class="kpi-label"><i class="bi bi-diagram-3"></i>Total GP amount</div>
-            <div class="kpi-value"
-                 th:text="${#numbers.formatDecimal(dashboard.gpTotal, 1, 'COMMA', 2, 'POINT')}">0.00</div>
+            <div class="kpi-value" th:text="${#numbers.formatInteger(dashboard.paymentCount, 1, 'COMMA')}">0</div>
             <div class="kpi-caption"
-                 th:text="|${dashboard.gpInvoiceCount} GP invoices linked|">0 GP invoices linked</div>
+                 th:text="|From ${#numbers.formatInteger(dashboard.clientCount, 1, 'COMMA')} ${dashboard.clientCount == 1 ? 'client' : 'clients'}|">From 0 clients</div>
+            <a class="open-link" th:href="@{/payments(dateFrom=${from}, dateTo=${to})}">
+                Open payments<i class="bi bi-arrow-right"></i>
+            </a>
+        </article>
+
+        <article class="kpi-tile" th:each="currency : ${dashboard.received}">
+            <div class="kpi-label">
+                <i class="bi bi-cash-stack"></i><span th:text="|Received in ${currency.code}|">Received in USD</span>
+            </div>
+            <div class="kpi-value"
+                 th:text="${#numbers.formatDecimal(currency.amount, 1, 'COMMA', 2, 'POINT')}">0.00</div>
+            <div class="kpi-caption"
+                 th:text="|${#numbers.formatInteger(currency.payments, 1, 'COMMA')} ${currency.payments == 1 ? 'payment' : 'payments'}|">0 payments</div>
+            <a class="open-link"
+               th:href="@{/payments(currencyId=${currency.currencyId}, dateFrom=${from}, dateTo=${to})}">
+                Open payments<i class="bi bi-arrow-right"></i>
+            </a>
+        </article>
+
+        <article class="kpi-tile">
+            <div class="kpi-label"><i class="bi bi-link-45deg"></i>GP invoices linked</div>
+            <div class="kpi-value" th:text="${#numbers.formatInteger(dashboard.gpInvoiceCount, 1, 'COMMA')}">0</div>
+            <div class="kpi-caption">To the payments of the period</div>
         </article>
     </section>
 
-    <!-- Row 2: two panels of the same size; every row opens the matching filtered list -->
     <div class="top-grid">
 
+        <!-- Matching status: a pie, one slice per status (in the order of the work, in the colour of its status) -->
         <section class="content-card">
             <div class="card-toolbar">
-                <h2><i class="bi bi-pie-chart"></i>Matching status</h2>
-                <button class="btn-action btn-view view-toggle" type="button"
-                        data-table-target="statusTableView" data-chart-target="statusChartView"
-                        aria-controls="statusTableView statusChartView" aria-pressed="false">
-                    <i class="bi bi-bar-chart-line"></i><span>Show chart</span>
+                <h2><i class="bi bi-check2-square"></i>Matching status</h2>
+                <button class="btn-action view-toggle" type="button" data-view-toggle
+                        th:if="${dashboard.paymentCount > 0}">
+                    <i class="bi bi-table"></i><span>View table</span>
                 </button>
             </div>
-
-            <div id="statusTableView" class="link-list">
-                <a class="link-row" th:each="status : ${dashboard.statusCounts}"
-                   th:href="@{/payments(statusCode=${status.code})}"
-                   th:title="|Show ${status.label} payments|">
-                    <span class="status-badge" th:text="${status.label}">Not matched</span>
-                    <span class="link-row-count" th:text="${status.count}">0</span>
-                    <i class="bi bi-chevron-right"></i>
-                </a>
-            </div>
-
-            <div id="statusChartView" class="dashboard-view-hidden">
-                <div class="chart-wrap chart-wrap-doughnut">
-                    <canvas id="statusChart"></canvas>
+            <th:block th:if="${dashboard.paymentCount > 0}">
+                <div class="chart-wrap" data-view="chart" data-chart="pie">
+                    <canvas role="img" aria-label="Share of the payments per matching status (the table view lists the values)"></canvas>
                 </div>
-            </div>
-
-            <dl class="kv">
-                <div>
-                    <dt>Unallocated received amount</dt>
-                    <dd th:text="${#numbers.formatDecimal(dashboard.unallocatedTotal, 1, 'COMMA', 2, 'POINT')}">0.00</dd>
+                <div class="table-responsive" data-view="table" hidden>
+                    <table class="table table-compact" data-sortable>
+                        <thead>
+                        <tr>
+                            <th>Status</th>
+                            <th class="num">Payments</th>
+                            <th class="num">Share</th>
+                            <th></th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="status : ${dashboard.statuses}"
+                            th:with="href=@{/payments(statusCode=${status.key}, dateFrom=${from}, dateTo=${to})}"
+                            th:attr="data-href=${href}, data-label=${#strings.toUpperCase(status.label)},
+                                     data-value=${status.payments}, data-share=${status.share}">
+                            <td><span class="status-badge" th:attr="data-status=${status.key}"
+                                      th:text="${status.label}">Not matched</span></td>
+                            <td class="num" th:text="${#numbers.formatInteger(status.payments, 1, 'COMMA')}">0</td>
+                            <td class="num" th:text="|${status.share} %|">0 %</td>
+                            <td class="num">
+                                <a class="open-link" th:href="${href}">Open payments<i class="bi bi-arrow-right"></i></a>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
                 </div>
-                <div>
-                    <dt>Groups with money to allocate</dt>
-                    <dd th:text="${dashboard.unallocatedGroupCount}">0</dd>
-                </div>
-            </dl>
-
+            </th:block>
+            <p class="empty-state" th:unless="${dashboard.paymentCount > 0}">No payment in this period.</p>
             <div class="table-footer">
-                <span>A group is complete when its received total equals its GP total.</span>
-                <a class="btn-action btn-view" th:href="@{/payments}">
-                    <i class="bi bi-list-ul"></i>Open list
-                </a>
+                <span>The current status of each payment of the period.</span>
             </div>
         </section>
 
+        <!-- Top clients: one bar per client, most payments first -->
         <section class="content-card">
             <div class="card-toolbar">
-                <h2><i class="bi bi-people"></i>Top 10 clients</h2>
-                <button class="btn-action btn-view view-toggle" type="button"
-                        data-table-target="clientTableView" data-chart-target="clientChartView"
-                        aria-controls="clientTableView clientChartView" aria-pressed="false">
-                    <i class="bi bi-bar-chart-line"></i><span>Show chart</span>
+                <h2><i class="bi bi-people"></i>Top clients</h2>
+                <button class="btn-action view-toggle" type="button" data-view-toggle
+                        th:if="${!#lists.isEmpty(dashboard.topClients)}">
+                    <i class="bi bi-table"></i><span>View table</span>
                 </button>
             </div>
-
-            <div id="clientTableView" class="table-responsive">
-                <table class="table table-compact">
-                    <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Client</th>
-                        <th class="num">Payments</th>
-                        <th class="num">Invoiced total</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr th:each="client, stat : ${dashboard.topClients}">
-                        <td class="client-id" th:text="${stat.count}">1</td>
-                        <td>
-                            <a class="invoice-number"
-                               th:href="@{/payments(clientIds=${client.id})}"
-                               th:title="|Show the payments of ${client.name}|"
-                               th:text="${client.name}">Client name</a>
-                        </td>
-                        <td class="num" th:text="${client.invoiceCount}">0</td>
-                        <td class="num">
-                            <div class="money">
-                                <span class="amount"
-                                      th:text="${#numbers.formatDecimal(client.invoicedTotal, 1, 'COMMA', 2, 'POINT')}">0.00</span>
-                                <span class="currency-badge">USD</span>
-                            </div>
-                        </td>
-                    </tr>
-                    <tr th:if="${#lists.isEmpty(dashboard.topClients)}">
-                        <td colspan="4" class="empty-state">No client activity yet.</td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <div id="clientChartView" class="dashboard-view-hidden">
-                <div class="chart-wrap chart-wrap-clients">
-                    <canvas id="clientsChart"></canvas>
+            <th:block th:if="${!#lists.isEmpty(dashboard.topClients)}">
+                <div class="chart-wrap" data-view="chart" data-chart="bars">
+                    <canvas role="img" aria-label="Payments per client (the table view lists the values)"></canvas>
                 </div>
-            </div>
-
+                <div class="table-responsive" data-view="table" hidden>
+                    <table class="table table-compact" data-sortable>
+                        <thead>
+                        <tr>
+                            <th>Client</th>
+                            <th class="num">Payments</th>
+                            <th class="num">Share</th>
+                            <th></th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="client : ${dashboard.topClients}"
+                            th:with="href=@{/payments(clientIds=${client.key}, dateFrom=${from}, dateTo=${to})}"
+                            th:attr="data-href=${href}, data-label=${client.label},
+                                     data-value=${client.payments}, data-share=${client.share}">
+                            <td th:text="${client.label}">Client name</td>
+                            <td class="num" th:text="${#numbers.formatInteger(client.payments, 1, 'COMMA')}">0</td>
+                            <td class="num" th:text="|${client.share} %|">0 %</td>
+                            <td class="num">
+                                <a class="open-link" th:href="${href}">Open payments<i class="bi bi-arrow-right"></i></a>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </th:block>
+            <p class="empty-state" th:if="${#lists.isEmpty(dashboard.topClients)}">No client on the payments of this period.</p>
             <div class="table-footer">
-                <span>Ranked by number of payments.</span>
-                <a class="btn-action btn-view" th:href="@{/clients}">
-                    <i class="bi bi-people"></i>View clients
-                </a>
+                <span>Clients with the most payments.</span>
+                <span th:if="${dashboard.withoutClientCount > 0}"
+                      th:text="|${#numbers.formatInteger(dashboard.withoutClientCount, 1, 'COMMA')} ${dashboard.withoutClientCount == 1 ? 'payment has' : 'payments have'} no client yet.|">2 payments have no client yet.</span>
             </div>
         </section>
 
     </div>
 
-    <section class="chart-grid">
-        <article class="content-card chart-card">
-            <div class="card-toolbar">
-                <h2><i class="bi bi-bar-chart-line me-2"></i>Allocation overview</h2>
+    <!-- Payments over time: one column per day, week or month of the period -->
+    <section class="content-card">
+        <div class="card-toolbar">
+            <h2><i class="bi bi-calendar3"></i><span th:text="|Payments per ${dashboard.timelineUnit}|">Payments per day</span></h2>
+            <button class="btn-action view-toggle" type="button" data-view-toggle
+                    th:if="${dashboard.paymentCount > 0}">
+                <i class="bi bi-table"></i><span>View table</span>
+            </button>
+        </div>
+        <th:block th:if="${dashboard.paymentCount > 0}">
+            <div class="chart-wrap" data-view="chart" data-chart="columns">
+                <canvas role="img" aria-label="Payments over time (the table view lists the values)"></canvas>
             </div>
-            <div class="chart-wrap">
-                <canvas id="allocationChart"></canvas>
+            <div class="table-responsive" data-view="table" hidden>
+                <table class="table table-compact" data-sortable>
+                    <thead>
+                    <tr>
+                        <th th:text="${#strings.capitalize(dashboard.timelineUnit)}">Day</th>
+                        <th class="num">Payments</th>
+                        <th></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="bucket : ${dashboard.timeline}"
+                        th:with="href=@{/payments(dateFrom=${bucket.from}, dateTo=${bucket.to})}"
+                        th:attr="data-href=${href}, data-label=${bucket.label}, data-value=${bucket.payments}">
+                        <td th:text="${bucket.label}">01 Nov</td>
+                        <td class="num" th:text="${#numbers.formatInteger(bucket.payments, 1, 'COMMA')}">0</td>
+                        <td class="num">
+                            <a class="open-link" th:href="${href}">Open payments<i class="bi bi-arrow-right"></i></a>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
             </div>
-        </article>
-
+        </th:block>
+        <p class="empty-state" th:unless="${dashboard.paymentCount > 0}">No payment in this period.</p>
     </section>
 </main>
 
-<style>
-    .chart-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 16px;
-        margin-top: 16px;
-    }
-
-    .chart-card {
-        min-width: 0;
-    }
-
-    .chart-card-wide {
-        grid-column: 1 / -1;
-    }
-
-    .dashboard-view-hidden {
-        display: none;
-    }
-
-    .view-toggle {
-        width: auto;
-        min-width: 116px;
-    }
-
-    .chart-wrap {
-        height: 280px;
-        padding: 18px 22px 24px;
-        position: relative;
-    }
-
-    .chart-wrap-doughnut {
-        max-width: 420px;
-        margin: 0 auto;
-    }
-
-    .chart-wrap-clients {
-        height: 360px;
-    }
-
-    @media (max-width: 800px) {
-        .chart-grid {
-            grid-template-columns: 1fr;
-        }
-
-        .chart-card-wide {
-            grid-column: auto;
-        }
-    }
-</style>
-
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<script th:inline="javascript">
-    const statusData = /*[[${dashboard.statusCounts}]]*/ [];
-    const clientData = /*[[${dashboard.topClients}]]*/ [];
-    const statusLabels = statusData.map(status => status.label);
-    const statusValues = statusData.map(status => status.count);
-    const clientLabels = clientData.map(client => client.name);
-    const clientValues = clientData.map(client => client.invoiceCount);
-
-    const chartColors = ['#608BA6', '#313030', '#608BA6', '#313030', '#608BA6', '#313030'];
-
-    const statusChart = new Chart(document.getElementById('statusChart'), {
-        type: 'doughnut',
-        data: {
-            labels: statusLabels,
-            datasets: [{
-                data: statusValues,
-                backgroundColor: chartColors,
-                borderWidth: 3,
-                borderColor: '#FFFFFF'
-            }]
-        },
-        options: {
-            maintainAspectRatio: false,
-            plugins: { legend: { position: 'bottom' } },
-            cutout: '66%'
-        }
-    });
-
-    new Chart(document.getElementById('allocationChart'), {
-        type: 'bar',
-        data: {
-            labels: ['Received', 'Allocated', 'Unallocated'],
-            datasets: [{
-                data: [
-                    /*[[${dashboard.receivedTotal}]]*/ 0,
-                    /*[[${dashboard.gpTotal}]]*/ 0,
-                    /*[[${dashboard.unallocatedTotal}]]*/ 0
-                ],
-                backgroundColor: ['#608BA6', '#313030', '#608BA6'],
-                borderRadius: 7,
-                borderSkipped: false
-            }]
-        },
-        options: {
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
-        }
-    });
-
-    const clientsChart = new Chart(document.getElementById('clientsChart'), {
-        type: 'bar',
-        data: {
-            labels: clientLabels,
-            datasets: [{
-                label: 'Payments',
-                data: clientValues,
-                backgroundColor: '#608BA6',
-                borderRadius: 6,
-                barThickness: 18
-            }]
-        },
-        options: {
-            indexAxis: 'y',
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
-        }
-    });
-
-    document.querySelectorAll('.view-toggle').forEach(toggle => {
-        toggle.addEventListener('click', () => {
-            const tableView = document.getElementById(toggle.dataset.tableTarget);
-            const chartView = document.getElementById(toggle.dataset.chartTarget);
-            const showingChart = chartView.classList.contains('dashboard-view-hidden');
-
-            tableView.classList.toggle('dashboard-view-hidden', showingChart);
-            chartView.classList.toggle('dashboard-view-hidden', !showingChart);
-            toggle.setAttribute('aria-pressed', String(showingChart));
-            toggle.querySelector('i').className = showingChart
-                ? 'bi bi-table'
-                : 'bi bi-bar-chart-line';
-            toggle.querySelector('span').textContent = showingChart
-                ? 'Show table'
-                : 'Show chart';
-
-            if (showingChart) {
-                if (toggle.dataset.chartTarget === 'statusChartView') {
-                    statusChart.resize();
-                } else {
-                    clientsChart.resize();
-                }
-            }
-        });
-    });
-</script>
 </body>
 </html>

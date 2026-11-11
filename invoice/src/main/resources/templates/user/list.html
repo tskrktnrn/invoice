@@ -26,25 +26,20 @@
         </a>
     </div>
 
-    <div th:if="${error}" class="alert alert-danger">
-        <i class="bi bi-exclamation-triangle me-2"></i><span th:text="${error}">Error</span>
-    </div>
-    <div th:if="${success}" class="alert alert-success">
-        <i class="bi bi-check-circle me-2"></i><span th:text="${success}">Success</span>
-    </div>
+    <th:block th:replace="~{fragments/messages :: flash}"></th:block>
 
     <section class="content-card">
         <div class="card-toolbar">
             <h2>
                 User list
-                <span class="record-count" th:text="${page.totalElements}">0</span>
+                <span class="record-count" th:text="${#numbers.formatInteger(page.totalElements, 1, 'COMMA')}">0</span>
             </h2>
         </div>
 
         <!-- The search runs in the database, so it covers every page, not only the one shown. -->
         <form class="filter-form" method="get" th:action="@{/users}">
 
-            <!-- Name | Email | buttons -->
+            <!-- Name | Email | Status | buttons -->
             <div class="filter-row filter-row-end">
                 <div>
                     <label for="name">Name</label>
@@ -56,6 +51,17 @@
                     <label for="email">Email</label>
                     <input id="email" name="email" type="search" th:value="${email}"
                            placeholder="Search emails...">
+                </div>
+
+                <div>
+                    <label for="statusId">Status</label>
+                    <select id="statusId" name="statusId">
+                        <option value="">All statuses</option>
+                        <option th:each="status : ${statuses}"
+                                th:value="${status.idUserStatus}"
+                                th:text="${status.value}"
+                                th:selected="${status.idUserStatus == statusId}">Active</option>
+                    </select>
                 </div>
 
                 <div class="filter-actions">
@@ -74,7 +80,7 @@
         <div th:replace="~{fragments/filter :: summary(${page}, ${activeFilters}, '/users')}"></div>
 
         <div class="table-responsive">
-            <table class="table">
+            <table class="table" data-sortable>
                 <thead>
                 <tr>
                     <th>ID</th>
@@ -98,15 +104,26 @@
                         </div>
                     </td>
                     <td th:text="${u.email}">user@example.com</td>
-                    <td><span class="status-badge" th:text="${u.role.value}">Member</span></td>
-                    <td><span class="status-badge" th:text="${u.userStatus.value}">Active</span></td>
-                    <td th:text="${#temporals.format(u.dateAdd, 'yyyy-MM-dd HH:mm')}">2026-01-01 00:00</td>
+                    <td th:text="${u.role.value}">Member</td>
+                    <td><span class="status-badge" th:attr="data-status=${u.userStatus.code}" th:text="${u.userStatus.value}">Active</span></td>
+                    <td th:text="${#temporals.format(u.dateAdd, 'yyyy-MM-dd')}">2026-01-01</td>
                     <td>
                         <div class="action-buttons">
                             <a th:href="@{/users/edit/{id}(id=${u.idUser})}"
                                class="btn-action btn-edit" title="Edit user">
                                 <i class="bi bi-pencil-square"></i>Edit
                             </a>
+                            <!-- Active <-> inactive in one click (history written); never on your own account -->
+                            <form th:if="${u.idUser != currentUserId}"
+                                  th:with="active=${u.userStatus.code == 'ACTIVE'}"
+                                  th:action="@{/users/switch-status/{id}(id=${u.idUser})}" method="post"
+                                  th:attr="data-confirm=|${active ? 'Deactivate' : 'Activate'} user ${u.name}? ${active ? 'They can no longer log in.' : 'They can log in again.'}|">
+                                <button type="submit" class="btn-action"
+                                        th:title="${active} ? 'An inactive user cannot log in' : 'The user can log in again'">
+                                    <i class="bi" th:classappend="${active} ? 'bi-toggle-off' : 'bi-toggle-on'"></i>
+                                    <span th:text="${active} ? 'Deactivate' : 'Activate'">Deactivate</span>
+                                </button>
+                            </form>
                         </div>
                     </td>
                 </tr>

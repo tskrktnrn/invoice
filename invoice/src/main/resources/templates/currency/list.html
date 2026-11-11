@@ -26,20 +26,18 @@
         </a>
     </div>
 
-    <div th:if="${error}" class="alert alert-danger">
-        <i class="bi bi-exclamation-circle me-2"></i><span th:text="${error}">Error</span>
-    </div>
+    <th:block th:replace="~{fragments/messages :: flash}"></th:block>
 
     <section class="content-card">
         <div class="card-toolbar">
             <h2>
                 Currency list
-                <span class="record-count" th:text="${page.totalElements}">0</span>
+                <span class="record-count" th:text="${#numbers.formatInteger(page.totalElements, 1, 'COMMA')}">0</span>
             </h2>
         </div>
 
         <div class="table-responsive">
-            <table class="table">
+            <table class="table" data-sortable>
                 <thead>
                 <tr>
                     <th>Code</th>
@@ -61,7 +59,7 @@
                             </a>
                             <form th:action="@{/currencies/delete/{id}(id=${currency.idCurrency})}"
                                   method="post"
-                                  th:attr="data-confirm=|Delete currency ${currency.code}?|">
+                                  th:attr="data-confirm=|Delete currency ${currency.code}? It cannot be undone.|">
                                 <button type="submit" class="btn-action btn-delete" title="Delete currency">
                                     <i class="bi bi-trash3"></i>Delete
                                 </button>

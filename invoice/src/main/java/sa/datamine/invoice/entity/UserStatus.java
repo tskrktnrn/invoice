@@ -8,7 +8,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /** Status of a user account. Only an ACTIVE user can log in. */
@@ -17,7 +16,6 @@ import lombok.Setter;
         uniqueConstraints = @UniqueConstraint(name = "UQ_user_status_code", columnNames = "code"))
 @Getter
 @Setter
-@NoArgsConstructor
 public class UserStatus {
 
     /** Codes stored in the code column: the application relies on them. */

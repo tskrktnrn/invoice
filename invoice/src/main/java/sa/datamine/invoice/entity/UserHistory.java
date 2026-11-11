@@ -12,7 +12,6 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
@@ -21,7 +20,6 @@ import org.hibernate.annotations.CreationTimestamp;
 @Table(name = "user_history")
 @Getter
 @Setter
-@NoArgsConstructor
 public class UserHistory {
 
     @Id

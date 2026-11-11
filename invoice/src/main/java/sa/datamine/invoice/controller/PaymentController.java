@@ -8,7 +8,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.springframework.core.io.Resource;
@@ -27,21 +29,30 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.ActiveFilterDto;
 import sa.datamine.invoice.dto.PaymentDetailsFormDto;
 import sa.datamine.invoice.dto.PaymentFormDto;
+import sa.datamine.invoice.dto.PaymentGroupDto;
+import sa.datamine.invoice.dto.PaymentImportDto;
 import sa.datamine.invoice.dto.PaymentMatchingDto;
 import sa.datamine.invoice.entity.Client;
 import sa.datamine.invoice.entity.Country;
+import sa.datamine.invoice.entity.Currency;
 import sa.datamine.invoice.entity.Payment;
 import sa.datamine.invoice.entity.PaymentStatus;
+import sa.datamine.invoice.exception.BusinessException;
 import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.AuditService;
 import sa.datamine.invoice.service.AuditSnapshot;
 import sa.datamine.invoice.service.ClientService;
 import sa.datamine.invoice.service.CurrencyService;
+import sa.datamine.invoice.service.GpInvoiceService;
+import sa.datamine.invoice.service.PaymentCsvImportService;
 import sa.datamine.invoice.service.PaymentMatchingService;
 import sa.datamine.invoice.service.PaymentService;
 
@@ -54,28 +65,32 @@ public class PaymentController {
     private final PaymentService paymentService;
     private final ClientService clientService;
     private final CurrencyService currencyService;
+    private final GpInvoiceService gpInvoiceService;
     private final PaymentMatchingService matchingService;
     private final AuditService auditService;
+    private final PaymentCsvImportService csvImportService;
 
     @GetMapping
     public String list(
             @RequestParam(required = false) List<Integer> clientIds,
             @RequestParam(required = false) List<Integer> countryIds,
+            @RequestParam(required = false) Integer currencyId,
             @RequestParam(required = false) String statusCode,
             @RequestParam(required = false) LocalDate dateFrom,
             @RequestParam(required = false) LocalDate dateTo,
             @RequestParam(defaultValue = "0") int page,
             Model model) {
 
-        Page<Payment> result = paymentService.search(
-                clientIds, countryIds, statusCode,
+        Page<PaymentGroupDto> result = paymentService.search(
+                clientIds, countryIds, currencyId, statusCode,
                 dateFrom == null ? null : dateFrom.atStartOfDay(),
                 dateTo == null ? null : dateTo.plusDays(1).atStartOfDay(),
                 page);
-        var payments = result.getContent();
+        // Every payment of the page, the payments of the linked groups included.
+        List<Payment> payments = result.getContent().stream().flatMap(row -> row.getPayments().stream()).toList();
 
         model.addAttribute("page", result);
-        model.addAttribute("payments", payments);
+        model.addAttribute("rows", result.getContent());
         model.addAttribute("latestHistoryByPayment",
                 paymentService.findLatestHistoryByPayment(payments));
         model.addAttribute("attachmentsByPayment",
@@ -83,10 +98,13 @@ public class PaymentController {
         var statuses = paymentService.findStatuses();
         var clients = clientService.findAll();
         var countries = clientService.getCountries();
+        var currencies = currencyService.findReceivedCurrencies();
 
         model.addAttribute("statuses", statuses);
         model.addAttribute("clients", clients);
         model.addAttribute("countries", countries);
+        model.addAttribute("currencies", currencies);
+        model.addAttribute("currencyId", currencyId);
         model.addAttribute("selectedClientIds", clientIds == null ? List.of() : clientIds);
         model.addAttribute("selectedCountryIds", countryIds == null ? List.of() : countryIds);
         model.addAttribute("statusCode", statusCode);
@@ -94,7 +112,7 @@ public class PaymentController {
         model.addAttribute("dateTo", dateTo);
 
         // Pager links keep the active filters: everything except the page number.
-        String base = listUrl(clientIds, countryIds, statusCode, dateFrom, dateTo);
+        String base = listUrl(clientIds, countryIds, currencyId, statusCode, dateFrom, dateTo);
         model.addAttribute("pageBase", base + (base.contains("?") ? "&" : "?"));
 
         // One removable chip per active filter.
@@ -104,8 +122,8 @@ public class PaymentController {
                 List<Integer> rest = new ArrayList<>(clientIds);
                 rest.remove(client.getIdClient());
                 activeFilters.add(new ActiveFilterDto("Client: " + (client.getAccountNumber() == null
-                        ? client.getName() : client.getAccountNumber() + " - " + client.getName()),
-                        listUrl(rest, countryIds, statusCode, dateFrom, dateTo)));
+                        ? client.getName() : client.getName() + " - " + client.getAccountNumber()),
+                        listUrl(rest, countryIds, currencyId, statusCode, dateFrom, dateTo)));
             }
         }
         for (Country country : countries) {
@@ -113,22 +131,28 @@ public class PaymentController {
                 List<Integer> rest = new ArrayList<>(countryIds);
                 rest.remove(country.getIdCountry());
                 activeFilters.add(new ActiveFilterDto("Country: " + country.getName(),
-                        listUrl(clientIds, rest, statusCode, dateFrom, dateTo)));
+                        listUrl(clientIds, rest, currencyId, statusCode, dateFrom, dateTo)));
+            }
+        }
+        for (Currency currency : currencies) {
+            if (currency.getIdCurrency().equals(currencyId)) {
+                activeFilters.add(new ActiveFilterDto("Currency received: " + currency.getCode(),
+                        listUrl(clientIds, countryIds, null, statusCode, dateFrom, dateTo)));
             }
         }
         for (PaymentStatus status : statuses) {
             if (status.getCode().equals(statusCode)) {
                 activeFilters.add(new ActiveFilterDto("Status: " + status.getValue(),
-                        listUrl(clientIds, countryIds, null, dateFrom, dateTo)));
+                        listUrl(clientIds, countryIds, currencyId, null, dateFrom, dateTo)));
             }
         }
         if (dateFrom != null) {
-            activeFilters.add(new ActiveFilterDto("Date min: " + dateFrom,
-                    listUrl(clientIds, countryIds, statusCode, null, dateTo)));
+            activeFilters.add(new ActiveFilterDto("Payment date from: " + dateFrom,
+                    listUrl(clientIds, countryIds, currencyId, statusCode, null, dateTo)));
         }
         if (dateTo != null) {
-            activeFilters.add(new ActiveFilterDto("Date max: " + dateTo,
-                    listUrl(clientIds, countryIds, statusCode, dateFrom, null)));
+            activeFilters.add(new ActiveFilterDto("Payment date to: " + dateTo,
+                    listUrl(clientIds, countryIds, currencyId, statusCode, dateFrom, null)));
         }
         model.addAttribute("activeFilters", activeFilters);
 
@@ -136,7 +160,7 @@ public class PaymentController {
     }
 
     /** URL of the payment list with the given filters (and no page number). */
-    private String listUrl(List<Integer> clientIds, List<Integer> countryIds, String statusCode,
+    private String listUrl(List<Integer> clientIds, List<Integer> countryIds, Integer currencyId, String statusCode,
             LocalDate dateFrom, LocalDate dateTo) {
         UriComponentsBuilder uri = UriComponentsBuilder.fromPath("/payments");
         if (clientIds != null && !clientIds.isEmpty()) {
@@ -144,6 +168,9 @@ public class PaymentController {
         }
         if (countryIds != null && !countryIds.isEmpty()) {
             uri.queryParam("countryIds", countryIds);
+        }
+        if (currencyId != null) {
+            uri.queryParam("currencyId", currencyId);
         }
         if (statusCode != null && !statusCode.isBlank()) {
             uri.queryParam("statusCode", statusCode);
@@ -185,7 +212,8 @@ public class PaymentController {
     @GetMapping("/new")
     public String create(Model model) {
         PaymentFormDto form = new PaymentFormDto();
-        form.setDateAdd(LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES));
+        form.setDatePayment(LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES));
+        form.setReceivedCurrencyId(currencyService.findUsd().getIdCurrency());   // USD proposed first
         model.addAttribute("payment", form);
         loadReferences(model);
         return "payment/form";
@@ -193,7 +221,9 @@ public class PaymentController {
 
     @GetMapping("/edit/{id}")
     public String edit(@PathVariable Integer id, Model model) {
-        model.addAttribute("payment", toForm(paymentService.findById(id)));
+        Payment payment = paymentService.findById(id);
+        model.addAttribute("payment", toForm(payment));
+        model.addAttribute("linked", payment.getIdLink() != null);
         loadReferences(model);
         return "payment/form";
     }
@@ -208,12 +238,6 @@ public class PaymentController {
         auditService.record("VIEW", "Payment", id, "Payment viewed",
                 null, null, "SUCCESS", Map.of("sensitive", true));
         PaymentMatchingDto matching = matchingService.loadGroup(id);
-
-        PaymentDetailsFormDto detailsForm = new PaymentDetailsFormDto();
-        if (payment.getReceivedCurrency() != null) {
-            detailsForm.setCurrencyId(payment.getReceivedCurrency().getIdCurrency());
-        }
-
         var gpLinks = matchingService.findLinksPage(matching, gpPage);
         var histories = matchingService.findHistoryPage(id, historyPage);
 
@@ -224,9 +248,10 @@ public class PaymentController {
         // Each pager keeps the page of the other table.
         model.addAttribute("gpPageBase", "/payments/view/" + id + "?historyPage=" + histories.getNumber() + "&");
         model.addAttribute("historyPageBase", "/payments/view/" + id + "?gpPage=" + gpLinks.getNumber() + "&");
-        model.addAttribute("attachments", paymentService.findAttachments(id));
-        model.addAttribute("currencies", currencyService.findAll());
-        model.addAttribute("detailsForm", detailsForm);
+        model.addAttribute("attachmentsByPayment", paymentService.findAttachmentsByPayment(matching.getPayments()));
+        model.addAttribute("gpInvoices", gpInvoiceService.findAll());
+        model.addAttribute("currencies", currencyService.findAll());   // "New GP invoice" dialog, USD first
+        model.addAttribute("detailsForm", new PaymentDetailsFormDto());
         return "payment/view";
     }
 
@@ -234,7 +259,8 @@ public class PaymentController {
     public String save(
             @ModelAttribute PaymentFormDto payment,
             @AuthenticationPrincipal CustomUserDetails principal,
-            Model model) {
+            Model model,
+            RedirectAttributes redirectAttributes) {
         // The "before" values are read before the save: the save updates the loaded payment in place.
         boolean creating = payment.getIdPayment() == null;
         try {
@@ -244,39 +270,133 @@ public class PaymentController {
             auditService.record(creating ? "CREATE" : "UPDATE", "Payment", saved.getIdPayment(),
                     creating ? "Payment created" : "Payment updated",
                     before, AuditSnapshot.payment(saved), "SUCCESS", null);
+            Flash.success(redirectAttributes, "Payment " + saved.getLabel() + (creating ? " created." : " updated."));
             return "redirect:/payments";
-        } catch (IllegalArgumentException exception) {
+        } catch (BusinessException exception) {
             // Back to the form with what was typed (the attachment is chosen again) and the reason.
             model.addAttribute("payment", payment);
-            model.addAttribute("error", exception.getMessage());
+            Flash.error(model, exception.getMessage());
             loadReferences(model);
             return "payment/form";
         }
     }
 
+    /** Session keys of the file waiting between its preview and its import. */
+    private static final String IMPORT_FILE = "paymentImportFile";
+    private static final String IMPORT_NAME = "paymentImportName";
+
+    /** Import page: choose a CSV or Excel file. Opening it forgets a file previewed earlier. */
+    @GetMapping("/import")
+    public String importPage(HttpSession session) {
+        session.removeAttribute(IMPORT_FILE);
+        session.removeAttribute(IMPORT_NAME);
+        return "payment/import";
+    }
+
+    /** Reads the chosen file without saving and shows the rows it gives; the file waits in the session. */
+    @PostMapping(value = "/import/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public String previewImport(@RequestParam("file") MultipartFile file, HttpSession session, Model model) {
+        try {
+            byte[] content = file.getBytes();
+            model.addAttribute("preview", csvImportService.preview(file.getOriginalFilename(), content));
+            session.setAttribute(IMPORT_FILE, content);
+            session.setAttribute(IMPORT_NAME, file.getOriginalFilename());
+        } catch (IOException | RuntimeException exception) {
+            session.removeAttribute(IMPORT_FILE);
+            session.removeAttribute(IMPORT_NAME);
+            Flash.error(model, importError(exception));
+        }
+        return "payment/import";
+    }
+
+    /**
+     * Saves the payments of the chosen file, or of the previewed one when no file is chosen, writes the audit log
+     * and says how many rows were taken.
+     */
+    @PostMapping("/import")
+    public String importPayments(
+            @RequestParam(value = "file", required = false) MultipartFile file,
+            @AuthenticationPrincipal CustomUserDetails principal,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+        boolean chosen = file != null && !file.isEmpty();
+        String name = chosen ? file.getOriginalFilename() : (String) session.getAttribute(IMPORT_NAME);
+        if (!chosen && name == null) {
+            Flash.error(redirectAttributes,
+                    "The import cannot start: no file is chosen. Choose a CSV or Excel file first.");
+            return "redirect:/payments/import";
+        }
+        try {
+            byte[] content = chosen ? file.getBytes() : (byte[]) session.getAttribute(IMPORT_FILE);
+            PaymentImportDto result = csvImportService.importFile(name, content, principal.getId());
+            session.removeAttribute(IMPORT_FILE);
+            session.removeAttribute(IMPORT_NAME);
+            auditService.record("IMPORT", "Payment", null, "Payments imported", null, importSummary(result),
+                    "SUCCESS", null);
+            Flash.success(redirectAttributes, "Import done: " + count(result.getRowsRead(), "row")
+                    + " read, " + count(result.getImported(), "payment") + " imported, "
+                    + count(result.getIgnored(), "row") + " ignored.");
+            return "redirect:/payments";
+        } catch (IOException | RuntimeException exception) {
+            auditService.record("IMPORT", "Payment", null, "Payment import failed", null,
+                    Map.of("file", String.valueOf(name)), "FAILURE", Map.of("error", importError(exception)));
+            Flash.error(redirectAttributes, importError(exception));
+            return "redirect:/payments/import";
+        }
+    }
+
+    private static String count(int number, String word) {
+        return String.format(Locale.US, "%,d", number) + " " + word + (number == 1 ? "" : "s");
+    }
+
+    private static Map<String, Object> importSummary(PaymentImportDto result) {
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("file", result.getFileName());
+        summary.put("format", result.getFormat());
+        summary.put("rowsRead", result.getRowsRead());
+        summary.put("imported", result.getImported());
+        summary.put("ignored", result.getIgnored());
+        return summary;
+    }
+
+    /** Message of a file that cannot be read (a message of the service, or the reason given by the reader). */
+    /** The reason of a refused import; a file that cannot be read gets this message, never a technical one. */
+    private static String importError(Exception exception) {
+        return exception instanceof BusinessException ? exception.getMessage()
+                : "The file cannot be imported: it cannot be read. Check that it is a valid CSV or Excel file.";
+    }
+
     /** POST (with the CSRF token), not GET: deleting a payment is not a link that can be followed by accident. */
     @PostMapping("/delete/{id}")
-    public String delete(
-            @PathVariable Integer id,
-            @AuthenticationPrincipal CustomUserDetails principal) {
-        Map<String, Object> before = AuditSnapshot.payment(paymentService.findById(id));
-        paymentService.delete(id, principal.getId());
-        auditService.record("DELETE", "Payment", id, "Payment deleted", before, null, "SUCCESS", null);
+    public String delete(@PathVariable Integer id, RedirectAttributes redirectAttributes) {
+        Payment payment = paymentService.findById(id);
+        Map<String, Object> before = AuditSnapshot.payment(payment);
+        String label = payment.getLabel();
+        try {
+            paymentService.delete(id);
+            auditService.record("DELETE", "Payment", id, "Payment deleted", before, null, "SUCCESS", null);
+            Flash.success(redirectAttributes, "Payment " + label + " deleted.");
+        } catch (BusinessException exception) {
+            Flash.error(redirectAttributes, exception.getMessage());
+        }
         return "redirect:/payments";
     }
 
     private PaymentFormDto toForm(Payment payment) {
         PaymentFormDto form = new PaymentFormDto();
         form.setIdPayment(payment.getIdPayment());
-        form.setDateAdd(payment.getDateAdd());
-        form.setClientId(payment.getClient().getIdClient());
-        form.setDescription(payment.getDescription());
-        form.setInvoiceId(payment.getInvoiceId());
-        form.setInvoiceAmount(payment.getInvoiceAmount());
-        form.setReceivedAmount(payment.getReceivedAmount());
-        if (payment.getReceivedCurrency() != null) {
-            form.setReceivedCurrencyId(payment.getReceivedCurrency().getIdCurrency());
+        form.setDatePayment(payment.getDatePayment());
+        if (payment.getClient() != null) {
+            form.setClientId(payment.getClient().getIdClient());
         }
+        form.setDescription(payment.getDescription());
+        form.setInvoiceAmount(payment.getInvoiceAmount());
+        if (payment.getInvoiceCurrency() != null) {
+            form.setInvoiceCurrencyId(payment.getInvoiceCurrency().getIdCurrency());
+        }
+        form.setWhtAmount(payment.getWhtAmount());
+        form.setReceivedAmount(payment.getReceivedAmount());
+        form.setReceivedCurrencyId(payment.getReceivedCurrency().getIdCurrency());
         return form;
     }
 
@@ -284,7 +404,7 @@ public class PaymentController {
         model.addAttribute("clients", clientService.findAll());
         // Received currency: the currencies of the two banks only (USD, ZAR).
         model.addAttribute("currencies", currencyService.findReceivedCurrencies());
-        // Shown read-only: the invoice currency itself is set by PaymentService.
-        model.addAttribute("invoiceCurrency", currencyService.findUsd());
+        // Invoice currency: any currency.
+        model.addAttribute("invoiceCurrencies", currencyService.findAll());
     }
 }

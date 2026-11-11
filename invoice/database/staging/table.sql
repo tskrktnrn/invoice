@@ -1,3 +1,8 @@
+-- =====================================================================
+-- table.sql - tables of the Invoice Manager (no data: run data.sql afterwards)
+-- Safe to run again: a table that already exists is not created twice.
+-- =====================================================================
+
 USE [db_invoice];
 GO
 
@@ -69,6 +74,18 @@ BEGIN
 END;
 GO
 
+IF OBJECT_ID(N'dbo.gp_invoice_status', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.gp_invoice_status (
+        id_gp_invoice_status INT IDENTITY(1,1) NOT NULL,
+        code                 NVARCHAR(30)      NOT NULL,   -- PENDING VALIDATION or VALIDATED
+        value                NVARCHAR(100)     NOT NULL,
+        CONSTRAINT PK_gp_invoice_status PRIMARY KEY CLUSTERED (id_gp_invoice_status),
+        CONSTRAINT UQ_gp_invoice_status_code UNIQUE (code)
+    );
+END;
+GO
+
 -- ---------------------------------------------------------------------
 -- 2. Client and user
 -- ---------------------------------------------------------------------
@@ -77,9 +94,9 @@ IF OBJECT_ID(N'dbo.client', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.client (
         id_client       INT IDENTITY(1,1) NOT NULL,
-        name            NVARCHAR(150)     NOT NULL,
+        name            NVARCHAR(150)     NOT NULL,  -- what the bank gives: client or company name, bank account number...
         billing_address NVARCHAR(500)     NULL,
-        account_number  NVARCHAR(100)     NULL,      -- client number in the internal system (CID001...), optional
+        account_number  NVARCHAR(100)     NULL,      -- client ID in the internal system (CID001...), entered later, unique
         country_id      INT               NOT NULL,
         CONSTRAINT PK_client PRIMARY KEY CLUSTERED (id_client),
         CONSTRAINT FK_client_country FOREIGN KEY (country_id)
@@ -88,6 +105,9 @@ BEGIN
 
     CREATE NONCLUSTERED INDEX IX_client_country_id ON dbo.client (country_id);
     CREATE NONCLUSTERED INDEX IX_client_name       ON dbo.client (name);
+    -- Unique when given: any number of clients can still have no account number (NULL).
+    CREATE UNIQUE NONCLUSTERED INDEX UQ_client_account_number ON dbo.client (account_number)
+        WHERE account_number IS NOT NULL;
 END;
 GO
 
@@ -142,21 +162,90 @@ END;
 GO
 
 -- ---------------------------------------------------------------------
--- 3. Payment (money received at the bank) and its matching with GP invoices
+-- 3. GP invoice (invoice of the internal system) and the history of its status
 -- ---------------------------------------------------------------------
+
+IF OBJECT_ID(N'dbo.gp_invoice', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.gp_invoice (
+        id_gp_invoice          INT IDENTITY(1,1) NOT NULL,
+        reference              NVARCHAR(50)      NOT NULL,  -- GP invoice identifier (unique, case-insensitive)
+        amount                 DECIMAL(18,2)     NOT NULL,
+        currency_id            INT               NOT NULL,
+        date_add               DATETIME2(0)      NOT NULL
+            CONSTRAINT DF_gp_invoice_date_add DEFAULT (SYSDATETIME()),
+        date_invoice           DATE              NULL,
+        gp_invoice_status_id   INT               NOT NULL,  -- current status; every change is in the history
+        CONSTRAINT PK_gp_invoice PRIMARY KEY CLUSTERED (id_gp_invoice),
+        CONSTRAINT UQ_gp_invoice_reference UNIQUE (reference),
+        CONSTRAINT FK_gp_invoice_currency
+            FOREIGN KEY (currency_id) REFERENCES dbo.currency (id_currency),
+        CONSTRAINT FK_gp_invoice_status
+            FOREIGN KEY (gp_invoice_status_id) REFERENCES dbo.gp_invoice_status (id_gp_invoice_status),
+        CONSTRAINT CK_gp_invoice_amount CHECK (amount >= 0)
+    );
+
+    CREATE NONCLUSTERED INDEX IX_gp_invoice_currency_id ON dbo.gp_invoice (currency_id);
+    CREATE NONCLUSTERED INDEX IX_gp_invoice_status_id   ON dbo.gp_invoice (gp_invoice_status_id);
+END;
+GO
+
+-- One row per status given to a GP invoice: at creation, at validation, and back to pending after an update.
+IF OBJECT_ID(N'dbo.gp_invoice_status_history', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.gp_invoice_status_history (
+        id_gp_invoice_status_history INT IDENTITY(1,1) NOT NULL,
+        gp_invoice_id                INT               NOT NULL,
+        gp_invoice_status_id         INT               NOT NULL,   -- the status it received
+        changed_by_id                INT               NULL,       -- who made the change (NULL = a migration)
+        note                         NVARCHAR(MAX)     NULL,
+        date_add                     DATETIME2(0)      NOT NULL
+            CONSTRAINT DF_gp_invoice_status_history_date_add DEFAULT (SYSDATETIME()),
+        CONSTRAINT PK_gp_invoice_status_history PRIMARY KEY CLUSTERED (id_gp_invoice_status_history),
+        CONSTRAINT FK_gp_invoice_status_history_gp_invoice
+            FOREIGN KEY (gp_invoice_id) REFERENCES dbo.gp_invoice (id_gp_invoice),
+        CONSTRAINT FK_gp_invoice_status_history_status
+            FOREIGN KEY (gp_invoice_status_id) REFERENCES dbo.gp_invoice_status (id_gp_invoice_status),
+        CONSTRAINT FK_gp_invoice_status_history_changed_by
+            FOREIGN KEY (changed_by_id) REFERENCES dbo.app_user (id_user)
+    );
+
+    CREATE NONCLUSTERED INDEX IX_gp_invoice_status_history_gp_invoice_id
+        ON dbo.gp_invoice_status_history (gp_invoice_id, date_add);
+    CREATE NONCLUSTERED INDEX IX_gp_invoice_status_history_status_id
+        ON dbo.gp_invoice_status_history (gp_invoice_status_id);
+    CREATE NONCLUSTERED INDEX IX_gp_invoice_status_history_changed_by_id
+        ON dbo.gp_invoice_status_history (changed_by_id) WHERE changed_by_id IS NOT NULL;
+END;
+GO
+
+-- ---------------------------------------------------------------------
+-- 4. Payment (money received at the bank) and its matching with GP invoices
+-- ---------------------------------------------------------------------
+
+-- One value per group of linked payments (payment.id_link). NEXT VALUE FOR needs the UPDATE permission:
+-- db_datawriter does not give it on a sequence, so it is granted to the application account.
+IF OBJECT_ID(N'dbo.seq_id_link', N'SO') IS NULL
+    CREATE SEQUENCE dbo.seq_id_link AS INT START WITH 1 INCREMENT BY 1;
+GO
+
+IF DATABASE_PRINCIPAL_ID(N'invoice_app') IS NOT NULL
+    GRANT UPDATE ON OBJECT::dbo.seq_id_link TO invoice_app;
+GO
 
 IF OBJECT_ID(N'dbo.payment', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.payment (
         id_payment       INT IDENTITY(1,1) NOT NULL,
-        date_add             DATETIME2(0)      NOT NULL,  -- entered by the user, no default
-        client_id            INT               NOT NULL,
+        date_payment         DATETIME2(0)      NOT NULL,  -- date of the payment, entered by the user
+        client_id            INT               NULL,      -- NULL for an imported payment until a client is selected
         description          NVARCHAR(500)     NULL,
-        invoice_id           NVARCHAR(50)      NOT NULL,  -- invoice identifier (not a foreign key)
-        invoice_amount       DECIMAL(18,2)     NOT NULL,
-        invoice_currency_id  INT               NOT NULL,
-        received_amount      DECIMAL(18,2)     NULL,
-        received_currency_id INT               NULL,
+        invoice_amount       DECIMAL(18,2)     NULL,
+        invoice_currency_id  INT               NULL,      -- any currency
+        received_amount      DECIMAL(18,2)     NOT NULL,
+        received_currency_id INT               NOT NULL,  -- USD or ZAR (checked by the application)
+        wht_amount           DECIMAL(18,2)     NULL,      -- withholding tax, free amount (invoice currency)
+        id_link              INT               NULL,      -- payments linked together share it (dbo.seq_id_link); NULL = alone
         CONSTRAINT PK_payment PRIMARY KEY CLUSTERED (id_payment),
         CONSTRAINT FK_payment_client
             FOREIGN KEY (client_id) REFERENCES dbo.client (id_client),
@@ -164,20 +253,23 @@ BEGIN
             FOREIGN KEY (invoice_currency_id) REFERENCES dbo.currency (id_currency),
         CONSTRAINT FK_payment_received_currency
             FOREIGN KEY (received_currency_id) REFERENCES dbo.currency (id_currency),
-        CONSTRAINT CK_payment_invoice_amount CHECK (invoice_amount >= 0),
-        CONSTRAINT CK_payment_received_amount CHECK (received_amount IS NULL OR received_amount >= 0),
-        -- received amount and received currency go together
-        CONSTRAINT CK_payment_received_pair CHECK (
-            (received_amount IS NULL AND received_currency_id IS NULL)
-            OR (received_amount IS NOT NULL AND received_currency_id IS NOT NULL)
+        CONSTRAINT CK_payment_invoice_amount CHECK (invoice_amount IS NULL OR invoice_amount >= 0),
+        CONSTRAINT CK_payment_received_amount CHECK (received_amount >= 0),
+        CONSTRAINT CK_payment_wht_amount CHECK (wht_amount IS NULL OR wht_amount >= 0),
+        -- invoice amount and invoice currency go together
+        CONSTRAINT CK_payment_invoice_pair CHECK (
+            (invoice_amount IS NULL AND invoice_currency_id IS NULL)
+            OR (invoice_amount IS NOT NULL AND invoice_currency_id IS NOT NULL)
         )
     );
 
     CREATE NONCLUSTERED INDEX IX_payment_client_id            ON dbo.payment (client_id);
-    CREATE NONCLUSTERED INDEX IX_payment_invoice_id           ON dbo.payment (invoice_id);
-    CREATE NONCLUSTERED INDEX IX_payment_invoice_currency_id  ON dbo.payment (invoice_currency_id);
-    CREATE NONCLUSTERED INDEX IX_payment_received_currency_id ON dbo.payment (received_currency_id)
-        WHERE received_currency_id IS NOT NULL;
+    CREATE NONCLUSTERED INDEX IX_payment_invoice_currency_id  ON dbo.payment (invoice_currency_id)
+        WHERE invoice_currency_id IS NOT NULL;
+    CREATE NONCLUSTERED INDEX IX_payment_received_currency_id ON dbo.payment (received_currency_id);
+    CREATE NONCLUSTERED INDEX IX_payment_id_link              ON dbo.payment (id_link)
+        WHERE id_link IS NOT NULL;
+    CREATE NONCLUSTERED INDEX IX_payment_date_payment         ON dbo.payment (date_payment);
 END;
 GO
 
@@ -186,24 +278,19 @@ BEGIN
     CREATE TABLE dbo.payment_details (
         id_payment_details INT IDENTITY(1,1) NOT NULL,
         payment_id         INT               NOT NULL,
-        amount                 DECIMAL(18,2)     NOT NULL,
-        currency_id            INT               NOT NULL,
+        gp_invoice_id      INT               NOT NULL,  -- the GP invoice (amount and currency are on it)
         date_add               DATETIME2(0)      NOT NULL
             CONSTRAINT DF_payment_details_date_add DEFAULT (SYSDATETIME()),
-        gp_id                  NVARCHAR(50)      NULL,  -- GP invoice identifier (not a foreign key)
         CONSTRAINT PK_payment_details PRIMARY KEY CLUSTERED (id_payment_details),
         CONSTRAINT FK_payment_details_payment
             FOREIGN KEY (payment_id) REFERENCES dbo.payment (id_payment),
-        CONSTRAINT FK_payment_details_currency
-            FOREIGN KEY (currency_id) REFERENCES dbo.currency (id_currency),
-        CONSTRAINT CK_payment_details_amount CHECK (amount >= 0)
+        CONSTRAINT FK_payment_details_gp_invoice
+            FOREIGN KEY (gp_invoice_id) REFERENCES dbo.gp_invoice (id_gp_invoice)
     );
 
     CREATE NONCLUSTERED INDEX IX_payment_details_payment_id ON dbo.payment_details (payment_id, date_add);
-    CREATE NONCLUSTERED INDEX IX_payment_details_currency_id    ON dbo.payment_details (currency_id);
-    -- A GP invoice id belongs to ONE payment only (case-insensitive with the default collation).
-    CREATE UNIQUE NONCLUSTERED INDEX UX_payment_details_gp_id ON dbo.payment_details (gp_id)
-        WHERE gp_id IS NOT NULL;
+    -- A GP invoice belongs to ONE payment only.
+    CREATE UNIQUE NONCLUSTERED INDEX UX_payment_details_gp_invoice_id ON dbo.payment_details (gp_invoice_id);
 END;
 GO
 
@@ -256,7 +343,7 @@ END;
 GO
 
 -- ---------------------------------------------------------------------
--- 4. Audit log (one row per audited action; times in UTC)
+-- 5. Audit log (one row per audited action; times in UTC)
 -- ---------------------------------------------------------------------
 
 IF OBJECT_ID(N'dbo.audit_log', N'U') IS NULL
@@ -289,145 +376,3 @@ BEGIN
     CREATE NONCLUSTERED INDEX IX_audit_log_status ON dbo.audit_log (status);
 END;
 GO
-
--- ---------------------------------------------------------------------
--- 5. Reference data
--- ---------------------------------------------------------------------
-
--- Currencies: USD first (required, every invoice is in USD), ZAR second.
-INSERT INTO dbo.currency (code, value)
-SELECT v.code, v.value
-FROM (VALUES (N'USD', N'US Dollar')) AS v(code, value)
-WHERE NOT EXISTS (SELECT 1 FROM dbo.currency c WHERE c.code = v.code);
-GO
-
-INSERT INTO dbo.currency (code, value)
-SELECT v.code, v.value
-FROM (VALUES (N'ZAR', N'South African Rand')) AS v(code, value)
-WHERE NOT EXISTS (SELECT 1 FROM dbo.currency c WHERE c.code = v.code);
-GO
-
--- Statuses of a payment (computed by the application, never typed by hand).
-INSERT INTO dbo.payment_status (code, value)
-SELECT v.code, v.value
-FROM (VALUES
-    (N'NOT MATCHED', N'Not matched'),
-    (N'PARTIAL',     N'Partial'),
-    (N'NOT RESOLVED',     N'Not resolved'),
-    (N'COMPLETED',   N'Completed')
-) AS v(code, value)
-WHERE NOT EXISTS (SELECT 1 FROM dbo.payment_status s WHERE s.code = v.code);
-GO
-
--- Countries of the world: the 193 UN member states, the Holy See, Palestine, Kosovo and Taiwan.
-INSERT INTO dbo.country (name)
-SELECT v.name
-FROM (VALUES
-    (N'Afghanistan'), (N'Albania'), (N'Algeria'), (N'Andorra'), (N'Angola'),
-    (N'Antigua and Barbuda'), (N'Argentina'), (N'Armenia'), (N'Australia'), (N'Austria'),
-    (N'Azerbaijan'), (N'Bahamas'), (N'Bahrain'), (N'Bangladesh'), (N'Barbados'),
-    (N'Belarus'), (N'Belgium'), (N'Belize'), (N'Benin'), (N'Bhutan'),
-    (N'Bolivia'), (N'Bosnia and Herzegovina'), (N'Botswana'), (N'Brazil'), (N'Brunei'),
-    (N'Bulgaria'), (N'Burkina Faso'), (N'Burundi'), (N'Cabo Verde'), (N'Cambodia'),
-    (N'Cameroon'), (N'Canada'), (N'Central African Republic'), (N'Chad'), (N'Chile'),
-    (N'China'), (N'Colombia'), (N'Comoros'), (N'Congo'), (N'Costa Rica'),
-    (N'Cote d''Ivoire'), (N'Croatia'), (N'Cuba'), (N'Cyprus'), (N'Czechia'),
-    (N'Democratic Republic of the Congo'), (N'Denmark'), (N'Djibouti'), (N'Dominica'), (N'Dominican Republic'),
-    (N'Ecuador'), (N'Egypt'), (N'El Salvador'), (N'Equatorial Guinea'), (N'Eritrea'),
-    (N'Estonia'), (N'Eswatini'), (N'Ethiopia'), (N'Fiji'), (N'Finland'),
-    (N'France'), (N'Gabon'), (N'Gambia'), (N'Georgia'), (N'Germany'),
-    (N'Ghana'), (N'Greece'), (N'Grenada'), (N'Guatemala'), (N'Guinea'),
-    (N'Guinea-Bissau'), (N'Guyana'), (N'Haiti'), (N'Holy See'), (N'Honduras'),
-    (N'Hungary'), (N'Iceland'), (N'India'), (N'Indonesia'), (N'Iran'),
-    (N'Iraq'), (N'Ireland'), (N'Israel'), (N'Italy'), (N'Jamaica'),
-    (N'Japan'), (N'Jordan'), (N'Kazakhstan'), (N'Kenya'), (N'Kiribati'),
-    (N'Kosovo'), (N'Kuwait'), (N'Kyrgyzstan'), (N'Laos'), (N'Latvia'),
-    (N'Lebanon'), (N'Lesotho'), (N'Liberia'), (N'Libya'), (N'Liechtenstein'),
-    (N'Lithuania'), (N'Luxembourg'), (N'Madagascar'), (N'Malawi'), (N'Malaysia'),
-    (N'Maldives'), (N'Mali'), (N'Malta'), (N'Marshall Islands'), (N'Mauritania'),
-    (N'Mauritius'), (N'Mexico'), (N'Micronesia'), (N'Moldova'), (N'Monaco'),
-    (N'Mongolia'), (N'Montenegro'), (N'Morocco'), (N'Mozambique'), (N'Myanmar'),
-    (N'Namibia'), (N'Nauru'), (N'Nepal'), (N'Netherlands'), (N'New Zealand'),
-    (N'Nicaragua'), (N'Niger'), (N'Nigeria'), (N'North Korea'), (N'North Macedonia'),
-    (N'Norway'), (N'Oman'), (N'Pakistan'), (N'Palau'), (N'Palestine'),
-    (N'Panama'), (N'Papua New Guinea'), (N'Paraguay'), (N'Peru'), (N'Philippines'),
-    (N'Poland'), (N'Portugal'), (N'Qatar'), (N'Romania'), (N'Russia'),
-    (N'Rwanda'), (N'Saint Kitts and Nevis'), (N'Saint Lucia'), (N'Saint Vincent and the Grenadines'), (N'Samoa'),
-    (N'San Marino'), (N'Sao Tome and Principe'), (N'Saudi Arabia'), (N'Senegal'), (N'Serbia'),
-    (N'Seychelles'), (N'Sierra Leone'), (N'Singapore'), (N'Slovakia'), (N'Slovenia'),
-    (N'Solomon Islands'), (N'Somalia'), (N'South Africa'), (N'South Korea'), (N'South Sudan'),
-    (N'Spain'), (N'Sri Lanka'), (N'Sudan'), (N'Suriname'), (N'Sweden'),
-    (N'Switzerland'), (N'Syria'), (N'Taiwan'), (N'Tajikistan'), (N'Tanzania'),
-    (N'Thailand'), (N'Timor-Leste'), (N'Togo'), (N'Tonga'), (N'Trinidad and Tobago'),
-    (N'Tunisia'), (N'Turkiye'), (N'Turkmenistan'), (N'Tuvalu'), (N'Uganda'),
-    (N'Ukraine'), (N'United Arab Emirates'), (N'United Kingdom'), (N'United States'), (N'Uruguay'),
-    (N'Uzbekistan'), (N'Vanuatu'), (N'Venezuela'), (N'Vietnam'), (N'Yemen'),
-    (N'Zambia'), (N'Zimbabwe')
-) AS v(name)
-WHERE NOT EXISTS (SELECT 1 FROM dbo.country c WHERE c.name = v.name);
-GO
-
--- Roles: Administrator (100) and Member (10). Do not change the codes: the application relies on them.
-INSERT INTO dbo.role (code, value, role_level)
-SELECT v.code, v.value, v.role_level
-FROM (VALUES
-    (N'ADMINISTRATOR', N'Administrator', 100),
-    (N'MEMBER',        N'Member',         10)
-) AS v(code, value, role_level)
-WHERE NOT EXISTS (SELECT 1 FROM dbo.role r WHERE r.code = v.code);
-GO
-
--- User statuses: Active (the default of a new user) and Inactive. Only ACTIVE users can log in.
--- Do not change the codes: the application relies on them.
-INSERT INTO dbo.user_status (code, value)
-SELECT v.code, v.value
-FROM (VALUES
-    (N'ACTIVE',   N'Active'),
-    (N'INACTIVE', N'Inactive')
-) AS v(code, value)
-WHERE NOT EXISTS (SELECT 1 FROM dbo.user_status s WHERE s.code = v.code);
-GO
-
--- ---------------------------------------------------------------------
--- 6. Demo data
--- ---------------------------------------------------------------------
-
--- Ten fictitious clients: the name is the customer reference (ACC-...), the account number the client number
--- in the internal system (CID...). Invented addresses.
-INSERT INTO dbo.client (name, billing_address, account_number, country_id)
-SELECT v.name, v.billing_address, v.account_number, c.id_country
-FROM (VALUES
-    (N'ACC-1001', N'14 Placeholder Avenue, Cape Town 8001',           N'CID001', N'South Africa'),
-    (N'ACC-1002', N'Lot 22 Rue Imaginaire, Antananarivo 101',         N'CID002', N'Madagascar'),
-    (N'ACC-1003', N'300 Sample Street, Vancouver BC V6B 1A1',         N'CID003', N'Canada'),
-    (N'ACC-1004', N'8 Fictive Kade, 3011 Rotterdam',                  N'CID004', N'Netherlands'),
-    (N'ACC-1005', N'27 Beispielweg, 10115 Berlin',                    N'CID005', N'Germany'),
-    (N'ACC-1006', N'5 Eksempelgata, 0150 Oslo',                       N'CID006', N'Norway'),
-    (N'ACC-1007', N'91 Example Road, Perth WA 6000',                  N'CID007', N'Australia'),
-    (N'ACC-1008', N'42 Rue de l''Exemple, 69002 Lyon',                N'CID008', N'France'),
-    (N'ACC-1009', N'3 Specimen Lane, Port Louis',                     N'CID009', N'Mauritius'),
-    (N'ACC-1010', N'66 Model Boulevard, Singapore 049315',            N'CID010', N'Singapore')
-) AS v(name, billing_address, account_number, country_name)
-JOIN dbo.country c ON c.name = v.country_name
-WHERE NOT EXISTS (SELECT 1 FROM dbo.client x WHERE x.name = v.name);
-GO
-
--- The first administrator: ACTIVE, with the first row of its history.
-INSERT INTO dbo.app_user (email, name, password, role_id, user_status_id)
-SELECT N'admin@dataminesoftware.com', N'admin',
-       N'$2a$10$YJyOE4l4ip2GJkL6GXmvTOL8mykSHOQJtJMyhRPLm6BKe/iuyg2E2',   -- BCrypt hash of: Datamine@2026
-       r.id_role,
-       s.id_user_status
-FROM dbo.role r
-CROSS JOIN dbo.user_status s
-WHERE r.code = N'ADMINISTRATOR'
-  AND s.code = N'ACTIVE'
-  AND NOT EXISTS (SELECT 1 FROM dbo.app_user u WHERE u.email = N'admin@dataminesoftware.com');
-GO
-
-INSERT INTO dbo.user_history (user_id, user_status_id, changed_by_id, note)
-SELECT u.id_user, u.user_status_id, NULL, N'First account of the database'
-FROM dbo.app_user u
-WHERE NOT EXISTS (SELECT 1 FROM dbo.user_history h WHERE h.user_id = u.id_user);
-GO
-

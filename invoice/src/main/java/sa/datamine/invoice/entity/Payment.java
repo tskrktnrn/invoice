@@ -13,14 +13,12 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
 @Table(name = "payment")
 @Getter
 @Setter
-@NoArgsConstructor
 public class Payment {
 
     @Id
@@ -28,35 +26,49 @@ public class Payment {
     @Column(name = "id_payment")
     private Integer idPayment;
 
-        @Column(name = "date_add", nullable = false)
-        private LocalDateTime dateAdd;
+    /** Date of the payment, entered by the user (or read from the bank file). */
+    @Column(name = "date_payment", nullable = false)
+    private LocalDateTime datePayment;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "client_id", nullable = false,
+    /** Null for an imported payment until a client is selected. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "client_id",
             foreignKey = @ForeignKey(name = "FK_payment_client"))
     private Client client;
 
     @Column(name = "description", length = 500)
     private String description;
 
-    /** Invoice identifier: a plain column, not a foreign key. */
-    @Column(name = "invoice_id", nullable = false, length = 50)
-    private String invoiceId;
-
-    @Column(name = "invoice_amount", nullable = false, precision = 18, scale = 2)
+    /** Set together with invoiceCurrency, or both null (CK_payment_invoice_pair). Any currency. */
+    @Column(name = "invoice_amount", precision = 18, scale = 2)
     private BigDecimal invoiceAmount;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "invoice_currency_id", nullable = false,
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "invoice_currency_id",
             foreignKey = @ForeignKey(name = "FK_payment_invoice_currency"))
     private Currency invoiceCurrency;
 
-    /** Set together with receivedCurrency, or both null (CK_payment_received_pair). */
-    @Column(name = "received_amount", precision = 18, scale = 2)
+    /** Amount received at the bank: always known. */
+    @Column(name = "received_amount", nullable = false, precision = 18, scale = 2)
     private BigDecimal receivedAmount;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "received_currency_id",
+    /** USD or ZAR (the currencies of the two banks). */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "received_currency_id", nullable = false,
             foreignKey = @ForeignKey(name = "FK_payment_received_currency"))
     private Currency receivedCurrency;
+
+    /** Withholding tax: a free amount, in the invoice currency; optional. */
+    @Column(name = "wht_amount", precision = 18, scale = 2)
+    private BigDecimal whtAmount;
+
+    /** Shared by the payments linked together (dbo.seq_id_link); null for a payment alone. */
+    @Column(name = "id_link")
+    private Integer idLink;
+
+    /** How a payment is named on the screens and in the messages (it has no number): client and date. */
+    public String getLabel() {
+        String who = client == null ? "Not assigned" : client.getName();
+        return who + " \u00b7 " + datePayment.toLocalDate();
+    }
 }
