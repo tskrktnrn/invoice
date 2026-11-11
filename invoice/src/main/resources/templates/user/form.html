@@ -20,7 +20,7 @@
         <div class="form-header">
             <div class="header-icon"><i class="bi bi-person-badge"></i></div>
             <h1 th:text="${userForm.creation} ? 'New user' : 'Edit user'">New user</h1>
-            <p>Enter the details of the user. The role decides what the user can do.</p>
+            <p>Same order as the user list. The role decides what the user can do; an inactive user cannot log in.</p>
         </div>
 
         <form th:action="@{/users/save}" th:object="${userForm}" method="post" novalidate>
@@ -29,137 +29,101 @@
 
             <div class="form-body">
 
-                <!-- Name -->
-                <div class="mb-4">
-                    <label for="name" class="form-label">Name <span class="required">*</span></label>
-                    <div class="input-group">
-                        <span class="input-group-text bg-white"><i class="bi bi-person text-secondary"></i></span>
+                <!-- 1. User | Email -->
+                <div class="form-grid">
+                    <div>
+                        <label for="name" class="form-label">User <span class="required">*</span></label>
                         <input type="text" id="name" th:field="*{name}" class="form-control"
                                maxlength="150" autocomplete="name" required>
+                        <p class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
                     </div>
-                    <p class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
-                </div>
-
-                <!-- Email -->
-                <div class="mb-4">
-                    <label for="email" class="form-label">Email <span class="required">*</span></label>
-                    <div class="input-group">
-                        <span class="input-group-text bg-white"><i class="bi bi-envelope text-secondary"></i></span>
+                    <div>
+                        <label for="email" class="form-label">Email <span class="required">*</span></label>
                         <input type="email" id="email" th:field="*{email}" class="form-control"
                                maxlength="255" autocomplete="off" required>
+                        <p class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
                     </div>
-                    <p class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
                 </div>
 
-                <!-- Role: locked when you edit your own account (you cannot demote yourself) -->
-                <div class="mb-4">
-                    <label for="roleId" class="form-label">Role <span class="required">*</span></label>
-                    <div class="input-group">
-                        <span class="input-group-text bg-white"><i class="bi bi-shield-check text-secondary"></i></span>
-
+                <!-- 2. Role | Status: both locked on your own account -->
+                <div class="form-grid">
+                    <div>
+                        <label for="roleId" class="form-label">Role <span class="required">*</span></label>
                         <select th:unless="${ownAccount}" id="roleId" th:field="*{roleId}" class="form-select" required>
-                            <option th:each="role : ${roles}"
-                                    th:value="${role.idRole}"
+                            <option th:each="role : ${roles}" th:value="${role.idRole}"
                                     th:text="${role.value}">Member</option>
                         </select>
-
-                        <select th:if="${ownAccount}" id="roleLocked" class="form-select" disabled>
-                            <option th:each="role : ${roles}"
-                                    th:value="${role.idRole}"
-                                    th:text="${role.value}"
+                        <select th:if="${ownAccount}" id="roleId" class="form-select" disabled>
+                            <option th:each="role : ${roles}" th:value="${role.idRole}" th:text="${role.value}"
                                     th:selected="${role.idRole == userForm.roleId}">Member</option>
                         </select>
+                        <input th:if="${ownAccount}" type="hidden" th:field="*{roleId}">
+                        <p class="form-text" th:if="${ownAccount}">You cannot change your own role.</p>
+                        <p class="field-error" th:if="${#fields.hasErrors('roleId')}" th:errors="*{roleId}"></p>
                     </div>
-                    <input th:if="${ownAccount}" type="hidden" th:field="*{roleId}">
-                    <div class="form-text mt-2" th:if="${ownAccount}">
-                        <i class="bi bi-info-circle me-1"></i>You cannot change your own role.
-                    </div>
-                    <p class="field-error" th:if="${#fields.hasErrors('roleId')}" th:errors="*{roleId}"></p>
-                </div>
-
-                <!-- Status: only an active user can log in. Locked on your own account. -->
-                <div class="mb-4">
-                    <label for="statusId" class="form-label">Status <span class="required">*</span></label>
-                    <div class="input-group">
-                        <span class="input-group-text bg-white"><i class="bi bi-toggle-on text-secondary"></i></span>
-
+                    <div>
+                        <label for="statusId" class="form-label">Status <span class="required">*</span></label>
                         <select th:unless="${ownAccount}" id="statusId" th:field="*{statusId}" class="form-select" required>
-                            <option th:each="status : ${statuses}"
-                                    th:value="${status.idUserStatus}"
+                            <option th:each="status : ${statuses}" th:value="${status.idUserStatus}"
                                     th:text="${status.value}">Active</option>
                         </select>
-
-                        <select th:if="${ownAccount}" id="statusLocked" class="form-select" disabled>
-                            <option th:each="status : ${statuses}"
-                                    th:value="${status.idUserStatus}"
-                                    th:text="${status.value}"
+                        <select th:if="${ownAccount}" id="statusId" class="form-select" disabled>
+                            <option th:each="status : ${statuses}" th:value="${status.idUserStatus}" th:text="${status.value}"
                                     th:selected="${status.idUserStatus == userForm.statusId}">Active</option>
                         </select>
+                        <input th:if="${ownAccount}" type="hidden" th:field="*{statusId}">
+                        <p class="form-text" th:if="${ownAccount}">You cannot change your own status.</p>
+                        <p class="field-error" th:if="${#fields.hasErrors('statusId')}" th:errors="*{statusId}"></p>
                     </div>
-                    <input th:if="${ownAccount}" type="hidden" th:field="*{statusId}">
-                    <div class="form-text mt-2" th:if="${ownAccount}">
-                        <i class="bi bi-info-circle me-1"></i>You cannot change your own status.
-                    </div>
-                    <div class="form-text mt-2" th:unless="${ownAccount}">
-                        <i class="bi bi-info-circle me-1"></i>An inactive user cannot log in.
-                    </div>
-                    <p class="field-error" th:if="${#fields.hasErrors('statusId')}" th:errors="*{statusId}"></p>
                 </div>
 
-                <!-- Note: written to the history of the user when the status changes -->
-                <div class="mb-4" th:unless="${ownAccount}">
-                    <label for="note" class="form-label">Note <span class="optional-label">Optional</span></label>
-                    <textarea id="note" th:field="*{note}" class="form-control" rows="2" maxlength="1000"></textarea>
-                    <div class="form-text mt-2">
-                        <i class="bi bi-info-circle me-1"></i>Saved in the history of the user with a change of status.
-                    </div>
-                    <p class="field-error" th:if="${#fields.hasErrors('note')}" th:errors="*{note}"></p>
-                </div>
-
-                <hr class="section-divider">
-
-                <!-- Password -->
-                <div class="mb-4">
-                    <label for="password" class="form-label">
-                        Password <span class="required" th:if="${userForm.creation}">*</span>
-                    </label>
-                    <div class="input-group">
-                        <span class="input-group-text bg-white"><i class="bi bi-key text-secondary"></i></span>
+                <!-- 3. Password | Confirm password -->
+                <div class="form-grid">
+                    <div>
+                        <label for="password" class="form-label">
+                            Password
+                            <span class="required" th:if="${userForm.creation}">*</span>
+                            <span class="optional-label" th:unless="${userForm.creation}">Leave blank to keep it</span>
+                        </label>
                         <input type="password" id="password" th:field="*{password}" class="form-control"
                                maxlength="72" autocomplete="new-password" th:required="${userForm.creation}">
+                        <p class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></p>
                     </div>
-                    <div class="form-text mt-2" th:unless="${userForm.creation}">
-                        <i class="bi bi-info-circle me-1"></i>Leave blank to keep the current password.
-                    </div>
-                    <p class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></p>
-                </div>
-
-                <!-- Confirm password -->
-                <div class="mb-3">
-                    <label for="confirmPassword" class="form-label">
-                        Confirm password <span class="required" th:if="${userForm.creation}">*</span>
-                    </label>
-                    <div class="input-group">
-                        <span class="input-group-text bg-white"><i class="bi bi-key-fill text-secondary"></i></span>
+                    <div>
+                        <label for="confirmPassword" class="form-label">
+                            Confirm password <span class="required" th:if="${userForm.creation}">*</span>
+                        </label>
                         <input type="password" id="confirmPassword" th:field="*{confirmPassword}" class="form-control"
                                maxlength="72" autocomplete="new-password" th:required="${userForm.creation}">
+                        <p class="field-error" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}"></p>
                     </div>
-                    <p class="field-error" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}"></p>
+                </div>
+
+                <!-- 4. Note: saved in the history of the user with a change of status -->
+                <div class="form-grid" th:unless="${ownAccount}">
+                    <div>
+                        <label for="note" class="form-label">
+                            History note <span class="optional-label">Optional</span>
+                        </label>
+                        <input type="text" id="note" th:field="*{note}" class="form-control" maxlength="1000"
+                               placeholder="Saved in the history of the user with a change of status">
+                        <p class="field-error" th:if="${#fields.hasErrors('note')}" th:errors="*{note}"></p>
+                    </div>
                 </div>
 
             </div>
 
             <div class="form-footer">
-                <a th:href="@{/users}" class="btn btn-light text-decoration-none">
+                <a th:href="@{/users}" class="btn btn-light">
                     <i class="bi bi-x-circle me-2"></i>Cancel
                 </a>
                 <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-check-circle me-2"></i>
-                    Save
+                    <i class="bi bi-check-circle me-2"></i>Save
                 </button>
             </div>
 
         </form>
+
     </section>
 
     <!-- History of the status of this user (existing users only), 5 per page -->

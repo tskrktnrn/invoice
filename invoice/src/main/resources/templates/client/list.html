@@ -26,6 +26,13 @@
         </a>
     </div>
 
+    <div th:if="${error}" class="alert alert-danger">
+        <i class="bi bi-exclamation-circle me-2"></i><span th:text="${error}">Error</span>
+    </div>
+    <div th:if="${success}" class="alert alert-success">
+        <i class="bi bi-check-circle me-2"></i><span th:text="${success}">Done</span>
+    </div>
+
     <section class="content-card">
         <div class="card-toolbar">
             <h2>
@@ -37,7 +44,7 @@
         <!-- The search runs in the database, so it covers every page, not only the one shown. -->
         <form class="filter-form" method="get" th:action="@{/clients}">
 
-            <!-- Name | Account number | buttons -->
+            <!-- Name | Account number | Country | buttons -->
             <div class="filter-row filter-row-end">
                 <div>
                     <label for="name">Name</label>
@@ -49,6 +56,17 @@
                     <label for="account">Account number</label>
                     <input id="account" name="account" type="search" th:value="${account}"
                            placeholder="Search account numbers...">
+                </div>
+
+                <div>
+                    <label for="countryId">Country</label>
+                    <select id="countryId" name="countryId">
+                        <option value="">All countries</option>
+                        <option th:each="country : ${countries}"
+                                th:value="${country.idCountry}"
+                                th:text="${country.name}"
+                                th:selected="${country.idCountry == countryId}">Madagascar</option>
+                    </select>
                 </div>
 
                 <div class="filter-actions">

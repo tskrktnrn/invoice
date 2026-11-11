@@ -66,7 +66,7 @@ public class PaymentMatchingService {
             List<PaymentDetails> found = new ArrayList<>(
                     detailsRepository.findByPayment_IdPaymentIn(paymentIds));
             if (!gpIds.isEmpty()) {
-                found.addAll(detailsRepository.findByGpIdIn(gpIds));
+                found.addAll(detailsRepository.findByGpInvoice_ReferenceIn(gpIds));
             }
             for (PaymentDetails detail : found) {
                 if (details.putIfAbsent(detail.getIdPaymentDetails(), detail) == null) {
@@ -80,7 +80,7 @@ public class PaymentMatchingService {
         }
 
         List<Payment> payments = paymentRepository.findAllById(paymentIds).stream()
-                .sorted(Comparator.comparing(Payment::getInvoiceId))
+                .sorted(Comparator.comparing(Payment::getDatePayment).thenComparing(Payment::getIdPayment))
                 .toList();
         List<PaymentDetails> sortedDetails = details.values().stream()
                 .sorted(Comparator.comparing(PaymentDetails::getDateAdd)

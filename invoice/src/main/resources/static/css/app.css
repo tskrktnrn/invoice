@@ -1,8 +1,12 @@
 /*
- * Invoice Manager - shared stylesheet.
- * Shared palette: #608BA6, #313030, #F3F3F3, and #FFFFFF.
- * Loaded after Bootstrap 5 by fragments/header.html.
+ * Invoice Manager - shared stylesheet (the only one: no style in the templates).
+ * Palette: #608BA6, #313030, #F3F3F3 and #FFFFFF. Loaded after Bootstrap 5.3 by fragments/header.html.
+ *
+ * Order: tokens, base, navigation, page, buttons, cards and badges, filters, tables, forms,
+ * pages (login, home, payment view, import, audit, dashboard), responsive.
  */
+
+/* ---------- Tokens ---------- */
 
 :root {
     --bg: #F3F3F3;
@@ -12,23 +16,18 @@
     --border-soft: #F3F3F3;
     --ink: #313030;
     --muted: #608BA6;
-    --faint: #608BA6;
     --accent: #608BA6;
     --accent-hover: #313030;
-    --accent-soft: #F3F3F3;
+    --accent-tint: rgba(96, 139, 166, 0.14);   /* hover of a clickable row, open audit row */
+    --focus-ring: 0 0 0 3px rgba(96, 139, 166, 0.18);
     --nav-bg: #313030;
-
-    --ok: #608BA6;
-    --ok-bg: #F3F3F3;
-    --warn: #313030;
-    --warn-bg: #F3F3F3;
-    --bad: #313030;
-    --bad-bg: #F3F3F3;
 
     --radius: 6px;
     --radius-badge: 4px;
-    --btn-action-width: 128px;
     --shadow: 0 1px 2px rgba(49, 48, 48, 0.06);
+    --pad-x: 20px;                              /* horizontal padding of every card part */
+    --control-height: 36px;
+    --btn-action-width: 128px;
 }
 
 /* ---------- Base ---------- */
@@ -61,9 +60,9 @@ a:hover {
     align-items: center;
     gap: 28px;
     max-width: 1350px;
-    margin: 0 auto;
-    padding: 0 20px;
     min-height: 54px;
+    margin: 0 auto;
+    padding: 0 var(--pad-x);
 }
 
 .app-nav .brand {
@@ -82,23 +81,19 @@ a:hover {
     object-fit: contain;
 }
 
-.app-nav .brand:hover {
-    color: #fff;
-}
-
 .app-nav .nav-links {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 4px;
-    flex-wrap: wrap;
 }
 
 .app-nav .nav-links a {
-    color: var(--surface-alt);
-    text-decoration: none;
     padding: 6px 12px;
     border-radius: var(--radius);
+    color: var(--surface-alt);
     font-size: 0.88rem;
+    text-decoration: none;
 }
 
 .app-nav .nav-links a:hover {
@@ -107,10 +102,10 @@ a:hover {
 }
 
 .app-nav .nav-user {
-    margin-left: auto;
     display: flex;
     align-items: center;
     gap: 14px;
+    margin-left: auto;
     color: var(--surface-alt);
     font-size: 0.85rem;
 }
@@ -121,11 +116,11 @@ a:hover {
 
 .app-nav .nav-user button,
 .app-nav .nav-user a {
-    background: transparent;
-    border: 1px solid rgba(255, 255, 255, 0.35);
-    color: #fff;
-    border-radius: var(--radius);
     padding: 5px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: var(--radius);
+    background: transparent;
+    color: #fff;
     font-size: 0.82rem;
     text-decoration: none;
 }
@@ -135,22 +130,23 @@ a:hover {
     background: rgba(255, 255, 255, 0.12);
 }
 
-/* ---------- Page structure ---------- */
+/* ---------- Page: container, breadcrumb, header ---------- */
 
 .page-container {
     max-width: 1350px;
     margin: 28px auto 45px;
-    padding: 0 20px;
+    padding: 0 var(--pad-x);
 }
 
-.narrow {
+/* Forms and error pages. */
+.page-container.narrow {
     max-width: 960px;
 }
 
 .breadcrumb-custom {
+    margin-bottom: 18px;
     color: var(--muted);
     font-size: 0.85rem;
-    margin-bottom: 18px;
 }
 
 .breadcrumb-custom a {
@@ -165,44 +161,51 @@ a:hover {
 
 .page-header {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 20px;
     flex-wrap: wrap;
-    margin-bottom: 22px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 20px;
 }
 
 .page-title {
-    font-size: 1.5rem;
-    font-weight: 600;
-    margin: 0 0 4px;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
-    flex-wrap: wrap;
+    margin: 0 0 4px;
+    font-size: 1.5rem;
+    font-weight: 600;
 }
 
 .page-description {
-    color: var(--muted);
     margin: 0;
+    color: var(--muted);
 }
 
-.title-icon {
+/* Square icon of a page title and of a form header. */
+.title-icon,
+.header-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 38px;
-    height: 38px;
-    background: var(--accent-soft);
-    color: var(--accent);
+    width: 40px;
+    height: 40px;
     border-radius: var(--radius);
-    font-size: 1.15rem;
+    background: var(--surface-alt);
+    color: var(--accent);
+    font-size: 1.2rem;
 }
 
 .header-actions {
     display: flex;
-    gap: 8px;
     flex-wrap: wrap;
+    gap: 8px;
+}
+
+.alert {
+    border-radius: var(--radius);
+    font-size: 0.88rem;
 }
 
 /* ---------- Buttons ---------- */
@@ -210,232 +213,274 @@ a:hover {
 .btn {
     padding: 8px 16px;
     border-radius: var(--radius);
-    font-weight: 600;
     font-size: 0.88rem;
+    font-weight: 600;
 }
 
 .btn-primary {
-    background: var(--accent);
     border-color: var(--accent);
+    background: var(--accent);
 }
 
 .btn-primary:hover,
 .btn-primary:focus {
-    background: var(--accent-hover);
     border-color: var(--accent-hover);
+    background: var(--accent-hover);
 }
 
-/* "New ..." buttons: neutral, coloured only on hover. */
-.btn-new {
-    background: var(--surface);
+/* Secondary buttons (Cancel, Back, Validate...). */
+.btn-light {
     border: 1px solid var(--border);
+    background: var(--surface);
     color: var(--ink);
+}
+
+.btn-light:hover {
+    border-color: var(--border);
+    background: var(--surface-alt);
+    color: var(--ink);
+}
+
+/* Header buttons (New..., Import, Preview): neutral, coloured on hover. */
+.btn-new {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    white-space: nowrap;
 }
 
 .btn-new:hover,
 .btn-new:focus {
-    background: var(--accent);
     border-color: var(--accent);
+    background: var(--accent);
     color: #fff;
 }
 
-.btn-light,
-.btn-outline-secondary {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    color: var(--ink);
-}
-
-.btn-light:hover,
-.btn-outline-secondary:hover {
-    background: var(--surface-alt);
-    border-color: var(--faint);
-    color: var(--ink);
-}
-
-/* Import page: file chooser (the input is hidden, its label is the button), summary and column help. */
-.import-file {
+/* Row actions (Edit, Delete, Validate, pager): all the same size. */
+.btn-action {
     display: inline-flex;
-    position: relative;
     align-items: center;
-    gap: 7px;
-    min-height: 38px;
-    max-width: 320px;
-    padding: 7px 11px;
+    justify-content: center;
+    gap: 6px;
+    box-sizing: border-box;
+    width: var(--btn-action-width);
+    height: 32px;
+    padding: 0 6px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
-    color: var(--muted);
-    font-size: 0.82rem;
+    color: var(--ink);
+    font-size: 0.78rem;
     font-weight: 600;
-    cursor: pointer;
-    overflow: hidden;
-}
-
-.import-file:hover,
-.import-file:focus-within {
-    border-color: var(--accent);
-    color: var(--accent-hover);
-    background: var(--surface-alt);
-}
-
-.import-file span {
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1;
+    text-decoration: none;
     white-space: nowrap;
+    cursor: pointer;
 }
 
-.import-file input {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    opacity: 0;
+.btn-action:hover {
+    background: var(--surface-alt);
+    color: var(--ink);
 }
 
-.import-upload {
+.btn-action.btn-pager {
+    width: 96px;
+}
+
+.btn-action.disabled,
+.btn-action:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+.action-buttons {
     display: flex;
     align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    padding: 16px 20px;
-}
-
-.import-summary {
-    margin: 0;
-    padding: 14px 20px;
-    font-size: 0.88rem;
-}
-
-.import-help {
-    padding: 16px 20px;
-    font-size: 0.88rem;
-}
-
-.import-help h3 {
-    margin: 18px 0 8px;
-    font-size: 0.92rem;
-    font-weight: 600;
-}
-
-/* A row of the file that the import ignores (no date, or no credit amount in an HSBC file). */
-.import-ignored td {
-    color: var(--muted);
-}
-
-.btn-import {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    color: var(--ink);
+    gap: 6px;
     white-space: nowrap;
 }
 
-.btn-import:hover,
-.btn-import:focus {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
+.action-buttons form {
+    display: inline;
+    margin: 0;
 }
 
-/* ---------- Cards ---------- */
+/* Small square +/- button (audit details). */
+.btn-detail {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--accent);
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.btn-detail:hover {
+    background: var(--accent-tint);
+}
+
+/* ---------- Cards and badges ---------- */
 
 .content-card,
 .form-card {
-    background: var(--surface);
+    margin-bottom: 20px;
+    overflow: hidden;
     border: 1px solid var(--border);
     border-radius: var(--radius);
+    background: var(--surface);
     box-shadow: var(--shadow);
-    overflow: hidden;
-    margin-bottom: 20px;
 }
 
 .card-toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    flex-wrap: wrap;
     gap: 12px;
-    padding: 14px 20px;
+    padding: 14px var(--pad-x);
     border-bottom: 1px solid var(--border-soft);
     background: var(--surface-alt);
 }
 
 .card-toolbar h2 {
-    font-size: 0.95rem;
-    font-weight: 600;
-    margin: 0;
     display: flex;
     align-items: center;
     gap: 8px;
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
 }
 
-/* All badges share the same shape and neutral colours. */
+/* Two cards side by side, same height (payment view, dashboard). */
+.top-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    margin-bottom: 20px;
+}
+
+.top-grid .content-card {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 0;
+}
+
+.top-grid .table-footer {
+    margin-top: auto;
+}
+
+/* Every badge has the same shape and neutral colours. */
 .record-count,
 .status-badge,
-.currency-badge {
-    display: inline-block;
+.currency-badge,
+.gp-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     padding: 2px 8px;
-    background: var(--surface-alt);
     border: 1px solid var(--border);
+    border-radius: var(--radius-badge);
+    background: var(--surface-alt);
     color: var(--ink);
     font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.4;
-    border-radius: var(--radius-badge);
     white-space: nowrap;
 }
 
-/* ---------- Search and filters ---------- */
+.status-badge.is-success {
+    border-color: #2E7D46;
+    background: #E8F5EC;
+    color: #1E5E33;
+}
+
+.status-badge.is-failure {
+    border-color: #C0392B;
+    background: #FBEAEA;
+    color: #8E2A20;
+}
+
+/* GP invoice chip: its colour (fixed order, set by PaymentMatchingDto) sits on the border and the dot. */
+.gp-c0, .gp-c2, .gp-c4, .gp-c6 { --gp: #608BA6; }
+.gp-c1, .gp-c3, .gp-c5, .gp-c7, .gp-other { --gp: #313030; }
+
+.gp-chip {
+    border-color: var(--gp, var(--ink));
+    font-size: 0.8rem;
+}
+
+.gp-dot {
+    flex: 0 0 8px;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--gp, var(--ink));
+}
+
+/* ---------- Filters (one form per list, right under the card toolbar) ---------- */
 
 .filter-form {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 14px 20px;
-    background: var(--surface);
+    padding: 14px var(--pad-x);
     border-bottom: 1px solid var(--border-soft);
 }
 
-/* Both rows share the same three equal columns, so every field sits exactly under the one above it. */
+/* As many equal columns as fields: each row stays on one line, and rows of the same size line up. */
 .filter-row {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
     gap: 12px;
     align-items: start;
 }
 
-/* Second row: the buttons sit on the same line as the date inputs. */
+/* Row with the buttons: everything sits on the bottom line. */
 .filter-row-end {
     align-items: end;
 }
 
-.filter-form input[type="date"],
-.filter-button,
-.reset-button {
-    height: 36px;
-}
-
 .filter-form label {
     display: block;
+    margin-bottom: 5px;
     color: var(--muted);
     font-size: 0.72rem;
     font-weight: 600;
-    margin-bottom: 5px;
-    text-transform: uppercase;
     letter-spacing: 0.3px;
+    text-transform: uppercase;
 }
 
 .filter-form input,
 .filter-form select {
     width: 100%;
-    min-height: 36px;
+    min-height: var(--control-height);
     padding: 6px 10px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
 }
 
+.filter-form input:focus,
+.filter-form select:focus {
+    border-color: var(--accent);
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
 .filter-form select[multiple] {
     min-height: 112px;
+}
+
+.filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
 .filter-button,
@@ -443,7 +488,7 @@ a:hover {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 36px;
+    height: var(--control-height);
     padding: 6px 13px;
     border-radius: var(--radius);
     font-size: 0.85rem;
@@ -463,822 +508,20 @@ a:hover {
     color: var(--muted);
 }
 
-/* ---------- Tables ---------- */
-
-.table {
-    margin-bottom: 0;
-    vertical-align: middle;
-    font-size: 0.9rem;
-}
-
-/* Every cell stays on one line: rows are straight, wide tables scroll inside their card. */
-.table th,
-.table td {
-    white-space: nowrap;
-    vertical-align: middle;
-}
-
-.table .num {
-    text-align: right;
-}
-
-.table thead th {
-    background: var(--surface-alt);
-    color: var(--muted);
-    font-size: 0.72rem;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-    font-weight: 600;
-    padding: 11px 16px;
-    border-bottom: 1px solid var(--border);
-    white-space: nowrap;
-}
-
-.table tbody td {
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--border-soft);
-}
-
-.table tbody tr:last-child td {
-    border-bottom: none;
-}
-
-.table tbody tr:hover {
-    background: var(--surface-alt);
-}
-
-.table-compact thead th,
-.table-compact tbody td {
-    padding: 9px 12px;
-}
-
-.invoice-number {
-    color: var(--accent);
-    font-weight: 600;
-    white-space: nowrap;
-    text-decoration: none;
-}
-
-.invoice-number:hover {
-    text-decoration: underline;
-}
-
-.client-name {
-    color: var(--ink);
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.client-id {
-    color: var(--faint);
-    font-weight: 600;
-}
-
-.client-info {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.client-avatar {
-    flex: 0 0 30px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    background: var(--accent-soft);
-    color: var(--accent);
-    font-weight: 600;
-    font-size: 0.82rem;
-}
-
-.amount {
-    font-weight: 600;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-}
-
-/* Amount + currency: one flex box, centred on the same line, pushed to the right edge of its cell,
-   with the same gap and badges of the same width everywhere, so amounts end at the same place. */
-.money {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 6px;
-}
-
-.money .currency-badge {
-    min-width: 3.25rem;
-    text-align: center;
-}
-
-.received-amount {
-    font-weight: 600;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-}
-
-.description-cell {
-    color: var(--muted);
-}
-
-/* Long text is cut by the server with "..." and the full text shows on hover (title attribute). */
-.description-text {
-    cursor: help;
-}
-
-.no-description {
-    color: var(--faint);
-    font-style: italic;
-}
-
-.action-buttons {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    white-space: nowrap;
-}
-
-.action-buttons form {
-    margin: 0;
-    display: inline;
-}
-
-/* Every row action (Edit, Delete) has exactly the same size. */
-.btn-action {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    box-sizing: border-box;
-    width: var(--btn-action-width);
-    height: 32px;
-    padding: 0 6px;
-    border-radius: var(--radius);
-    text-decoration: none;
-    font-size: 0.78rem;
-    font-weight: 600;
-    line-height: 1;
-    white-space: nowrap;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--ink);
-    cursor: pointer;
-}
-
-.btn-action:hover {
-    background: var(--surface-alt);
-    border-color: var(--faint);
-    color: var(--ink);
-}
-
-.btn-view,
-.btn-edit,
-.btn-delete {
-    color: var(--ink);
-}
-
-.btn-delete:hover {
-    background: var(--bad-bg);
-    border-color: var(--border);
-    color: var(--bad);
-}
-
-/* ---------- Attachments ---------- */
-
-.attachment-list {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 12px;
-}
-
-.attachment-link {
-    color: var(--accent);
-    font-size: 0.82rem;
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-.attachment-link:hover {
-    text-decoration: underline;
-}
-
-/* ---------- Empty states and footers ---------- */
-
-.empty-state {
-    text-align: center;
-    padding: 40px 20px !important;
-    color: var(--muted);
-}
-
-.empty-icon {
-    font-size: 2.2rem;
-    color: var(--faint);
-    margin-bottom: 10px;
-}
-
-.empty-state h3 {
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--ink);
-}
-
-.empty-state p {
-    color: var(--muted);
-    margin-bottom: 16px;
-}
-
-.table-footer {
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px;
-    padding: 11px 20px;
-    background: var(--surface-alt);
-    border-top: 1px solid var(--border-soft);
-    color: var(--muted);
-    font-size: 0.82rem;
-}
-
-/* ---------- Forms ---------- */
-
-.form-header {
-    padding: 22px 26px;
-    border-bottom: 1px solid var(--border-soft);
-}
-
-.header-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 42px;
-    height: 42px;
-    background: var(--accent-soft);
-    color: var(--accent);
-    border-radius: var(--radius);
-    font-size: 1.25rem;
-    margin-bottom: 12px;
-}
-
-.form-header h1 {
-    font-size: 1.4rem;
-    font-weight: 600;
-    margin-bottom: 4px;
-}
-
-.form-header p {
-    color: var(--muted);
-    margin-bottom: 0;
-}
-
-.form-body {
-    padding: 24px 26px;
-}
-
-.section-title {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 0.98rem;
-    font-weight: 600;
-    margin-bottom: 18px;
-}
-
-.section-title i {
-    color: var(--accent);
-}
-
-.section-divider {
-    border: 0;
-    border-top: 1px solid var(--border-soft);
-    margin: 26px 0;
-    opacity: 1;
-}
-
-.form-label {
-    font-weight: 600;
-    font-size: 0.85rem;
-    margin-bottom: 6px;
-    color: var(--ink);
-}
-
-.required {
-    color: var(--bad);
-}
-
-.optional-label {
-    color: var(--muted);
-    font-size: 0.75rem;
-    font-weight: 400;
-    margin-left: 5px;
-}
-
-.form-control,
-.form-select {
-    min-height: 38px;
-    padding: 7px 11px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    font-size: 0.9rem;
-    background-color: var(--surface);
-}
-
-.form-control:focus,
-.form-select:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(96, 139, 166, 0.18);
-}
-
-textarea.form-control {
-    min-height: 80px;
-    resize: vertical;
-}
-
-.input-group-text {
-    background: var(--surface-alt);
-    border-color: var(--border);
-    color: var(--muted);
-    border-radius: var(--radius);
-}
-
-.form-text {
-    color: var(--muted);
-    font-size: 0.8rem;
-    margin-top: 5px;
-}
-
-.currency-note {
-    background: var(--surface-alt);
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius);
-    padding: 10px 13px;
-    color: var(--muted);
-    font-size: 0.82rem;
-    margin-top: 5px;
-}
-
-.form-footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    padding: 16px 26px;
-    background: var(--surface-alt);
-    border-top: 1px solid var(--border-soft);
-}
-
-.form-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 14px;
-    margin-bottom: 14px;
-}
-
-.alert {
-    border-radius: var(--radius);
-    font-size: 0.88rem;
-}
-
-/* ---------- Auth pages ---------- */
-
-.auth-wrap {
-    max-width: 420px;
-    margin: 56px auto;
-    padding: 0 16px;
-}
-
-.auth-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    padding: 28px;
-}
-
-.auth-card h1 {
-    font-size: 1.3rem;
-    font-weight: 600;
-    margin-bottom: 18px;
-}
-
-.auth-card label {
-    display: block;
-    font-weight: 600;
-    font-size: 0.85rem;
-    margin: 12px 0 5px;
-}
-
-.auth-card input {
-    width: 100%;
-    min-height: 38px;
-    padding: 7px 11px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-}
-
-.auth-card input:focus {
-    outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(96, 139, 166, 0.18);
-}
-
-.auth-card .btn {
-    width: 100%;
-    margin-top: 18px;
-}
-
-.field-error {
-    color: var(--bad);
-    font-size: 0.8rem;
-    margin: 4px 0 0;
-}
-
-.muted {
-    color: var(--muted);
-    margin-top: 16px;
-    text-align: center;
-}
-
-.notice {
-    padding: 10px 13px;
-    border-radius: var(--radius);
-    margin-bottom: 14px;
-    font-size: 0.88rem;
-}
-
-.notice-error {
-    background: var(--bad-bg);
-    color: var(--bad);
-}
-
-.notice-ok {
-    background: var(--ok-bg);
-    color: var(--ok);
-}
-
-/* ---------- Home ---------- */
-
-.eyebrow {
-    color: var(--accent);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-}
-
-.hero {
-    max-width: 720px;
-    margin-bottom: 30px;
-}
-
-.hero h1 {
-    font-size: clamp(1.8rem, 4vw, 2.6rem);
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    margin: 8px 0 10px;
-}
-
-.hero p {
-    color: var(--muted);
-    font-size: 1rem;
-    max-width: 560px;
-}
-
-.section-label {
-    color: var(--muted);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    margin-bottom: 12px;
-    text-transform: uppercase;
-}
-
-.link-card {
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-    height: 100%;
-    padding: 18px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    color: inherit;
-    text-decoration: none;
-}
-
-.link-card:hover {
-    border-color: var(--accent);
-    color: inherit;
-}
-
-.link-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 40px;
-    width: 40px;
-    height: 40px;
-    border-radius: var(--radius);
-    background: var(--accent-soft);
-    color: var(--accent);
-    font-size: 1.2rem;
-}
-
-.link-card h2 {
-    font-size: 1rem;
-    font-weight: 600;
-    margin: 1px 0 4px;
-}
-
-.link-card p {
-    color: var(--muted);
-    font-size: 0.88rem;
-    margin: 0;
-}
-
-.link-arrow {
-    margin-left: auto;
-    color: var(--faint);
-}
-
-/* ---------- Payment view: key / value list ---------- */
-
-.kv {
-    margin: 0;
-    padding: 6px 20px 12px;
-}
-
-.kv > div {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 14px;
-    padding: 8px 0;
-    border-bottom: 1px solid var(--border-soft);
-}
-
-.kv > div:last-child {
-    border-bottom: none;
-}
-
-.kv dt {
-    color: var(--muted);
-    font-size: 0.78rem;
-    font-weight: 600;
-    margin: 0;
-    flex: 0 0 auto;
-}
-
-.kv dd {
-    margin: 0;
-    text-align: right;
-    font-weight: 600;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-/* Collapsible action panels (native <details>, no JavaScript). */
-
-.panel {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    margin-bottom: 12px;
-}
-
-.panel > summary {
-    list-style: none;
-    cursor: pointer;
-    padding: 11px 18px;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--accent);
-    user-select: none;
-}
-
-.panel > summary::-webkit-details-marker {
-    display: none;
-}
-
-.panel > summary::after {
-    content: "\F282";
-    font-family: "bootstrap-icons";
-    margin-left: auto;
-    color: var(--faint);
-    transition: transform 0.15s;
-}
-
-.panel[open] > summary {
-    border-bottom: 1px solid var(--border-soft);
-    background: var(--surface-alt);
-}
-
-.panel[open] > summary::after {
-    transform: rotate(180deg);
-}
-
-.panel-body {
-    padding: 16px 18px;
-}
-
-/* ---------- Responsive ---------- */
-
-@media (max-width: 768px) {
-    .page-container {
-        margin: 18px auto 30px;
-        padding: 0 12px;
-    }
-
-    .page-title {
-        font-size: 1.25rem;
-    }
-
-    .page-header .btn {
-        width: 100%;
-    }
-
-    .card-toolbar {
-        padding: 12px 14px;
-    }
-
-    .filter-row {
-        grid-template-columns: 1fr;
-    }
-
-    .filter-form {
-        padding: 14px;
-    }
-
-    .table thead th,
-    .table tbody td {
-        padding: 10px;
-    }
-
-    .app-nav .nav-inner {
-        flex-wrap: wrap;
-        gap: 8px 16px;
-        padding: 8px 12px;
-    }
-
-    .app-nav .brand-logo {
-        width: 148px;
-        max-height: 36px;
-    }
-}
-
-@media (max-width: 576px) {
-    .form-header,
-    .form-body {
-        padding: 18px;
-    }
-
-    .form-header h1 {
-        font-size: 1.2rem;
-    }
-
-    .form-footer {
-        padding: 14px 18px;
-        flex-direction: column-reverse;
-    }
-
-    .form-footer .btn {
-        width: 100%;
-    }
-}
-
-/* ---------- Payment view: top row and pagination ---------- */
-
-.top-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
-    align-items: stretch;
-    margin-bottom: 20px;
-}
-
-.top-grid .content-card {
-    margin-bottom: 0;
-}
-
-.pager {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.btn-action.btn-pager {
-    width: 96px;
-}
-
-.btn-action.disabled {
-    opacity: 0.45;
-    pointer-events: none;
-}
-
-@media (max-width: 992px) {
-    .top-grid {
-        grid-template-columns: 1fr;
-    }
-}
-
-/* ---------- GP invoice colours (categorical slots 1-8 of the reference palette, fixed order) ---------- */
-
-.gp-c0, .gp-c2, .gp-c4, .gp-c6 { --gp: #608BA6; }
-.gp-c1, .gp-c3, .gp-c5, .gp-c7, .gp-other { --gp: #313030; }
-
-/* The colour sits on the mark; the text stays in the neutral ink. */
-.gp-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 2px 8px;
-    border: 1px solid var(--gp, #313030);
-    border-radius: var(--radius-badge);
-    background: var(--surface-alt);
-    color: var(--ink);
-    font-size: 0.8rem;
-    font-weight: 600;
-    line-height: 1.4;
-    white-space: nowrap;
-}
-
-.gp-dot {
-    flex: 0 0 8px;
-    width: 8px;
-    height: 8px;
-    border-radius: 2px;
-    background: var(--gp, #313030);
-}
-
-/* ---------- Matching visualisation: stat tiles + allocation bar ---------- */
-
-.viz {
-    padding: 16px 20px 18px;
-}
-
-.viz-tiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-    gap: 12px;
-    margin-bottom: 18px;
-}
-
-.viz-tile {
-    padding: 10px 12px;
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius);
-    background: var(--surface-alt);
-    min-width: 0;
-}
-
-.viz-tile-label {
-    margin-bottom: 4px;
-    color: var(--muted);
-    font-size: 0.75rem;
-    font-weight: 600;
-}
-
-.viz-tile-value {
-    font-size: 1.3rem;
-    font-weight: 600;
-    line-height: 1.2;
-    font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
-}
-
-.viz-tile-value.is-text {
-    font-size: 0.95rem;
-    padding-top: 4px;
-}
-
-/* ---------- Searchable select (client / country pickers) ---------- */
-
+/* Search box above a select (it filters the options while typing). */
 .select-search {
     margin-bottom: 6px;
 }
 
-.filter-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-/* ---------- Result count and active filter chips ---------- */
-
+/* Result count and active filters (click a chip to remove it). */
 .filter-summary {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 10px;
-    padding: 10px 20px;
-    background: var(--surface-alt);
+    padding: 10px var(--pad-x);
     border-bottom: 1px solid var(--border-soft);
+    background: var(--surface-alt);
     font-size: 0.82rem;
 }
 
@@ -1307,15 +550,11 @@ textarea.form-control {
 }
 
 .filter-chip i {
-    color: var(--faint);
+    color: var(--muted);
     font-size: 0.7rem;
 }
 
-.filter-chip:hover {
-    border-color: var(--faint);
-    color: var(--ink);
-}
-
+.filter-chip:hover,
 .filter-chip:hover i {
     color: var(--ink);
 }
@@ -1325,6 +564,648 @@ textarea.form-control {
     color: var(--muted);
     text-decoration: underline;
     white-space: nowrap;
+}
+
+/* ---------- Tables ---------- */
+
+.table {
+    margin-bottom: 0;
+    font-size: 0.9rem;
+}
+
+/* Every cell stays on one line: rows are straight, wide tables scroll inside their card. */
+.table th,
+.table td {
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.table thead th {
+    padding: 11px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-alt);
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+}
+
+.table tbody td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-soft);
+}
+
+.table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.table-compact thead th,
+.table-compact tbody td {
+    padding: 9px 12px;
+}
+
+.table .num {
+    text-align: right;
+}
+
+/* Bootstrap 5.3 paints each cell: the hover colour is given to every cell, Actions included. */
+.table > tbody > tr:hover > * {
+    --bs-table-bg-state: var(--surface-alt);
+}
+
+/* A row that opens a page (payment list): stronger hover and a mark on the left. */
+.table > tbody > tr[data-href] {
+    cursor: pointer;
+}
+
+.table > tbody > tr[data-href]:hover > * {
+    --bs-table-bg-state: var(--accent-tint);
+}
+
+.table > tbody > tr[data-href]:hover > :first-child {
+    box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 9999px var(--bs-table-bg-state);
+}
+
+.table-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px var(--pad-x);
+    border-top: 1px solid var(--border-soft);
+    background: var(--surface-alt);
+    color: var(--muted);
+    font-size: 0.82rem;
+}
+
+.pager {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.empty-state {
+    padding: 40px var(--pad-x) !important;
+    color: var(--muted);
+    text-align: center;
+}
+
+.empty-icon {
+    margin-bottom: 10px;
+    color: var(--muted);
+    font-size: 2.2rem;
+}
+
+.empty-state h3 {
+    color: var(--ink);
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.empty-state p {
+    margin-bottom: 16px;
+}
+
+/* Cell content. */
+.client-name {
+    color: var(--ink);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.client-id {
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.client-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.client-avatar {
+    display: inline-flex;
+    flex: 0 0 30px;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--surface-alt);
+    color: var(--accent);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.invoice-number {
+    color: var(--accent);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.invoice-number:hover {
+    text-decoration: underline;
+}
+
+/* Amount + currency: pushed to the right, badges of the same width, so amounts end at the same place. */
+.money {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.money .currency-badge {
+    justify-content: center;
+    min-width: 3.25rem;
+}
+
+.amount {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.description-cell {
+    color: var(--muted);
+}
+
+/* Long text is cut by the server with "..." and the full text shows on hover (title attribute). */
+.description-text {
+    cursor: help;
+}
+
+/* Empty value: "None", "Not provided", "Not assigned"... */
+.no-description {
+    color: var(--muted);
+    font-style: italic;
+}
+
+.attachment-list {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.attachment-link {
+    color: var(--accent);
+    font-size: 0.82rem;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.attachment-link:hover {
+    text-decoration: underline;
+}
+
+/* ---------- Forms: header, alerts, body (rows of .form-grid), footer ---------- */
+
+.form-header {
+    padding: 20px var(--pad-x);
+    border-bottom: 1px solid var(--border-soft);
+}
+
+.form-header .header-icon {
+    margin-bottom: 12px;
+}
+
+.form-header h1 {
+    margin-bottom: 4px;
+    font-size: 1.35rem;
+    font-weight: 600;
+}
+
+.form-header p {
+    margin-bottom: 0;
+    color: var(--muted);
+}
+
+/* Messages shown above the fields (error, warning). */
+.form-alerts {
+    padding: 20px var(--pad-x) 0;
+}
+
+.form-alerts .alert:last-child {
+    margin-bottom: 0;
+}
+
+.form-body {
+    padding: 20px var(--pad-x);
+}
+
+/* One row of fields: equal columns, as many as fields (one field = the whole width). */
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+    margin-bottom: 14px;
+}
+
+.form-body > .form-grid:last-child {
+    margin-bottom: 0;
+}
+
+.form-label {
+    margin-bottom: 6px;
+    color: var(--ink);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.required {
+    color: var(--ink);
+}
+
+.optional-label {
+    margin-left: 5px;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 400;
+}
+
+.form-control,
+.form-select {
+    min-height: 38px;
+    padding: 7px 11px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background-color: var(--surface);
+    font-size: 0.9rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+}
+
+textarea.form-control {
+    min-height: 80px;
+    resize: vertical;
+}
+
+/* Amount and its currency on one line: the currency list stays narrow. */
+.input-group .currency-select {
+    flex: 0 0 86px;
+    max-width: 86px;
+}
+
+.form-text {
+    margin: 5px 0 0;
+    color: var(--muted);
+    font-size: 0.8rem;
+}
+
+/* Hint right under a row of fields. */
+.form-hint {
+    margin: -6px 0 14px;
+}
+
+.field-error {
+    margin: 4px 0 0;
+    color: var(--ink);
+    font-size: 0.8rem;
+}
+
+.form-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 14px var(--pad-x);
+    border-top: 1px solid var(--border-soft);
+    background: var(--surface-alt);
+}
+
+/* Collapsible action panels of the payment view (native <details>, no JavaScript). */
+.panel {
+    margin-bottom: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+
+.panel > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px var(--pad-x);
+    color: var(--accent);
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+}
+
+.panel > summary::-webkit-details-marker {
+    display: none;
+}
+
+.panel > summary::after {
+    content: "\F282";
+    margin-left: auto;
+    color: var(--muted);
+    font-family: "bootstrap-icons";
+    transition: transform 0.15s;
+}
+
+.panel[open] > summary {
+    border-bottom: 1px solid var(--border-soft);
+    background: var(--surface-alt);
+}
+
+.panel[open] > summary::after {
+    transform: rotate(180deg);
+}
+
+.panel-body {
+    padding: 16px var(--pad-x);
+}
+
+/* ---------- Login ---------- */
+
+.auth-wrap {
+    max-width: 420px;
+    margin: 56px auto;
+    padding: 0 16px;
+}
+
+/* ---------- Home ---------- */
+
+.eyebrow,
+.section-label {
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.eyebrow {
+    color: var(--accent);
+}
+
+.section-label {
+    margin-bottom: 12px;
+}
+
+.hero {
+    max-width: 720px;
+    margin-bottom: 30px;
+}
+
+.hero h1 {
+    margin: 8px 0 10px;
+    font-size: clamp(1.8rem, 4vw, 2.6rem);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+.hero p {
+    max-width: 560px;
+    color: var(--muted);
+    font-size: 1rem;
+}
+
+.link-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    height: 100%;
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    color: inherit;
+    text-decoration: none;
+}
+
+.link-card:hover {
+    border-color: var(--accent);
+    color: inherit;
+}
+
+.link-icon {
+    display: inline-flex;
+    flex: 0 0 40px;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius);
+    background: var(--surface-alt);
+    color: var(--accent);
+    font-size: 1.2rem;
+}
+
+.link-card h2 {
+    margin: 1px 0 4px;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.link-card p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.88rem;
+}
+
+.link-arrow {
+    margin-left: auto;
+    color: var(--muted);
+}
+
+/* ---------- Payment view: key / value list and matching tiles ---------- */
+
+.kv {
+    margin: 0;
+    padding: 6px var(--pad-x) 12px;
+}
+
+.kv > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-soft);
+}
+
+.kv > div:last-child {
+    border-bottom: none;
+}
+
+.kv dt {
+    flex: 0 0 auto;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.kv dd {
+    min-width: 0;
+    margin: 0;
+    font-weight: 600;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.viz {
+    padding: 16px var(--pad-x) 18px;
+}
+
+.viz-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.viz-tile {
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+    background: var(--surface-alt);
+}
+
+.viz-tile-label {
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.viz-tile-value {
+    font-size: 1.3rem;
+    font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.viz-tile-value.is-text {
+    padding-top: 4px;
+    font-size: 0.95rem;
+}
+
+/* ---------- Import page ---------- */
+
+/* File chooser: the input is hidden, its label is the button. */
+.import-file {
+    display: inline-flex;
+    position: relative;
+    align-items: center;
+    gap: 7px;
+    max-width: 320px;
+    min-height: 38px;
+    padding: 7px 11px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.import-file:hover,
+.import-file:focus-within {
+    border-color: var(--accent);
+    background: var(--surface-alt);
+    color: var(--accent-hover);
+}
+
+.import-file span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.import-file input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.import-upload {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 16px var(--pad-x);
+}
+
+.import-summary {
+    margin: 0;
+    padding: 14px var(--pad-x);
+    font-size: 0.88rem;
+}
+
+.import-help {
+    padding: 16px var(--pad-x);
+    font-size: 0.88rem;
+}
+
+.import-help h3 {
+    margin: 18px 0 8px;
+    font-size: 0.92rem;
+    font-weight: 600;
+}
+
+/* A row of the file that the import ignores (no date, or no credit amount in an HSBC file). */
+.import-ignored td {
+    color: var(--muted);
+}
+
+/* ---------- Audit log ---------- */
+
+.audit-table .audit-toggle-cell {
+    width: 36px;
+    padding-right: 0;
+}
+
+/* Row whose details are open, and the details row right under it. */
+.audit-table > tbody > tr.is-selected > *,
+.audit-table > tbody > tr.audit-detail-row > * {
+    --bs-table-bg-state: var(--accent-tint);
+}
+
+.audit-table > tbody > tr.is-selected > :first-child,
+.audit-table > tbody > tr.audit-detail-row > :first-child {
+    box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 9999px var(--bs-table-bg-state);
+}
+
+.audit-table tbody td.audit-details-body {
+    padding: 14px 16px;
+    white-space: normal;
+}
+
+.audit-summary {
+    margin: 0 0 12px;
+    font-size: 0.85rem;
+    word-break: break-word;
+}
+
+.audit-values {
+    max-height: 360px;
+    margin: 0;
+    padding: 12px;
+    overflow: auto;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 0.8rem;
+    white-space: pre-wrap;
+    word-break: break-word;
 }
 
 /* ---------- Dashboard ---------- */
@@ -1340,9 +1221,9 @@ textarea.form-control {
 .kpi-tile {
     min-width: 0;
     padding: 16px 18px;
-    background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
+    background: var(--surface);
     box-shadow: var(--shadow);
 }
 
@@ -1369,7 +1250,7 @@ textarea.form-control {
 }
 
 .kpi-caption {
-    color: var(--faint);
+    color: var(--muted);
     font-size: 0.8rem;
 }
 
@@ -1383,7 +1264,7 @@ textarea.form-control {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 12px 20px;
+    padding: 12px var(--pad-x);
     border-bottom: 1px solid var(--border-soft);
     color: var(--ink);
     text-decoration: none;
@@ -1401,23 +1282,90 @@ textarea.form-control {
 }
 
 .link-row i {
-    color: var(--faint);
+    color: var(--muted);
     font-size: 0.8rem;
 }
 
-/* Panels of the same row have the same height; their footers sit at the bottom. */
-.top-grid .content-card {
-    display: flex;
-    flex-direction: column;
+/* Charts: list or chart view of a panel (the toggle button switches them). */
+.chart-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 16px;
 }
 
-.top-grid .table-footer {
-    margin-top: auto;
+.chart-card {
+    min-width: 0;
 }
+
+.dashboard-view-hidden {
+    display: none;
+}
+
+.btn-action.view-toggle {
+    width: auto;
+    min-width: 116px;
+}
+
+.chart-wrap {
+    position: relative;
+    height: 280px;
+    padding: 18px 22px 24px;
+}
+
+.chart-wrap-doughnut {
+    max-width: 420px;
+    margin: 0 auto;
+}
+
+.chart-wrap-clients {
+    height: 360px;
+}
+
+/* ---------- Responsive ---------- */
 
 @media (max-width: 992px) {
+    .top-grid,
+    .chart-grid {
+        grid-template-columns: 1fr;
+    }
+
     .kpi-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 768px) {
+    :root {
+        --pad-x: 14px;
+    }
+
+    .page-container {
+        margin: 18px auto 30px;
+    }
+
+    .page-title {
+        font-size: 1.25rem;
+    }
+
+    .page-header .btn {
+        width: 100%;
+    }
+
+    .table thead th,
+    .table tbody td {
+        padding: 10px;
+    }
+
+    .app-nav .nav-inner {
+        flex-wrap: wrap;
+        gap: 8px 16px;
+        padding: 8px var(--pad-x);
+    }
+
+    .app-nav .brand-logo {
+        width: 148px;
+        max-height: 36px;
     }
 }
 
@@ -1425,76 +1373,16 @@ textarea.form-control {
     .kpi-grid {
         grid-template-columns: 1fr;
     }
-}
 
-.auth-card select {
-    width: 100%;
-    min-height: 38px;
-    padding: 7px 11px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-}
+    .form-header h1 {
+        font-size: 1.2rem;
+    }
 
-.auth-card select:focus {
-    outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(31, 78, 121, 0.12);
-}
+    .form-footer {
+        flex-direction: column-reverse;
+    }
 
-/* Audit log: clickable rows; the selected row stays marked while its details are open. */
-.audit-table tbody tr[data-id] {
-    cursor: pointer;
-}
-
-.audit-table tbody tr.is-selected,
-.audit-table tbody tr.is-selected:hover {
-    background: var(--accent-soft);
-    box-shadow: inset 3px 0 0 var(--accent);
-}
-
-/* Audit status: same badge shape as the rest of the app, green for SUCCESS and red for FAILURE. */
-.status-badge.is-success {
-    background: #E8F5EC;
-    border-color: #2E7D46;
-    color: #1E5E33;
-}
-
-.status-badge.is-failure {
-    background: #FBEAEA;
-    border-color: #C0392B;
-    color: #8E2A20;
-}
-
-/* Details row: opens right under its audit row, wraps its text (the cells of the table do not). */
-.audit-table tbody tr.audit-detail-row,
-.audit-table tbody tr.audit-detail-row:hover {
-    background: var(--surface-alt);
-    box-shadow: inset 3px 0 0 var(--accent);
-}
-
-.audit-table tbody td.audit-details-body {
-    padding: 14px 16px;
-    white-space: normal;
-}
-
-.audit-summary {
-    margin: 0 0 12px;
-    color: var(--ink);
-    font-size: 0.85rem;
-    word-break: break-word;
-}
-
-.audit-values {
-    margin: 0;
-    padding: 12px;
-    max-height: 360px;
-    overflow: auto;
-    white-space: pre-wrap;
-    word-break: break-word;
-    background: var(--surface);
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius);
-    color: var(--ink);
-    font-size: 0.8rem;
+    .form-footer .btn {
+        width: 100%;
+    }
 }

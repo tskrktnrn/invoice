@@ -48,38 +48,46 @@ public class UserController {
     public String list(
             @RequestParam(required = false) String name,
             @RequestParam(required = false) String email,
+            @RequestParam(required = false) Integer statusId,
             @RequestParam(defaultValue = "0") int page,
             @AuthenticationPrincipal CustomUserDetails principal,
             Model model) {
-        var result = appUserService.findPage(name, email, page);
+        var result = appUserService.findPage(name, email, statusId, page);
+        var statuses = appUserService.findStatuses();
 
         model.addAttribute("page", result);
         model.addAttribute("users", result.getContent());
         model.addAttribute("name", name);
         model.addAttribute("email", email);
+        model.addAttribute("statusId", statusId);
+        model.addAttribute("statuses", statuses);
         model.addAttribute("currentUserId", principal.getId());
 
-        // Pager links keep both search texts.
-        String base = listUrl(name, email);
+        // Pager links keep every filter.
+        String base = listUrl(name, email, statusId);
         model.addAttribute("pageBase", base + (base.contains("?") ? "&" : "?"));
 
         // One removable chip per active filter.
         List<ActiveFilterDto> activeFilters = new ArrayList<>();
         if (hasText(name)) {
-            activeFilters.add(new ActiveFilterDto("Name: " + name.trim(), listUrl(null, email)));
+            activeFilters.add(new ActiveFilterDto("Name: " + name.trim(), listUrl(null, email, statusId)));
         }
         if (hasText(email)) {
-            activeFilters.add(new ActiveFilterDto("Email: " + email.trim(), listUrl(name, null)));
+            activeFilters.add(new ActiveFilterDto("Email: " + email.trim(), listUrl(name, null, statusId)));
         }
+        statuses.stream().filter(status -> status.getIdUserStatus().equals(statusId)).findFirst()
+                .ifPresent(status -> activeFilters.add(
+                        new ActiveFilterDto("Status: " + status.getValue(), listUrl(name, email, null))));
         model.addAttribute("activeFilters", activeFilters);
         return "user/list";
     }
 
-    /** URL of the user list with the given search texts (and no page number). */
-    private String listUrl(String name, String email) {
+    /** URL of the user list with the given filters (and no page number). */
+    private String listUrl(String name, String email, Integer statusId) {
         return UriComponentsBuilder.fromPath("/users")
                 .queryParamIfPresent("name", Optional.ofNullable(name).filter(this::hasText).map(String::trim))
                 .queryParamIfPresent("email", Optional.ofNullable(email).filter(this::hasText).map(String::trim))
+                .queryParamIfPresent("statusId", Optional.ofNullable(statusId))
                 .build().encode().toUriString();
     }
 

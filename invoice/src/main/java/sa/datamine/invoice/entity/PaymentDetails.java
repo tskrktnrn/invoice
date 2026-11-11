@@ -34,19 +34,27 @@ public class PaymentDetails {
             foreignKey = @ForeignKey(name = "FK_payment_details_payment"))
     private Payment payment;
 
-    @Column(name = "amount", nullable = false, precision = 18, scale = 2)
-    private BigDecimal amount;
-
+    /** The GP invoice: its reference, amount and currency are on gp_invoice. */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "currency_id", nullable = false,
-            foreignKey = @ForeignKey(name = "FK_payment_details_currency"))
-    private Currency currency;
+    @JoinColumn(name = "gp_invoice_id", nullable = false,
+            foreignKey = @ForeignKey(name = "FK_payment_details_gp_invoice"))
+    private GpInvoice gpInvoice;
 
     @CreationTimestamp
     @Column(name = "date_add", nullable = false, updatable = false)
     private LocalDateTime dateAdd;
 
-    /** GP invoice identifier: a plain column, not a foreign key. */
-    @Column(name = "gp_id", length = 50)
-    private String gpId;
+    // Read from the GP invoice (not columns of payment_details): the matching and the screens use them.
+
+    public String getGpId() {
+        return gpInvoice == null ? null : gpInvoice.getReference();
+    }
+
+    public BigDecimal getAmount() {
+        return gpInvoice == null ? null : gpInvoice.getAmount();
+    }
+
+    public Currency getCurrency() {
+        return gpInvoice == null ? null : gpInvoice.getCurrency();
+    }
 }

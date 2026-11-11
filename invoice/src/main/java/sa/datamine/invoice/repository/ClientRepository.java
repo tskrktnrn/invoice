@@ -15,12 +15,13 @@ public interface ClientRepository extends JpaRepository<Client, Integer> {
     /**
      * Filter of the client list: no pattern = every client; otherwise a client matches when its name
      * OR its account number matches (a null pattern, from an empty search bar, never matches).
-     * Patterns come from PageSupport.containsPattern.
+     * The country (null = any country) applies on top. Patterns come from PageSupport.containsPattern.
      */
     String SEARCH_FILTER = """
-            where (:namePattern is null and :accountPattern is null)
-               or lower(c.name) like :namePattern escape '!'
-               or lower(c.accountNumber) like :accountPattern escape '!'
+            where ((:namePattern is null and :accountPattern is null)
+                   or lower(c.name) like :namePattern escape '!'
+                   or lower(c.accountNumber) like :accountPattern escape '!')
+              and (:countryId is null or c.country.idCountry = :countryId)
             """;
 
     /** One page of the clients that match the search (country loaded in the same query), alphabetical. */
@@ -30,5 +31,6 @@ public interface ClientRepository extends JpaRepository<Client, Integer> {
     Page<Client> search(
             @Param("namePattern") String namePattern,
             @Param("accountPattern") String accountPattern,
+            @Param("countryId") Integer countryId,
             Pageable pageable);
 }

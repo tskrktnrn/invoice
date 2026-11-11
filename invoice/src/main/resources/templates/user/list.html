@@ -27,10 +27,10 @@
     </div>
 
     <div th:if="${error}" class="alert alert-danger">
-        <i class="bi bi-exclamation-triangle me-2"></i><span th:text="${error}">Error</span>
+        <i class="bi bi-exclamation-circle me-2"></i><span th:text="${error}">Error</span>
     </div>
     <div th:if="${success}" class="alert alert-success">
-        <i class="bi bi-check-circle me-2"></i><span th:text="${success}">Success</span>
+        <i class="bi bi-check-circle me-2"></i><span th:text="${success}">Done</span>
     </div>
 
     <section class="content-card">
@@ -44,7 +44,7 @@
         <!-- The search runs in the database, so it covers every page, not only the one shown. -->
         <form class="filter-form" method="get" th:action="@{/users}">
 
-            <!-- Name | Email | buttons -->
+            <!-- Name | Email | Status | buttons -->
             <div class="filter-row filter-row-end">
                 <div>
                     <label for="name">Name</label>
@@ -56,6 +56,17 @@
                     <label for="email">Email</label>
                     <input id="email" name="email" type="search" th:value="${email}"
                            placeholder="Search emails...">
+                </div>
+
+                <div>
+                    <label for="statusId">Status</label>
+                    <select id="statusId" name="statusId">
+                        <option value="">All statuses</option>
+                        <option th:each="status : ${statuses}"
+                                th:value="${status.idUserStatus}"
+                                th:text="${status.value}"
+                                th:selected="${status.idUserStatus == statusId}">Active</option>
+                    </select>
                 </div>
 
                 <div class="filter-actions">
@@ -98,7 +109,7 @@
                         </div>
                     </td>
                     <td th:text="${u.email}">user@example.com</td>
-                    <td><span class="status-badge" th:text="${u.role.value}">Member</span></td>
+                    <td th:text="${u.role.value}">Member</td>
                     <td><span class="status-badge" th:text="${u.userStatus.value}">Active</span></td>
                     <td th:text="${#temporals.format(u.dateAdd, 'yyyy-MM-dd HH:mm')}">2026-01-01 00:00</td>
                     <td>

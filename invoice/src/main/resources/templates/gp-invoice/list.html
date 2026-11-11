@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/header :: head('GP invoices')}"></head>
+<body>
+<nav th:replace="~{fragments/navbar :: nav}"></nav>
+
+<main class="page-container"
+      th:with="admin=${#authorization.expression('hasRole(''ADMINISTRATOR'')')}">
+
+    <div class="breadcrumb-custom">
+        <i class="bi bi-house-door me-1"></i>
+        <a th:href="@{/}">Home</a>
+        <i class="bi bi-chevron-right mx-2"></i>
+        <span class="text-dark fw-semibold">GP invoices</span>
+    </div>
+
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">
+                <span class="title-icon"><i class="bi bi-receipt"></i></span>
+                GP invoices
+            </h1>
+            <p class="page-description">
+                Invoices of the internal system. A new GP invoice is pending validation until an administrator
+                validates it.
+            </p>
+        </div>
+        <a th:href="@{/gp-invoices/new}" class="btn btn-new">
+            <i class="bi bi-plus-lg me-2"></i>New GP invoice
+        </a>
+    </div>
+
+    <div th:if="${error}" class="alert alert-danger">
+        <i class="bi bi-exclamation-circle me-2"></i><span th:text="${error}">Error</span>
+    </div>
+    <div th:if="${success}" class="alert alert-success">
+        <i class="bi bi-check-circle me-2"></i><span th:text="${success}">Done</span>
+    </div>
+
+    <section class="content-card">
+        <div class="card-toolbar">
+            <h2>
+                GP invoice list
+                <span class="record-count" th:text="${page.totalElements}">0</span>
+            </h2>
+        </div>
+
+        <form class="filter-form" method="get" th:action="@{/gp-invoices}">
+            <div class="filter-row filter-row-end">
+                <div>
+                    <label for="reference">GP ID</label>
+                    <input id="reference" name="reference" type="search" th:value="${reference}"
+                           placeholder="Search GP IDs...">
+                </div>
+
+                <div>
+                    <label for="statusId">Status</label>
+                    <select id="statusId" name="statusId">
+                        <option value="">All statuses</option>
+                        <option th:each="status : ${statuses}"
+                                th:value="${status.idGpInvoiceStatus}"
+                                th:text="${status.value}"
+                                th:selected="${status.idGpInvoiceStatus == statusId}">Pending validation</option>
+                    </select>
+                </div>
+
+
+                <div class="filter-actions">
+                    <button class="filter-button" type="submit">
+                        <i class="bi bi-funnel me-1"></i>
+                        Filter
+                    </button>
+                    <a class="reset-button" th:href="@{/gp-invoices}">
+                        Reset
+                    </a>
+                </div>
+            </div>
+        </form>
+
+        <div th:replace="~{fragments/filter :: summary(${page}, ${activeFilters}, '/gp-invoices')}"></div>
+
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                <tr>
+                    <th>GP ID</th>
+                    <th>Invoice date</th>
+                    <th class="num">Amount</th>
+                    <th>Status</th>
+                    <th>Payment</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="gp : ${gpInvoices}" th:with="linked=${payments[gp.idGpInvoice]}">
+                    <td><span class="client-name" th:text="${gp.reference}">S005</span></td>
+                    <td>
+                        <span th:if="${gp.dateInvoice != null}" th:text="${#temporals.format(gp.dateInvoice, 'yyyy-MM-dd')}">2026-01-01</span>
+                        <span th:if="${gp.dateInvoice == null}" class="no-description">Not provided</span>
+                    </td>
+                    <td class="num">
+                        <div class="money">
+                            <span class="amount" th:text="${#numbers.formatDecimal(gp.amount, 1, 'COMMA', 2, 'POINT')}">1,000.00</span>
+                            <span class="currency-badge" th:text="${gp.currency.code}">USD</span>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="status-badge" th:classappend="${gp.validated} ? 'is-success'"
+                              th:text="${gp.status.value}">Pending validation</span>
+                    </td>
+                    <td>
+                        <a th:if="${linked != null}" th:href="@{/payments/view/{id}(id=${linked.idPayment})}"
+                           th:text="${linked.label}">ACC-1001 · 2026-11-03</a>
+                        <span th:if="${linked == null}" class="no-description">Not assigned</span>
+                    </td>
+                    <td>
+                        <div class="action-buttons">
+                            <a th:href="@{/gp-invoices/edit/{id}(id=${gp.idGpInvoice})}"
+                               class="btn-action btn-edit" title="Edit GP invoice">
+                                <i class="bi bi-pencil-square"></i>Edit
+                            </a>
+                            <!-- Validate: administrators only, pending GP invoices only -->
+                            <form th:if="${admin and !gp.validated}"
+                                  th:action="@{/gp-invoices/validate/{id}(id=${gp.idGpInvoice})}"
+                                  method="post"
+                                  th:attr="data-confirm=|Validate GP invoice ${gp.reference}?|">
+                                <button type="submit" class="btn-action btn-edit" title="Validate GP invoice">
+                                    <i class="bi bi-check2-circle"></i>Validate
+                                </button>
+                            </form>
+                            <!-- Delete: never while a payment uses it; a validated one by an administrator only -->
+                            <form th:if="${linked == null and (admin or !gp.validated)}"
+                                  th:action="@{/gp-invoices/delete/{id}(id=${gp.idGpInvoice})}"
+                                  method="post"
+                                  th:attr="data-confirm=|Delete GP invoice ${gp.reference}?|">
+                                <button type="submit" class="btn-action btn-delete" title="Delete GP invoice">
+                                    <i class="bi bi-trash3"></i>Delete
+                                </button>
+                            </form>
+                            <button th:if="${linked != null}" type="button" class="btn-action btn-delete" disabled
+                                    th:title="|Used by payment ${linked.label}: remove it from that payment first|">
+                                <i class="bi bi-trash3"></i>Delete
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+
+                <tr th:if="${page.totalElements == 0 and #lists.isEmpty(activeFilters)}">
+                    <td colspan="7" class="empty-state">
+                        <div class="empty-icon"><i class="bi bi-receipt"></i></div>
+                        <h3>No GP invoices yet</h3>
+                        <p>Create the first GP invoice.</p>
+                        <a th:href="@{/gp-invoices/new}" class="btn btn-new">
+                            <i class="bi bi-plus-lg me-2"></i>New GP invoice
+                        </a>
+                    </td>
+                </tr>
+
+                <tr th:if="${page.totalElements == 0 and !#lists.isEmpty(activeFilters)}">
+                    <td colspan="7" class="empty-state">
+                        <div class="empty-icon"><i class="bi bi-search"></i></div>
+                        <h3>No results</h3>
+                        <p>No GP invoices match your filters.</p>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div th:replace="~{fragments/pagination :: pager(${page}, ${pageBase}, 'page', '')}"></div>
+    </section>
+</main>
+</body>
+</html>

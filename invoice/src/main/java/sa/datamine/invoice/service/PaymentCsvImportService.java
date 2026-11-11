@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Set;
-import java.util.UUID;
 
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -243,15 +242,19 @@ public class PaymentCsvImportService {
         }
 
         Payment payment = new Payment();
-        payment.setDateAdd(transformDate(columns.get(0)));
+        payment.setDatePayment(transformDate(columns.get(0)));
         BigDecimal amount = transformAmount(columns.get(1));
-        payment.setInvoiceAmount(amount);
+        // Like the client, the invoice amount and currency stay empty until entered with Edit payment.
+        payment.setInvoiceAmount(null);
+        payment.setInvoiceCurrency(null);
         payment.setReceivedAmount(amount);
-        payment.setDescription(columns.get(2));
-        String reference = columns.get(3).trim();
-        payment.setInvoiceId(reference.isEmpty() ? UUID.randomUUID().toString() : reference);
-        payment.setInvoiceCurrency(currency);
         payment.setReceivedCurrency(currency);
+        // The REFERENCE column is appended to the description: "DESCRIPTION - REFERENCE".
+        String description = columns.get(2).trim();
+        String reference = columns.get(3).trim();
+        String text = reference.isEmpty() ? description
+                : description.isEmpty() ? reference : description + " - " + reference;
+        payment.setDescription(text.isEmpty() ? null : text.length() > 500 ? text.substring(0, 500) : text);
         return payment;
     }
 
@@ -261,14 +264,14 @@ public class PaymentCsvImportService {
         }
 
         Payment payment = new Payment();
-        payment.setDateAdd(transformHsbcDate(columns.get(2)));
+        payment.setDatePayment(transformHsbcDate(columns.get(2)));
         BigDecimal amount = transformAmount(columns.get(0));
-        payment.setInvoiceAmount(amount);
+        // Like the client, the invoice amount and currency stay empty until entered with Edit payment.
+        payment.setInvoiceAmount(null);
+        payment.setInvoiceCurrency(null);
         payment.setReceivedAmount(amount);
-        payment.setDescription(columns.get(3));
-        payment.setInvoiceId(UUID.randomUUID().toString());
-        payment.setInvoiceCurrency(currency);
         payment.setReceivedCurrency(currency);
+        payment.setDescription(columns.get(3));
         return payment;
     }
 

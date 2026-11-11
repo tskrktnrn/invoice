@@ -7,13 +7,13 @@ package sa.datamine.invoice.exception;
 public class GpAlreadyUsedException extends IllegalArgumentException {
 
     private final Integer paymentId;
-    private final String invoiceId;
+    private final String paymentLabel;
 
-    public GpAlreadyUsedException(String gpId, Integer paymentId, String invoiceId) {
-        super("GP invoice " + gpId + " is already used by payment " + invoiceId
+    public GpAlreadyUsedException(String gpId, Integer paymentId, String paymentLabel) {
+        super("GP invoice " + gpId + " is already used by payment " + paymentLabel
                 + ". A GP invoice can belong to one payment only.");
         this.paymentId = paymentId;
-        this.invoiceId = invoiceId;
+        this.paymentLabel = paymentLabel;
     }
 
     /** Id of the payment that already uses the GP invoice. */
@@ -21,8 +21,8 @@ public class GpAlreadyUsedException extends IllegalArgumentException {
         return paymentId;
     }
 
-    /** Invoice id of that payment, for the label of the link. */
-    public String getInvoiceId() {
-        return invoiceId;
+    /** Name of that payment (client and date), for the label of the link. */
+    public String getPaymentLabel() {
+        return paymentLabel;
     }
 }

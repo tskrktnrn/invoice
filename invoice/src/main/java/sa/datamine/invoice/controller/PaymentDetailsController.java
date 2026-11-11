@@ -20,7 +20,7 @@ import sa.datamine.invoice.exception.GpAlreadyUsedException;
 import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.AuditService;
 import sa.datamine.invoice.service.AuditSnapshot;
-import sa.datamine.invoice.service.CurrencyService;
+import sa.datamine.invoice.service.GpInvoiceService;
 import sa.datamine.invoice.service.PaymentDetailsService;
 import sa.datamine.invoice.service.PaymentService;
 
@@ -32,7 +32,7 @@ public class PaymentDetailsController {
 
     private final PaymentDetailsService detailsService;
     private final PaymentService paymentService;
-    private final CurrencyService currencyService;
+    private final GpInvoiceService gpInvoiceService;
     private final AuditService auditService;
 
     @PostMapping("/details")
@@ -51,7 +51,7 @@ public class PaymentDetailsController {
             // The GP invoice belongs to another payment: warn, with a link to that payment.
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
             redirectAttributes.addFlashAttribute("errorLinkUrl", "/payments/view/" + exception.getPaymentId());
-            redirectAttributes.addFlashAttribute("errorLinkLabel", "Open " + exception.getInvoiceId());
+            redirectAttributes.addFlashAttribute("errorLinkLabel", "Open " + exception.getPaymentLabel());
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
         }
@@ -69,13 +69,11 @@ public class PaymentDetailsController {
             PaymentDetails detail = detailsService.findDetailInGroup(paymentId, detailId);
 
             PaymentDetailsFormDto form = new PaymentDetailsFormDto();
-            form.setGpId(detail.getGpId());
-            form.setAmount(detail.getAmount());
-            form.setCurrencyId(detail.getCurrency().getIdCurrency());
+            form.setGpInvoiceId(detail.getGpInvoice().getIdGpInvoice());
 
             model.addAttribute("payment", paymentService.findById(paymentId));
             model.addAttribute("detail", detail);
-            model.addAttribute("currencies", currencyService.findAll());
+            model.addAttribute("gpInvoices", gpInvoiceService.findAll());
             model.addAttribute("detailsForm", form);
             return "payment/gp-form";
         } catch (IllegalArgumentException exception) {

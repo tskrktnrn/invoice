@@ -47,6 +47,7 @@ import sa.datamine.invoice.service.AuditService;
 import sa.datamine.invoice.service.AuditSnapshot;
 import sa.datamine.invoice.service.ClientService;
 import sa.datamine.invoice.service.CurrencyService;
+import sa.datamine.invoice.service.GpInvoiceService;
 import sa.datamine.invoice.service.PaymentMatchingService;
 import sa.datamine.invoice.service.PaymentService;
 import sa.datamine.invoice.service.PaymentCsvImportService;
@@ -60,6 +61,7 @@ public class PaymentController {
     private final PaymentService paymentService;
     private final ClientService clientService;
     private final CurrencyService currencyService;
+    private final GpInvoiceService gpInvoiceService;
     private final PaymentMatchingService matchingService;
     private final AuditService auditService;
     private final PaymentCsvImportService csvImportService;
@@ -130,11 +132,11 @@ public class PaymentController {
             }
         }
         if (dateFrom != null) {
-            activeFilters.add(new ActiveFilterDto("Date min: " + dateFrom,
+            activeFilters.add(new ActiveFilterDto("Payment date from: " + dateFrom,
                     listUrl(clientIds, countryIds, statusCode, null, dateTo)));
         }
         if (dateTo != null) {
-            activeFilters.add(new ActiveFilterDto("Date max: " + dateTo,
+            activeFilters.add(new ActiveFilterDto("Payment date to: " + dateTo,
                     listUrl(clientIds, countryIds, statusCode, dateFrom, null)));
         }
         model.addAttribute("activeFilters", activeFilters);
@@ -192,7 +194,7 @@ public class PaymentController {
     @GetMapping("/new")
     public String create(Model model) {
         PaymentFormDto form = new PaymentFormDto();
-        form.setDateAdd(LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES));
+        form.setDatePayment(LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES));
         model.addAttribute("payment", form);
         loadReferences(model);
         return "payment/form";
@@ -217,9 +219,6 @@ public class PaymentController {
         PaymentMatchingDto matching = matchingService.loadGroup(id);
 
         PaymentDetailsFormDto detailsForm = new PaymentDetailsFormDto();
-        if (payment.getReceivedCurrency() != null) {
-            detailsForm.setCurrencyId(payment.getReceivedCurrency().getIdCurrency());
-        }
 
         var gpLinks = matchingService.findLinksPage(matching, gpPage);
         var histories = matchingService.findHistoryPage(id, historyPage);
@@ -232,7 +231,7 @@ public class PaymentController {
         model.addAttribute("gpPageBase", "/payments/view/" + id + "?historyPage=" + histories.getNumber() + "&");
         model.addAttribute("historyPageBase", "/payments/view/" + id + "?gpPage=" + gpLinks.getNumber() + "&");
         model.addAttribute("attachments", paymentService.findAttachments(id));
-        model.addAttribute("currencies", currencyService.findAll());
+        model.addAttribute("gpInvoices", gpInvoiceService.findAll());
         model.addAttribute("detailsForm", detailsForm);
         return "payment/view";
     }
@@ -352,17 +351,18 @@ public class PaymentController {
     private PaymentFormDto toForm(Payment payment) {
         PaymentFormDto form = new PaymentFormDto();
         form.setIdPayment(payment.getIdPayment());
-        form.setDateAdd(payment.getDateAdd());
+        form.setDatePayment(payment.getDatePayment());
         if (payment.getClient() != null) {
             form.setClientId(payment.getClient().getIdClient());
         }
         form.setDescription(payment.getDescription());
-        form.setInvoiceId(payment.getInvoiceId());
         form.setInvoiceAmount(payment.getInvoiceAmount());
-        form.setReceivedAmount(payment.getReceivedAmount());
-        if (payment.getReceivedCurrency() != null) {
-            form.setReceivedCurrencyId(payment.getReceivedCurrency().getIdCurrency());
+        if (payment.getInvoiceCurrency() != null) {
+            form.setInvoiceCurrencyId(payment.getInvoiceCurrency().getIdCurrency());
         }
+        form.setWhtAmount(payment.getWhtAmount());
+        form.setReceivedAmount(payment.getReceivedAmount());
+        form.setReceivedCurrencyId(payment.getReceivedCurrency().getIdCurrency());
         return form;
     }
 
@@ -370,7 +370,7 @@ public class PaymentController {
         model.addAttribute("clients", clientService.findAll());
         // Received currency: the currencies of the two banks only (USD, ZAR).
         model.addAttribute("currencies", currencyService.findReceivedCurrencies());
-        // Shown read-only: the invoice currency itself is set by PaymentService.
-        model.addAttribute("invoiceCurrency", currencyService.findUsd());
+        // Invoice currency: any currency.
+        model.addAttribute("invoiceCurrencies", currencyService.findAll());
     }
 }

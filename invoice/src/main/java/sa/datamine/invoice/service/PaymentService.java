@@ -112,13 +112,22 @@ public class PaymentService {
                 .orElseThrow(() -> new NoSuchElementException("Attachment not found"));
     }
 
+    private static void checkNotNegative(java.math.BigDecimal amount, String name) {
+        if (amount != null && amount.signum() < 0) {
+            throw new IllegalArgumentException(name + " cannot be negative");
+        }
+    }
+
     public Payment save(PaymentFormDto form, Integer userId) {
         boolean creating = form.getIdPayment() == null;
         if (creating && (form.getAttachment() == null || form.getAttachment().isEmpty())) {
             throw new IllegalArgumentException("An attachment is required when creating a payment");
         }
-        if (form.getDateAdd() == null) {
-            throw new IllegalArgumentException("Creation date is required");
+        if (form.getDatePayment() == null) {
+            throw new IllegalArgumentException("Payment date is required");
+        }
+        if (form.getReceivedAmount() == null || form.getReceivedCurrencyId() == null) {
+            throw new IllegalArgumentException("Amount received and its currency are required");
         }
 
         Payment payment = creating
@@ -127,27 +136,30 @@ public class PaymentService {
 
         payment.setClient(clientRepository.findById(form.getClientId())
             .orElseThrow(() -> new NoSuchElementException("Client not found")));
-        payment.setInvoiceCurrency(currencyRepository.findByCode("USD")
-            .orElseThrow(() -> new RuntimeException("USD currency not found")));
-        payment.setReceivedCurrency(form.getReceivedCurrencyId() == null
+        // Invoice: any currency, optional, but amount and currency go together.
+        if ((form.getInvoiceAmount() == null) != (form.getInvoiceCurrencyId() == null)) {
+            throw new IllegalArgumentException("Invoice amount and currency must be supplied together");
+        }
+        payment.setInvoiceCurrency(form.getInvoiceCurrencyId() == null
             ? null
-            : currencyRepository.findById(form.getReceivedCurrencyId())
+            : currencyRepository.findById(form.getInvoiceCurrencyId())
+                .orElseThrow(() -> new IllegalArgumentException("Invoice currency not found")));
+        payment.setReceivedCurrency(currencyRepository.findById(form.getReceivedCurrencyId())
                 .orElseThrow(() -> new IllegalArgumentException("Received currency not found")));
         // The banks receive in USD or in ZAR only.
-        if (payment.getReceivedCurrency() != null
-                && !CurrencyService.RECEIVED_CODES.contains(payment.getReceivedCurrency().getCode().toUpperCase())) {
+        if (!CurrencyService.RECEIVED_CODES.contains(payment.getReceivedCurrency().getCode().toUpperCase())) {
             throw new IllegalArgumentException("The received currency must be "
                     + String.join(" or ", CurrencyService.RECEIVED_CODES));
         }
-        payment.setDescription(form.getDescription());
-        payment.setInvoiceId(form.getInvoiceId());
+        checkNotNegative(form.getInvoiceAmount(), "Invoice amount");
+        checkNotNegative(form.getReceivedAmount(), "Received amount");
+        checkNotNegative(form.getWhtAmount(), "WHT");
+        payment.setDescription(form.getDescription() == null || form.getDescription().isBlank()
+            ? null : form.getDescription().trim());
         payment.setInvoiceAmount(form.getInvoiceAmount());
         payment.setReceivedAmount(form.getReceivedAmount());
-        payment.setDateAdd(form.getDateAdd());
-
-        if ((form.getReceivedAmount() == null) != (form.getReceivedCurrencyId() == null)) {
-            throw new IllegalArgumentException("Received amount and currency must be supplied together");
-        }
+        payment.setWhtAmount(form.getWhtAmount());
+        payment.setDatePayment(form.getDatePayment());
 
         Payment savedPayment = paymentRepository.save(payment);
         Path storedPath = null;

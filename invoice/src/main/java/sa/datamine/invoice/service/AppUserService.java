@@ -70,14 +70,14 @@ public class AppUserService {
 
     /**
      * One page of the users whose name contains the first text OR whose email contains the second one
-     * (a blank text is ignored; both blank = every user).
+     * (a blank text is ignored; both blank = every user), with the given status (null = any).
      */
     @Transactional(readOnly = true)
-    public Page<AppUser> findPage(String name, String email, int page) {
+    public Page<AppUser> findPage(String name, String email, Integer statusId, int page) {
         String namePattern = PageSupport.containsPattern(name);
         String emailPattern = PageSupport.containsPattern(email);
         return PageSupport.query(page, LIST_PAGE_SIZE,
-                pageable -> appUserRepository.search(namePattern, emailPattern, pageable));
+                pageable -> appUserRepository.search(namePattern, emailPattern, statusId, pageable));
     }
 
     /** One page of the history of a user, newest first. */

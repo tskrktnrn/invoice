@@ -13,14 +13,14 @@
         <i class="bi bi-chevron-right mx-2"></i>
         <a th:href="@{/payments}">Payments</a>
         <i class="bi bi-chevron-right mx-2"></i>
-        <span class="text-dark fw-semibold" th:text="${payment.invoiceId}">INV-001</span>
+        <span class="text-dark fw-semibold" th:text="${payment.label}">ACC-1001 · 2026-11-03</span>
     </div>
 
     <!-- Page header -->
     <div class="page-header">
         <div>
             <h1 class="page-title">
-                <span th:text="${payment.invoiceId}">INV-001</span>
+                <span th:text="${payment.label}">ACC-1001 · 2026-11-03</span>
             </h1>
             <p class="page-description">Match this bank payment with internal GP invoices.</p>
         </div>
@@ -36,7 +36,7 @@
     </div>
 
     <div th:if="${error}" class="alert alert-danger">
-        <i class="bi bi-exclamation-triangle me-2"></i><span th:text="${error}">Error</span>
+        <i class="bi bi-exclamation-circle me-2"></i><span th:text="${error}">Error</span>
         <a th:if="${errorLinkUrl}" class="alert-link ms-2" th:href="@{${errorLinkUrl}}" th:text="${errorLinkLabel}">Open payment</a>
     </div>
     <div th:if="${success}" class="alert alert-success">
@@ -52,6 +52,10 @@
             </div>
             <dl class="kv">
                 <div>
+                    <dt>Payment date</dt>
+                    <dd th:text="${#temporals.format(payment.datePayment, 'yyyy-MM-dd HH:mm')}">2026-11-03 10:00</dd>
+                </div>
+                <div>
                     <dt>Account number</dt>
                     <dd th:text="${payment.client == null ? 'Not Assigned to a Client'
                             : (payment.client.accountNumber != null ? payment.client.accountNumber : 'Not provided')}">CID001</dd>
@@ -63,22 +67,32 @@
                 <div>
                     <dt>Invoice amount</dt>
                     <dd>
-                        <div class="money">
+                        <div class="money" th:if="${payment.invoiceAmount != null}">
                             <span class="amount" th:text="${payment.invoiceAmount}">1500.00</span>
-                            <span class="currency-badge" th:text="${payment.invoiceCurrency.code}">USD</span>
+                            <span th:if="${payment.invoiceCurrency != null}" class="currency-badge"
+                                  th:text="${payment.invoiceCurrency.code}">USD</span>
                         </div>
+                        <span th:if="${payment.invoiceAmount == null}" class="no-description">Not provided</span>
+                    </dd>
+                </div>
+                <div>
+                    <dt>WHT</dt>
+                    <dd>
+                        <div class="money" th:if="${payment.whtAmount != null}">
+                            <span class="amount" th:text="${payment.whtAmount}">150.00</span>
+                            <span th:if="${payment.invoiceCurrency != null}" class="currency-badge"
+                                  th:text="${payment.invoiceCurrency.code}">USD</span>
+                        </div>
+                        <span th:if="${payment.whtAmount == null}" class="no-description">None</span>
                     </dd>
                 </div>
                 <div>
                     <dt>Received amount</dt>
                     <dd>
-                        <div class="money" th:if="${payment.receivedAmount != null}">
-                            <span class="received-amount" th:text="${payment.receivedAmount}">1000.00</span>
-                            <span th:if="${payment.receivedCurrency != null}"
-                                  class="currency-badge"
-                                  th:text="${payment.receivedCurrency.code}">USD</span>
+                        <div class="money">
+                            <span class="amount" th:text="${payment.receivedAmount}">1000.00</span>
+                            <span class="currency-badge" th:text="${payment.receivedCurrency.code}">USD</span>
                         </div>
-                        <span th:if="${payment.receivedAmount == null}" class="no-description">Not provided</span>
                     </dd>
                 </div>
                 <div>
@@ -159,7 +173,7 @@
                             </a>
                             <form th:action="@{/payments/view/{id}/details/{detailId}/delete(id=${payment.idPayment}, detailId=${detail.idPaymentDetails})}"
                                   method="post"
-                                  th:attr="data-confirm=|Delete GP invoice ${detail.gpId} from ${detail.payment.invoiceId}?|">
+                                  th:attr="data-confirm=|Delete GP invoice ${detail.gpId} from ${detail.payment.label}?|">
                                 <button type="submit" class="btn-action btn-delete" title="Delete GP invoice">
                                     <i class="bi bi-trash3"></i>Delete
                                 </button>
@@ -180,10 +194,6 @@
         <div th:replace="~{fragments/pagination :: pager(${gpLinks}, ${gpPageBase}, 'gpPage', '#gp-links')}"></div>
     </section>
 
-    <div th:if="${payment.receivedAmount == null}" class="alert alert-warning">
-        <i class="bi bi-info-circle me-2"></i>
-        Set the received amount of this payment before adding GP invoices.
-    </div>
 
     <div th:if="${matching.overAllocated}" class="alert alert-warning">
         <i class="bi bi-exclamation-triangle me-2"></i>
@@ -200,24 +210,14 @@
             <form th:action="@{/payments/view/{id}/details(id=${payment.idPayment})}"
                   th:object="${detailsForm}"
                   method="post">
-                <div class="form-grid">
-                    <div>
-                        <label for="gpId" class="form-label">GP invoice</label>
-                        <input type="text" id="gpId" class="form-control" th:field="*{gpId}" maxlength="50" required>
-                    </div>
-                    <div>
-                        <label for="amount" class="form-label">Amount</label>
-                        <input type="number" id="amount" class="form-control" th:field="*{amount}"
-                               step="0.01" min="0.01" required>
-                    </div>
-                    <div>
-                        <label for="currencyId" class="form-label">Currency</label>
-                        <select id="currencyId" class="form-select" th:field="*{currencyId}" required>
-                            <option th:each="currency : ${currencies}"
-                                    th:value="${currency.idCurrency}"
-                                    th:text="${currency.code}">USD</option>
-                        </select>
-                    </div>
+                <div class="mb-3">
+                    <label for="gpInvoiceId" class="form-label">GP invoice</label>
+                    <select id="gpInvoiceId" class="form-select" th:field="*{gpInvoiceId}" required>
+                        <option value="">Select a GP invoice</option>
+                        <option th:each="gp : ${gpInvoices}"
+                                th:value="${gp.idGpInvoice}"
+                                th:text="|${gp.reference} - ${#numbers.formatDecimal(gp.amount, 1, 'COMMA', 2, 'POINT')} ${gp.currency.code}|">S005 - 1,000.00 USD</option>
+                    </select>
                 </div>
                 <div class="mb-3">
                     <label for="gpNote" class="form-label">Note <span class="optional-label">Optional</span></label>

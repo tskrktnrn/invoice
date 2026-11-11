@@ -14,20 +14,22 @@ public class PaymentFormDto {
 
     /** Minute precision, the format of a datetime-local input: it shows the stored value (edit) and the default (new). */
     @DateTimeFormat(pattern = "yyyy-MM-dd'T'HH:mm")
-    private LocalDateTime dateAdd;
+    private LocalDateTime datePayment;
 
     /** Value of the datetime-local input: the date to the minute (empty when not set). */
-    public String getDateAddInput() {
-        return dateAdd == null ? "" : dateAdd.truncatedTo(ChronoUnit.MINUTES).toString();
+    public String getDatePaymentInput() {
+        return datePayment == null ? "" : datePayment.truncatedTo(ChronoUnit.MINUTES).toString();
     }
 
     private Integer clientId;
 
     private String description;
 
-    private String invoiceId;
-
     private BigDecimal invoiceAmount;
+
+    private Integer invoiceCurrencyId;
+
+    private BigDecimal whtAmount;
 
     private BigDecimal receivedAmount;
 

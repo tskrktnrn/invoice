@@ -5,13 +5,10 @@
 
 <body>
 
-    <!-- Navigation -->
     <nav th:replace="~{fragments/navbar :: nav}"></nav>
 
-    <!-- Main content -->
-    <main class="page-container">
+    <main class="page-container narrow">
 
-        <!-- Breadcrumb -->
         <div class="breadcrumb-custom">
             <i class="bi bi-house-door me-1"></i>
             <a th:href="@{/}">Home</a>
@@ -21,343 +18,143 @@
             <span class="text-dark fw-semibold" th:text="${payment.idPayment == null} ? 'New' : 'Edit'">New</span>
         </div>
 
-        <!-- Form card -->
         <section class="form-card">
 
-            <!-- Header -->
             <div class="form-header">
                 <div class="header-icon">
                     <i class="bi bi-file-earmark-spreadsheet"></i>
                 </div>
-
-                <h1 th:text="${payment.idPayment == null}
-                                ? 'New payment'
-                                : 'Edit payment'">
-                            New payment
-                </h1>
-
-                <p>
-                    Enter the client, invoice and received payment.
-                </p>
+                <h1 th:text="${payment.idPayment == null} ? 'New payment' : 'Edit payment'">New payment</h1>
+                <p>Same order as the payment list. The invoice amount, the WHT and the note are optional.</p>
             </div>
 
-            <div th:if="${error}" class="form-body pb-0">
-                <div class="alert alert-danger mb-0">
+            <div th:if="${error}" class="form-alerts">
+                <div class="alert alert-danger">
                     <i class="bi bi-exclamation-circle me-2"></i><span th:text="${error}">Error</span>
                 </div>
             </div>
 
-            <!-- Form -->
             <form th:action="@{/payments/save}"
                   th:object="${payment}"
-                method="post"
-                enctype="multipart/form-data">
+                  method="post"
+                  enctype="multipart/form-data">
 
                 <input type="hidden" th:field="*{idPayment}">
 
                 <div class="form-body">
 
-                    <!-- Client information -->
-                    <div class="section-title">
-                        <i class="bi bi-person-vcard"></i>
-                        Client Information
+                    <!-- 1. Description -->
+                    <div class="form-grid">
+                        <div>
+                            <label for="description" class="form-label">
+                                Description <span class="optional-label">Optional</span>
+                            </label>
+                            <input type="text" id="description" th:field="*{description}" class="form-control"
+                                   maxlength="500" placeholder="What this payment is about">
+                        </div>
                     </div>
 
-                    <div class="row g-4">
-
-                        <div class="col-12">
-                            <label for="dateAdd" class="form-label">
-                                Creation Date
-                            </label>
-                            <input id="dateAdd"
-                                   type="datetime-local"
-                                   name="dateAdd"
-                                   th:value="${payment.dateAddInput}"
-                                   class="form-control"
-                                   required>
-                            <div class="form-text">
-                                Shows the saved date when editing, and the current date and time for a new payment.
-                            </div>
+                    <!-- 2. Payment date | Client (the country comes from the client) -->
+                    <div class="form-grid">
+                        <div>
+                            <label for="datePayment" class="form-label">Payment date <span class="required">*</span></label>
+                            <input id="datePayment" type="datetime-local" name="datePayment"
+                                   th:value="${payment.datePaymentInput}" class="form-control" required>
                         </div>
+                        <div>
+                            <label for="clientId" class="form-label">Client <span class="required">*</span></label>
+                            <input type="search" class="form-control select-search" data-select-search="clientId"
+                                   placeholder="Search a client..." aria-label="Search a client">
+                            <select id="clientId" th:field="*{clientId}" class="form-select" required>
+                                <option value="">Select a client</option>
+                                <option th:each="c : ${clients}" th:value="${c.idClient}"
+                                        th:text="${c.accountNumber != null ? c.name + ' - ' + c.accountNumber : c.name}">ACC-1001</option>
+                            </select>
+                        </div>
+                    </div>
 
-                        <div class="col-12">
-                            <label for="clientId" class="form-label">
-                                Client <span class="required">*</span>
+                    <!-- 3. Amount received | Invoice amount | WHT: each amount with its currency on one line -->
+                    <div class="form-grid">
+                        <div>
+                            <label for="receivedAmount" class="form-label">
+                                Amount received <span class="required">*</span>
                             </label>
-
-                            <input type="search"
-                                   class="form-control select-search"
-                                   data-select-search="clientId"
-                                   placeholder="Search a client..."
-                                   aria-label="Search a client">
-
                             <div class="input-group">
-                                <span class="input-group-text">
-                                    <i class="bi bi-person"></i>
-                                </span>
-
-                                <select id="clientId"
-                                        th:field="*{clientId}"
-                                        class="form-select"
-                                        required>
-
-                                    <option value="">
-                                        Select a client
-                                    </option>
-
-                                    <option th:each="c : ${clients}"
-                                            th:value="${c.idClient}"
-                                            th:text="${c.name}">
-                                    </option>
-
+                                <input type="number" id="receivedAmount" th:field="*{receivedAmount}"
+                                       class="form-control" placeholder="0.00" step="0.01" min="0" required>
+                                <select th:field="*{receivedCurrencyId}" class="form-select currency-select"
+                                        aria-label="Received currency" required>
+                                    <option value="">-</option>
+                                    <option th:each="currency : ${currencies}" th:value="${currency.idCurrency}"
+                                            th:text="${currency.code}">USD</option>
                                 </select>
                             </div>
-
-                            <div class="form-text">
-                                Select the client associated with this invoice.
-                            </div>
                         </div>
-
-                        <div class="col-12">
-                            <label for="description" class="form-label">
-                                Description
-                                <span class="optional-label">Optional</span>
-                            </label>
-
-                            <textarea id="description"
-                                      th:field="*{description}"
-                                      class="form-control"
-                                      rows="4"
-                                      maxlength="1000"
-                                      placeholder="Describe the invoice or add additional information..."></textarea>
-                        </div>
-
-                    </div>
-
-                    <hr class="section-divider">
-
-                    <!-- Invoice information -->
-                    <div class="section-title">
-                        <i class="bi bi-receipt"></i>
-                        Invoice Information
-                    </div>
-
-                    <div class="row g-4">
-
-                        <div class="col-md-6">
-                            <label for="invoiceId" class="form-label">
-                                Invoice Number
-                                <span class="required">*</span>
-                            </label>
-
-                            <div class="input-group">
-                                <span class="input-group-text">
-                                    <i class="bi bi-hash"></i>
-                                </span>
-
-                                <input type="text"
-                                       id="invoiceId"
-                                       th:field="*{invoiceId}"
-                                       class="form-control"
-                                       placeholder="e.g. INV-2026-001"
-                                       maxlength="50"
-                                       required>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
+                        <div>
                             <label for="invoiceAmount" class="form-label">
-                                Invoice Amount
-                                <span class="required">*</span>
+                                Invoice amount <span class="optional-label">Optional</span>
                             </label>
-
                             <div class="input-group">
-                                <span class="input-group-text">
-                                    <i class="bi bi-cash-stack"></i>
-                                </span>
-
-                                <input type="number"
-                                       id="invoiceAmount"
-                                       th:field="*{invoiceAmount}"
-                                       class="form-control"
-                                       placeholder="0.00"
-                                       step="0.01"
-                                       min="0"
-                                       required>
+                                <input type="number" id="invoiceAmount" th:field="*{invoiceAmount}"
+                                       class="form-control" placeholder="0.00" step="0.01" min="0">
+                                <select th:field="*{invoiceCurrencyId}" class="form-select currency-select"
+                                        aria-label="Invoice currency">
+                                    <option value="">-</option>
+                                    <option th:each="currency : ${invoiceCurrencies}" th:value="${currency.idCurrency}"
+                                            th:text="${currency.code}">USD</option>
+                                </select>
                             </div>
                         </div>
-
-                        <div class="col-12">
-                            <label for="invoiceCurrencyCode" class="form-label">
-                                Invoice Currency
-                                <span class="required">*</span>
+                        <div>
+                            <label for="whtAmount" class="form-label">
+                                WHT <span class="optional-label">Optional</span>
                             </label>
-
-                            <div class="input-group">
-                                <span class="input-group-text">
-                                    <i class="bi bi-currency-exchange"></i>
-                                </span>
-
-                                <input id="invoiceCurrencyCode"
-                                       type="text"
-                                       class="form-control"
-                                       th:value="${invoiceCurrency.code + ' - ' + invoiceCurrency.value}"
-                                       readonly>
-                            </div>
-
-                            <div class="form-text">
-                                Set automatically by the application: every invoice is in this currency.
-                            </div>
+                            <input type="number" id="whtAmount" th:field="*{whtAmount}"
+                                   class="form-control" placeholder="0.00" step="0.01" min="0">
                         </div>
-
                     </div>
+                    <p class="form-text form-hint">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Received in USD or ZAR. Invoice in any currency: fill its amount and currency together,
+                        or leave both empty. WHT is in the invoice currency.
+                    </p>
 
-                    <hr class="section-divider">
-
-                    <!-- Attachment and history -->
-                    <div class="section-title">
-                        <i class="bi bi-paperclip"></i>
-                        Attachment and Note
-                    </div>
-
-                    <div class="row g-4">
-
-                        <div class="col-12">
+                    <!-- 4. Attachment | Note -->
+                    <div class="form-grid">
+                        <div>
                             <label for="attachment" class="form-label">
                                 Attachment
                                 <span class="required" th:if="${payment.idPayment == null}">*</span>
                                 <span class="optional-label" th:if="${payment.idPayment != null}">Optional</span>
                             </label>
-
-                            <input type="file"
-                                   id="attachment"
-                                   name="attachment"
-                                   class="form-control"
+                            <input type="file" id="attachment" name="attachment" class="form-control"
                                    th:required="${payment.idPayment == null}">
-
-                            <div class="form-text">
-                                Upload the document associated with this invoice.
-                            </div>
                         </div>
-
-                        <div class="col-12">
-                            <label for="note" class="form-label">History Note</label>
-                            <textarea id="note"
-                                      th:field="*{note}"
-                                      class="form-control"
-                                      rows="3"
-                                      placeholder="Write a note about this invoice..."></textarea>
-                        </div>
-
-                    </div>
-
-                    <hr class="section-divider">
-
-                    <!-- Payment information -->
-                    <div class="section-title">
-                        <i class="bi bi-wallet2"></i>
-                        Payment Information
-                    </div>
-
-                    <div class="row g-4">
-
-                        <div class="col-md-6">
-                            <label for="receivedAmount" class="form-label">
-                                Received Amount
-                                <span class="optional-label">Optional</span>
+                        <div>
+                            <label for="note" class="form-label">
+                                History note <span class="optional-label">Optional</span>
                             </label>
-
-                            <div class="input-group">
-                                <span class="input-group-text">
-                                    <i class="bi bi-wallet"></i>
-                                </span>
-
-                                <input type="number"
-                                       id="receivedAmount"
-                                       th:field="*{receivedAmount}"
-                                       class="form-control"
-                                       placeholder="0.00"
-                                       step="0.01"
-                                       min="0">
-                            </div>
-
-                            <div class="form-text">
-                                Amount actually received from the client.
-                            </div>
+                            <input type="text" id="note" th:field="*{note}" class="form-control"
+                                   placeholder="Saved in the history of the payment">
                         </div>
-
-                        <div class="col-md-6">
-                            <label for="receivedCurrencyId" class="form-label">
-                                Received Currency
-                                <span class="optional-label">Optional</span>
-                            </label>
-
-                            <div class="input-group">
-                                <span class="input-group-text">
-                                    <i class="bi bi-currency-exchange"></i>
-                                </span>
-
-                                <select id="receivedCurrencyId"
-                                        th:field="*{receivedCurrencyId}"
-                                        class="form-select">
-
-                                    <option value="">
-                                        Select a currency
-                                    </option>
-
-                                    <option th:each="currency : ${currencies}"
-                                            th:value="${currency.idCurrency}"
-                                            th:text="${currency.code}">
-                                    </option>
-
-                                </select>
-                            </div>
-
-                            <div class="form-text">
-                                Currency in which the payment was received.
-                            </div>
-                        </div>
-
-                        <div class="col-12">
-                            <div class="currency-note">
-                                <i class="bi bi-info-circle me-2"></i>
-                                The received currency may differ from the invoice currency.
-                                This form does not calculate an exchange rate automatically.
-                            </div>
-                        </div>
-
                     </div>
 
                 </div>
 
-                <!-- Actions -->
                 <div class="form-footer">
-
-                    <a th:href="@{/payments}"
-                       class="btn btn-light text-decoration-none">
-                        <i class="bi bi-x-circle me-2"></i>
-                        Cancel
+                    <a th:href="@{/payments}" class="btn btn-light text-decoration-none">
+                        <i class="bi bi-x-circle me-2"></i>Cancel
                     </a>
-
                     <button type="submit" class="btn btn-primary">
-                        <i class="bi bi-check-circle me-2"></i>
-                        Save
+                        <i class="bi bi-check-circle me-2"></i>Save
                     </button>
-
                 </div>
 
             </form>
 
         </section>
 
-        <p class="text-center text-secondary small mt-4">
-            <i class="bi bi-shield-check me-1"></i>
-            Review the information before saving.
-        </p>
-
     </main>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 </body>
 </html>

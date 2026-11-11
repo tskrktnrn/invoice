@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import lombok.RequiredArgsConstructor;
@@ -36,36 +38,44 @@ public class ClientController {
     public String list(
             @RequestParam(required = false) String name,
             @RequestParam(required = false) String account,
+            @RequestParam(required = false) Integer countryId,
             @RequestParam(defaultValue = "0") int page,
             Model model) {
-        var result = clientService.findPage(name, account, page);
+        var result = clientService.findPage(name, account, countryId, page);
+        var countries = clientService.getCountries();
 
         model.addAttribute("page", result);
         model.addAttribute("clients", result.getContent());
         model.addAttribute("name", name);
         model.addAttribute("account", account);
+        model.addAttribute("countryId", countryId);
+        model.addAttribute("countries", countries);
 
-        // Pager links keep both search texts.
-        String base = listUrl(name, account);
+        // Pager links keep every filter.
+        String base = listUrl(name, account, countryId);
         model.addAttribute("pageBase", base + (base.contains("?") ? "&" : "?"));
 
         // One removable chip per active filter.
         List<ActiveFilterDto> activeFilters = new ArrayList<>();
         if (hasText(name)) {
-            activeFilters.add(new ActiveFilterDto("Name: " + name.trim(), listUrl(null, account)));
+            activeFilters.add(new ActiveFilterDto("Name: " + name.trim(), listUrl(null, account, countryId)));
         }
         if (hasText(account)) {
-            activeFilters.add(new ActiveFilterDto("Account number: " + account.trim(), listUrl(name, null)));
+            activeFilters.add(new ActiveFilterDto("Account number: " + account.trim(), listUrl(name, null, countryId)));
         }
+        countries.stream().filter(country -> country.getIdCountry().equals(countryId)).findFirst()
+                .ifPresent(country -> activeFilters.add(
+                        new ActiveFilterDto("Country: " + country.getName(), listUrl(name, account, null))));
         model.addAttribute("activeFilters", activeFilters);
         return "client/list";
     }
 
-    /** URL of the client list with the given search texts (and no page number). */
-    private String listUrl(String name, String account) {
+    /** URL of the client list with the given filters (and no page number). */
+    private String listUrl(String name, String account, Integer countryId) {
         return UriComponentsBuilder.fromPath("/clients")
                 .queryParamIfPresent("name", Optional.ofNullable(name).filter(this::hasText).map(String::trim))
                 .queryParamIfPresent("account", Optional.ofNullable(account).filter(this::hasText).map(String::trim))
+                .queryParamIfPresent("countryId", Optional.ofNullable(countryId))
                 .build().encode().toUriString();
     }
 
@@ -89,15 +99,25 @@ public class ClientController {
 
     /** POST (with the CSRF token), not GET: deleting a client is not a link that can be followed by accident. */
     @PostMapping("/delete/{id}")
-    public String delete(@PathVariable Integer id) {
+    public String delete(@PathVariable Integer id, RedirectAttributes redirectAttributes) {
         Map<String, Object> before = AuditSnapshot.client(clientService.findById(id));
-        clientService.delete(id);
-        auditService.record("DELETE", "Client", id, "Client deleted", before, null, "SUCCESS", null);
+        try {
+            clientService.delete(id);
+            auditService.record("DELETE", "Client", id, "Client deleted", before, null, "SUCCESS", null);
+            redirectAttributes.addFlashAttribute("success", "Client " + before.get("name") + " deleted");
+        } catch (DataIntegrityViolationException exception) {
+            // Still used by payments: the foreign key refuses the deletion.
+            auditService.record("DELETE", "Client", id, "Client deletion refused", null, null, "FAILURE",
+                    Map.of("reason", "used by payments"));
+            redirectAttributes.addFlashAttribute("error", "Client " + before.get("name")
+                    + " cannot be deleted: it is used by payments.");
+        }
         return "redirect:/clients";
     }
 
     @PostMapping("/save")
-    public String save(@ModelAttribute Client client, BindingResult result, Model model) {
+    public String save(@ModelAttribute Client client, BindingResult result, Model model,
+            RedirectAttributes redirectAttributes) {
         // The account number is optional: stored without surrounding spaces, or NULL when left blank.
         client.setAccountNumber(hasText(client.getAccountNumber()) ? client.getAccountNumber().trim() : null);
         if (result.hasErrors()) {
@@ -112,6 +132,7 @@ public class ClientController {
         auditService.record(creating ? "CREATE" : "UPDATE", "Client", saved.getIdClient(),
                 creating ? "Client created" : "Client updated",
                 before, AuditSnapshot.client(saved), "SUCCESS", null);
+        redirectAttributes.addFlashAttribute("success", "Client " + saved.getName() + (creating ? " created" : " updated"));
         return "redirect:/clients";
     }
 }

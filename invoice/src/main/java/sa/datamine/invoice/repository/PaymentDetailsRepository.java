@@ -13,13 +13,17 @@ public interface PaymentDetailsRepository extends JpaRepository<PaymentDetails, 
 
     void deleteByPayment_IdPayment(Integer idPayment);
 
-    @EntityGraph(attributePaths = {"payment", "currency"})
+    @EntityGraph(attributePaths = {"payment", "gpInvoice", "gpInvoice.currency"})
     List<PaymentDetails> findByPayment_IdPaymentIn(Collection<Integer> idPayments);
 
-    @EntityGraph(attributePaths = {"payment", "currency"})
-    List<PaymentDetails> findByGpIdIn(Collection<String> gpIds);
+    @EntityGraph(attributePaths = {"payment", "gpInvoice", "gpInvoice.currency"})
+    List<PaymentDetails> findByGpInvoice_ReferenceIn(Collection<String> references);
 
-    /** The payment that already uses this GP invoice id, whatever the case of the id. */
-    @EntityGraph(attributePaths = {"payment"})
-    Optional<PaymentDetails> findFirstByGpIdIgnoreCase(String gpId);
+    /** The link (and its payment) of a GP invoice, if it is assigned: a GP invoice belongs to one payment. */
+    @EntityGraph(attributePaths = {"payment", "payment.client"})
+    Optional<PaymentDetails> findFirstByGpInvoice_IdGpInvoice(Integer idGpInvoice);
+
+    /** The links of several GP invoices (one page of the GP invoice list), with their payment. */
+    @EntityGraph(attributePaths = {"payment", "payment.client", "gpInvoice"})
+    List<PaymentDetails> findByGpInvoice_IdGpInvoiceIn(Collection<Integer> idGpInvoices);
 }

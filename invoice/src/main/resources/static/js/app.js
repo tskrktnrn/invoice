@@ -97,3 +97,14 @@ document.addEventListener("change", function (event) {
         label.textContent = input.files[0].name;
     }
 });
+
+/*
+ * Payment list: a click on a row opens the payment. Links, buttons and forms of the row keep their own action.
+ */
+document.addEventListener("click", function (event) {
+    const row = event.target.closest("tr[data-href]");
+    if (!row || event.target.closest("a, button, form, input, select, label")) {
+        return;
+    }
+    window.location.href = row.dataset.href;
+});

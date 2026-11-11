@@ -32,6 +32,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/login", "/error", "/css/**", "/js/**", "/images/**", "/favicon.ico").permitAll()
                 .requestMatchers("/users/**", "/audit-logs/**", "/api/audit-logs/**").hasRole(Role.ADMINISTRATOR)
+                // Validating a GP invoice: administrators only (also checked by GpInvoiceService).
+                .requestMatchers("/gp-invoices/validate/**").hasRole(Role.ADMINISTRATOR)
                 .anyRequest().authenticated()
             )
             .formLogin(form -> form

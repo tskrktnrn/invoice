@@ -46,7 +46,7 @@
                 <span data-file-name>Choose a CSV or Excel file</span>
                 <input type="file" name="file" accept=".csv,.xls,.xlsx" required aria-label="CSV or Excel file">
             </label>
-            <button type="submit" class="btn btn-import">
+            <button type="submit" class="btn btn-new">
                 <i class="bi bi-eye me-2"></i>Preview
             </button>
             <!-- Same as the Import button under the preview (form="import-form"): no need to scroll down -->
@@ -133,14 +133,14 @@
                     <tr><th>Column</th><th>Header</th><th>Required</th><th>Format</th><th>Saved in</th></tr>
                     </thead>
                     <tbody>
-                    <tr><td>A</td><td>Date</td><td>Yes</td><td>M/d/yyyy or M/d/yy (11/3/2026)</td><td>Created</td></tr>
-                    <tr><td>B</td><td>Amount</td><td>Yes</td><td>1250.50, 1,250.50 or 1.250,50</td><td>Invoiced amount and Amount received</td></tr>
+                    <tr><td>A</td><td>Date</td><td>Yes</td><td>M/d/yyyy or M/d/yy (11/3/2026)</td><td>Payment date</td></tr>
+                    <tr><td>B</td><td>Amount</td><td>Yes</td><td>1250.50, 1,250.50 or 1.250,50</td><td>Amount received</td></tr>
                     <tr><td>C</td><td>DESCRIPTION</td><td>No</td><td>Text</td><td>Description</td></tr>
-                    <tr><td>D</td><td>REFERENCE</td><td>No</td><td>Text</td><td>Invoice (generated when empty)</td></tr>
+                    <tr><td>D</td><td>REFERENCE</td><td>No</td><td>Text</td><td>Description, after the description: "DESCRIPTION - REFERENCE"</td></tr>
                     </tbody>
                 </table>
             </div>
-            <p class="form-text">Currency: ZAR. Rows without a date are ignored.</p>
+            <p class="form-text">Received in ZAR. Rows without a date are ignored.</p>
 
             <h3>HSBC file (CSV, or Excel with one sheet)</h3>
             <div class="table-responsive">
@@ -149,16 +149,16 @@
                     <tr><th>Column</th><th>Header</th><th>Required</th><th>Format</th><th>Saved in</th></tr>
                     </thead>
                     <tbody>
-                    <tr><td>A</td><td>Credit Amount</td><td>Yes</td><td>1250.50, 1,250.50 or 1.250,50</td><td>Invoiced amount and Amount received</td></tr>
+                    <tr><td>A</td><td>Credit Amount</td><td>Yes</td><td>1250.50, 1,250.50 or 1.250,50</td><td>Amount received</td></tr>
                     <tr><td>B</td><td>Debit Amount</td><td>No</td><td>-</td><td>Not imported</td></tr>
-                    <tr><td>C</td><td>Post Date</td><td>Yes</td><td>dd/MM/yyyy (03/11/2026)</td><td>Created</td></tr>
+                    <tr><td>C</td><td>Post Date</td><td>Yes</td><td>dd/MM/yyyy (03/11/2026)</td><td>Payment date</td></tr>
                     <tr><td>D</td><td>Narrative</td><td>No</td><td>Text</td><td>Description</td></tr>
                     </tbody>
                 </table>
             </div>
-            <p class="form-text">Currency: USD. The invoice identifier is generated. Rows without a credit amount are ignored.</p>
+            <p class="form-text">Received in USD. Rows without a credit amount are ignored.</p>
 
-            <p class="form-text">In both layouts the client is not assigned: choose it afterwards with Edit payment.</p>
+            <p class="form-text">In both layouts the client, the invoice amount and its currency are left empty: enter them afterwards with Edit payment.</p>
         </div>
     </section>
 </main>

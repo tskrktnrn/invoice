@@ -9,11 +9,11 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.PaymentDetailsFormDto;
 import sa.datamine.invoice.dto.PaymentMatchingDto;
-import sa.datamine.invoice.entity.Currency;
+import sa.datamine.invoice.entity.GpInvoice;
 import sa.datamine.invoice.entity.Payment;
 import sa.datamine.invoice.entity.PaymentDetails;
 import sa.datamine.invoice.exception.GpAlreadyUsedException;
-import sa.datamine.invoice.repository.CurrencyRepository;
+import sa.datamine.invoice.repository.GpInvoiceRepository;
 import sa.datamine.invoice.repository.PaymentDetailsRepository;
 import sa.datamine.invoice.repository.PaymentHistoryRepository;
 import sa.datamine.invoice.repository.PaymentRepository;
@@ -36,7 +36,7 @@ public class PaymentDetailsService {
     private final PaymentRepository paymentRepository;
     private final PaymentDetailsRepository detailsRepository;
     private final PaymentHistoryRepository historyRepository;
-    private final CurrencyRepository currencyRepository;
+    private final GpInvoiceRepository gpInvoiceRepository;
 
     /** Detail being edited, checked against the payment shown on the current view. */
     public PaymentDetails findDetailInGroup(Integer idPayment, Integer idDetail) {
@@ -49,32 +49,29 @@ public class PaymentDetailsService {
 
     /** Adds a GP invoice to the payment. The status is recalculated and written to the history. */
     public PaymentDetails addGp(Integer idPayment, PaymentDetailsFormDto form, Integer userId) {
-        validate(form);
-        String gpId = form.getGpId().trim();
+        GpInvoice gpInvoice = findGpInvoice(form.getGpInvoiceId());
 
         PaymentMatchingDto group = matchingService.loadGroup(idPayment);
         checkCanAddGp(group);
-        checkGpIdIsFree(idPayment, gpId);
+        checkGpInvoiceIsFree(idPayment, gpInvoice);
 
         PaymentDetails detail = new PaymentDetails();
         detail.setPayment(paymentRepository.getReferenceById(idPayment));
-        detail.setGpId(gpId);
-        detail.setAmount(form.getAmount());
-        detail.setCurrency(findCurrency(form.getCurrencyId()));
+        detail.setGpInvoice(gpInvoice);
         detailsRepository.save(detail);
 
         matchingService.recordHistory(group.getPaymentIds(), idPayment, detail, true, form.getNote(), userId);
         return detail;
     }
 
-    /** Changes the amount (and currency) of one GP invoice of the payment. Always allowed. */
+    /** Replaces the GP invoice of one link of the payment. Always allowed. */
     public void updateGp(Integer idPayment, Integer idDetail, PaymentDetailsFormDto form, Integer userId) {
         PaymentDetails detail = findDetailInGroup(idPayment, idDetail);
-        form.setGpId(detail.getGpId());
-        validate(form);
-
-        detail.setAmount(form.getAmount());
-        detail.setCurrency(findCurrency(form.getCurrencyId()));
+        GpInvoice gpInvoice = findGpInvoice(form.getGpInvoiceId());
+        if (!gpInvoice.getIdGpInvoice().equals(detail.getGpInvoice().getIdGpInvoice())) {
+            checkGpInvoiceIsFree(idPayment, gpInvoice);
+            detail.setGpInvoice(gpInvoice);
+        }
 
         Set<Integer> affected = matchingService.loadGroup(idPayment).getPaymentIds();
         matchingService.recordHistory(affected, detail.getPayment().getIdPayment(), detail, false,
@@ -117,35 +114,23 @@ public class PaymentDetailsService {
                 + "Update or delete a GP invoice to change it.");
     }
 
-    /** A GP invoice id (compared without regard to case) belongs to one payment only. */
-    private void checkGpIdIsFree(Integer idPayment, String gpId) {
-        detailsRepository.findFirstByGpIdIgnoreCase(gpId).ifPresent(existing -> {
+    /** A GP invoice belongs to one payment only. */
+    private void checkGpInvoiceIsFree(Integer idPayment, GpInvoice gpInvoice) {
+        detailsRepository.findFirstByGpInvoice_IdGpInvoice(gpInvoice.getIdGpInvoice()).ifPresent(existing -> {
             Payment owner = existing.getPayment();
             if (owner.getIdPayment().equals(idPayment)) {
                 throw new IllegalArgumentException("GP invoice " + existing.getGpId()
                         + " is already linked to this payment. Use Edit in the GP invoice links to change it.");
             }
-            throw new GpAlreadyUsedException(existing.getGpId(), owner.getIdPayment(), owner.getInvoiceId());
+            throw new GpAlreadyUsedException(existing.getGpId(), owner.getIdPayment(), owner.getLabel());
         });
     }
 
-    private void validate(PaymentDetailsFormDto form) {
-        if (form.getGpId() == null || form.getGpId().isBlank()) {
+    private GpInvoice findGpInvoice(Integer idGpInvoice) {
+        if (idGpInvoice == null) {
             throw new IllegalArgumentException("GP invoice is required");
         }
-        if (form.getGpId().trim().length() > 50) {
-            throw new IllegalArgumentException("GP invoice cannot exceed 50 characters");
-        }
-        if (form.getAmount() == null || form.getAmount().signum() <= 0) {
-            throw new IllegalArgumentException("Amount must be greater than zero");
-        }
-        if (form.getCurrencyId() == null) {
-            throw new IllegalArgumentException("Currency is required");
-        }
-    }
-
-    private Currency findCurrency(Integer idCurrency) {
-        return currencyRepository.findById(idCurrency)
-                .orElseThrow(() -> new IllegalArgumentException("Currency not found"));
+        return gpInvoiceRepository.findById(idGpInvoice)
+                .orElseThrow(() -> new IllegalArgumentException("GP invoice not found"));
     }
 }

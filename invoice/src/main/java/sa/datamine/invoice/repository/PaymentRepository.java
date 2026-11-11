@@ -22,8 +22,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Integer> {
     String SEARCH_FILTER = """
             where (:filterClients = false or c.idClient in :clientIds)
               and (:filterCountries = false or co.idCountry in :countryIds)
-              and (:dateFrom is null or s.dateAdd >= :dateFrom)
-              and (:dateTo is null or s.dateAdd < :dateTo)
+              and (:dateFrom is null or s.datePayment >= :dateFrom)
+              and (:dateTo is null or s.datePayment < :dateTo)
               and (:statusCode is null or exists (
                 select h from PaymentHistory h
                 where h.payment = s
@@ -39,9 +39,9 @@ public interface PaymentRepository extends JpaRepository<Payment, Integer> {
             select s from Payment s
             left join fetch s.client c
             left join fetch c.country co
-            join fetch s.invoiceCurrency
-            left join fetch s.receivedCurrency
-            """ + SEARCH_FILTER + " order by s.dateAdd desc, s.idPayment desc",
+            left join fetch s.invoiceCurrency
+            join fetch s.receivedCurrency
+            """ + SEARCH_FILTER + " order by s.datePayment desc, s.idPayment desc",
            countQuery = """
             select count(s) from Payment s
             left join s.client c
