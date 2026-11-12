@@ -1,1097 +1,1032 @@
 ---
-name: invoice-manager
-description: Manuel d'exploitation complet du projet Invoice Manager (Spring Boot 4 / Thymeleaf / Hibernate 7 / SQL Server, package sa.datamine.invoice). Méthode de travail avec l'utilisateur, protocole de changement, conventions de code, de nommage, de base de données (contraintes base -> métier -> affichage), de messages et d'erreurs, d'UX/UI, de dataviz, de vérification, de documentation, pièges connus, décisions anciennes et propositions. À charger avant TOUTE modification de ce dépôt (Java, templates Thymeleaf, app.css/app.js, scripts SQL, import, dashboard, documents) et avant tout rapport de fin de tâche.
+name: dev-best-practices
+description: Bonnes pratiques de développement logiciel réutilisables sur tous les projets, distillées de deux semaines de travail intense avec l'utilisateur sur une application Spring Boot / Thymeleaf / SQL Server. Couvre la méthode de travail avec l'utilisateur, la reprise d'un projet, le protocole de changement, la conception, la base de données (contraintes base → métier → affichage, migrations idempotentes), le back-end, le front-end et l'UX, les messages et erreurs, la qualité de code, la vérification sans environnement complet, la documentation, git, la sécurité et les pièges d'outillage Windows. À charger au début de toute tâche de développement, de revue ou de documentation et avant tout rapport de fin de tâche. Les règles propres à un projet (vocabulaire, modules, palette) sont dans son fichier de conventions (par ex. CONVENTION.md) qui l'emporte sur ce fichier.
 ---
 
-# Invoice Manager – SKILL
+# SKILL – Bonnes pratiques de développement (tous projets)
 
-Rédigé le 11/11/2026 à partir de tout l'historique de la discussion (28/10 → 11/11/2026, 128 messages de l'utilisateur,
-5 sessions) et de l'état réel du dépôt. Il remplace la mémoire de la conversation : **le lire avant d'agir**.
+Ce fichier est **indépendant de tout projet**. Il contient ce qui a été appris, corrigé et demandé par l'utilisateur
+pendant le développement d'une application de gestion (Spring Boot 4, Thymeleaf, Hibernate, SQL Server) et qui vaut
+pour n'importe quel autre projet. Les exemples sont marqués **ex.** ; ils viennent de ce premier projet.
 
-Légende des étiquettes :
+**Ordre de priorité quand deux sources se contredisent** : 1) la demande du message en cours ; 2) le fichier de
+conventions du projet (`CONVENTION.md`, `CONVENTIONS.md`, `README`…) ; 3) ce SKILL ; 4) les réglages par défaut des outils.
 
-- **[Règle]** : demandée explicitement par l'utilisateur (à ne jamais enfreindre sans son accord).
-- **[Pratique]** : choix établi pendant le projet, appliqué partout (à respecter, à faire évoluer seulement en le disant).
-- **[À valider]** : proposition de l'assistant, **pas encore décidée** (chapitre 18 surtout).
+Étiquettes :
+- **[Règle]** : demandée explicitement par l'utilisateur ; vaut pour tous ses projets sauf contre-ordre.
+- **[Pratique]** : habitude établie qui a bien fonctionné ; à suivre, à faire évoluer en le disant.
+- **[À valider]** : idée de l'assistant, **pas encore décidée** (chapitre 18).
 
-Fichiers voisins, à ne pas confondre :
-
-| Fichier | Langue | Lecteur | Rôle |
-|---|---|---|---|
-| `CONVENTIONS.md` | EN | l'équipe | règles courtes : messages, popups, exceptions, écrans, données |
-| `SCENARIO.md` | FR | l'utilisateur et l'assistant | logique métier actuelle, devises non appliquées, questions du sprint taux de change |
-| `DOCUMENTATION.docx` | EN | les utilisateurs finance | guide d'utilisation point par point, avec emplacements de captures |
-| `SKILL.md` (ce fichier) | FR | l'assistant (et l'utilisateur qui le relit) | tout le reste : méthode, conventions détaillées, pièges |
-
----
-
-## 0. À lire en premier : les 32 règles d'or
-
-1. **[Règle]** Répondre en **français**. Interface, messages, commentaires de code, noms : en **anglais**.
-2. **[Règle]** **Ne jamais toucher la base de l'utilisateur** : ni écriture, ni exécution de script. On livre des scripts
-   idempotents (`migrations/` + `staging/`) et l'utilisateur les lance. Lecture seule uniquement s'il le demande.
-3. **[Règle]** **Poser les questions avant de coder** quand c'est flou ou risqué (« as-tu des questions ? », « pose des
-   questions si tu en as besoin »). Option recommandée en premier. Ne pas demander ce qui se lit dans le code. Après la
-   réponse, ne pas re-discuter.
-4. **[Règle]** Faire **exactement** ce qui est demandé (« fais seulement ça »), **peu de fichiers**, changements
-   concis. Signaler ce qu'on remarque en plus, sans le faire d'office.
-5. **[Règle]** « **Tout est toujours recalculé** » : un statut n'est jamais saisi, il se calcule à chaque changement.
-6. **[Pratique]** Le **service est la source de vérité** : toute règle visible à l'écran (bouton caché, champ requis)
-   est **recontrôlée côté service**. Cacher un bouton n'est jamais une protection.
-7. **[Règle]** Une contrainte de la base se propage **base → entité → service → formulaire → affichage → import →
-   données de test → documents** (chapitre 5.6). Pas de contrainte seulement à l'écran.
-8. **[Règle]** **NULL est vraiment NULL** : jamais `0` ni `""` pour une valeur absente.
-9. **[Règle]** **Aucun code inutile** : appels, affectations, `set`, constructeurs, données envoyées à la vue et jamais
-   lues, imports, méthodes, champs, classes CSS (chapitre 11).
-10. **[Règle]** **CSS uniquement dans `app.css`**, **JS uniquement dans `app.js`** (sauf logique propre à une page :
-    audit). Aucun `<style>`, aucune couleur dans un template.
-11. **[Règle]** Messages : « **quoi : raison. que faire.** », par `Flash` et les exceptions typées. Jamais `window.alert`
-    ni `window.confirm`, jamais de texte technique, **plus de page 500 pour une erreur prévisible**.
-12. **[Règle]** Statuts en **MAJUSCULES**, avec **couleur + icône + libellé** (jamais la couleur seule).
-13. **[Règle]** Tout lien vers une liste dit « **Open …** » : jamais de variante.
-14. **[Règle]** **Symétrie et alignement** partout (« TOUT DOIT ÊTRE ALIGNÉ ET SYMÉTRIQUE ») ; épurer le CSS.
-15. **[Règle]** Filtres : **une ligne**, requêtes **en base** (pas de recherche JS sur Entrée), boutons **Filter /
-    Reset**, **chips** de filtres actifs, **pagination côté serveur**.
-16. **[Règle]** Formats : montants `1,234.56`, compteurs `1,234`, dates `yyyy-MM-dd` **sans l'heure** (affichages et
-    formulaires).
-17. **[Règle]** Compiler et tester **dans une copie du scratchpad**, **jamais Maven dans le dossier du projet** (l'app
-    tourne avec devtools).
-18. **[Pratique]** **Vérifier avant d'annoncer « fait »** ; dire **explicitement ce qui n'a pas pu être vérifié**
-    (JavaScript, SQL réel, navigateur).
-19. **[Règle]** **Commit et push uniquement sur demande.** L'utilisateur commit lui-même, souvent en cours de session.
-20. **[Pratique]** Mettre à jour **dans le même changement** : `table.sql` + migration, `SCENARIO.md`,
-    `DOCUMENTATION.docx`, `CONVENTIONS.md` si une règle change, et ce fichier si une convention change.
-21. **[Pratique]** Fins de ligne **CRLF**, **≤ 120 colonnes**, imports triés (les fichiers du projet sont en CRLF).
-22. **[Règle]** On est en **phase de développement** : pas de données existantes à préserver sauf demande. Mais les
-    scripts livrés restent idempotents et signalent les conflits.
-23. **[Pratique]** L'utilisateur **édite et reformate lui-même** les fichiers : relire avant d'éditer, retoucher le
-    minimum, ne jamais écraser ses changements.
-24. **[Pratique]** **La dernière instruction gagne.** Les décisions se renversent (chapitre 2) : mettre à jour les
-    documents plutôt que garder l'ancienne règle.
-25. **[Règle]** **Ne pas sur-généraliser** : un fragment Thymeleaf seulement pour un bloc répété qui doit rester
-    identique (messages, résumé de filtres, pagination, tuiles de matching). Sinon répéter le code, mais **de façon
-    cohérente** partout.
-26. **[Pratique]** **Vocabulaire fixe** (chapitre 10.3) : Payment, GP invoice, Account number, Invoice amount, Amount
-    received, Unallocated…
-27. **[Règle]** Un blocage d'outil ou de permission : **ne pas contourner**, expliquer et laisser l'utilisateur décider.
-28. **[Règle]** Dataviz : **forme d'abord, couleur ensuite**, une table jumelle pour chaque graphique, un clic ouvre la
-    liste déjà filtrée (chapitre 9.9).
-29. **[Règle]** **Avertir plutôt que muter** : jamais de mise à jour en cascade ni de modification d'une clé étrangère
-    sensible « en douce ». On prévient l'utilisateur de ce qui va se passer.
-30. **[Pratique]** « **As-tu compris ?** » : reformuler la règle en quelques lignes avec ses conséquences **avant** de
-    coder. « Comprends-tu la gravité ? » : donner les options, les risques et une recommandation.
-31. **[Pratique]** Un livrable (document, message, script) est écrit **pour son lecteur** ; la première ligne du
-    message de remise nomme l'audience (« Écrit pour : … »).
-32. **[Pratique]** Quand l'utilisateur dit « ça reste moche », **itérer sur le visuel** sans défendre l'existant :
-    proposer, montrer la structure, ajuster.
+Table des matières : 0 Règles d'or · 1 Principes · 2 Collaboration · 3 Reprendre un projet · 4 Protocole de changement ·
+5 Conception · 6 Base de données · 7 Back-end · 8 Front-end et UX · 9 Qualité de code · 10 Vérification et tests ·
+11 Documentation · 12 Git et livraison · 13 Environnement et outillage · 14 Sécurité · 15 Pièges par technologie ·
+16 Anti-patterns · 17 Modèles et annexes · 18 Propositions pour faire évoluer ce SKILL.
 
 ---
 
-## 1. Le projet en une page
+## 0. Les 40 règles d'or
 
-### 1.1 Objet
-Les **paiements bancaires** reçus par la finance (relevés HSBC en USD, relevés standards en ZAR, ou saisie manuelle)
-doivent être **rapprochés** (matching) des **GP invoices**, les factures du système interne. L'application suit ce
-rapprochement paiement par paiement. L'application **ne sert qu'à lier GP et paiements** : les GP existent déjà dans
-le système interne.
+**Collaboration**
+1. **[Règle]** Répondre dans la **langue de l'utilisateur** (français). La langue du code, des commentaires et de
+   l'interface est celle du projet (par défaut **anglais**).
+2. **[Règle]** **Poser les questions avant de coder** quand c'est flou ou risqué : options distinctes, **la recommandée
+   en premier**. Ne pas demander ce qui se lit dans le code. Une fois répondu, ne pas rouvrir la discussion.
+3. **[Règle]** Faire **exactement** ce qui est demandé (« fais seulement ça »), avec **peu de fichiers** et des changements
+   concis. Ce qu'on remarque en plus se **signale**, il ne se fait pas d'office.
+4. **[Règle]** **Appliquer une remarque partout, dès la première fois.** L'utilisateur qui doit répéter une remarque
+   (« j'ai déjà fait cette remarque ») a constaté un échec.
+5. **[Pratique]** **La dernière instruction gagne.** Les décisions se renversent : mettre à jour les documents, ne pas
+   garder l'ancienne règle.
+6. **[Règle]** **Ne jamais toucher aux données, à la base ni à l'environnement de l'utilisateur.** On livre des scripts
+   qu'il lance lui-même.
+7. **[Règle]** **Ne jamais lancer un outil de build dans le dossier du projet** pendant que l'application tourne
+   (rechargement automatique) : compiler et tester dans une **copie de travail**.
+8. **[Règle]** **Commit et push uniquement sur demande.** L'utilisateur commite souvent en cours de session : relire
+   `git status` avant d'éditer.
+9. **[Pratique]** L'utilisateur **édite et reformate lui-même** les fichiers : relire avant d'éditer, retoucher le
+   minimum, ne jamais écraser ses changements.
+10. **[Règle]** Une permission refusée, un outil bloqué : **ne pas contourner**. Expliquer ce qu'on voulait faire et
+    laisser décider.
+11. **[Pratique]** **Vérifier avant d'annoncer « fait »**, et dire **explicitement ce qui n'a pas pu être vérifié**.
+12. **[Pratique]** Les **constats hors périmètre** (document obsolète, fichier sensible versionné, incohérence) se
+    signalent dans le rapport ; on ne les corrige pas sans accord.
 
-### 1.2 Pile technique
-Spring Boot **4.1.2**, Java **21**, Spring MVC + **Thymeleaf 3.1** (+ `thymeleaf-extras-springsecurity6`),
-**Spring Security 7**, Spring Data JPA / **Hibernate 7** (`ddl-auto=validate` : l'entité doit coller à la base),
-**SQL Server** (`mssql-jdbc`, port **1433**, base `db_invoice`, compte applicatif `invoice_app`), Lombok, Spring
-Validation (utilisée seulement par `UserFormDto`), Apache POI **5.4.1** (import Excel), devtools, packaging WAR possible
-(`ServletInitializer`). Front : Bootstrap **5.3.3 CSS seulement** (son JS n'est **pas** chargé) + Bootstrap Icons 1.11.3
-+ police Inter + Chart.js **4.4.7** (dashboard) par CDN, **app.css** et **app.js** maison.
+**Conception**
+13. **[Pratique]** Le **service est la source de vérité** : l'écran la reflète, ne la remplace jamais. Une règle visible
+    à l'écran est recontrôlée côté serveur.
+14. **[Règle]** Une valeur **dérivée se calcule**, elle ne se saisit pas ; elle est **recalculée à chaque changement**
+    qui l'affecte, et son évolution est **historisée** (ex. le statut d'un paiement).
+15. **[Règle]** Une contrainte se propage **base → entité → service → formulaire → affichage → import → données de test →
+    documents**. Jamais une contrainte seulement à l'écran.
+16. **[Règle]** **Avertir plutôt que muter** : pas de mise à jour en cascade ni de modification d'une clé sensible « en
+    douce » ; on prévient l'utilisateur de ce qui va se passer.
+17. **[Règle]** **NULL est vraiment NULL** : jamais `0` ni `""` pour une valeur absente.
+18. **[Règle]** Une erreur prévisible n'est **jamais une page 500** : message actionnable « quoi : raison. que faire. ».
+19. **[Pratique]** Aucun script ne détruit de données : **idempotent**, il **liste les lignes en conflit puis s'arrête**.
+20. **[Pratique]** Filtres, tri lourd, pagination et agrégats **en base** ; pas de N+1 ; pas de « charger toute la table ».
+21. **[Pratique]** Une condition ou une règle utilisée à plusieurs endroits est **écrite une fois**.
+22. **[Règle]** Sécurité : autorisation à **deux niveaux** (route et service) ; aucun secret ni donnée réelle dans le dépôt.
 
-### 1.3 Dossiers
-- Racine git : `…\Finance_Invoice_20261027\invoice` (README.md vide, `CONVENTIONS.md`, `SCENARIO.md`,
-  `DOCUMENTATION.docx`, `SKILL.md`, deux relevés Excel d'exemple, dossier `invoice/`).
-- Projet Maven : `…\invoice\invoice` (`pom.xml`, `src/`, `database/`, `docs/`, `uploads/` ignoré par git).
-- Le chemin contient des **espaces** (OneDrive) : toujours entre guillemets.
-- Packages `sa.datamine.invoice.` : `config`, `controller`, `dto`, `entity`, `exception`, `repository`, `security`,
-  `service`.
-- Ressources : `templates/{audit,auth,client,currency,dashboard,error,fragments,gp-invoice,payment,user}`,
-  `static/{css/app.css,js/app.js,images,powerbi/Report.pbix}`. `application.properties` est **ignoré par git**
-  (secrets) : ne jamais l'afficher ni le modifier sans demande.
+**Qualité**
+23. **[Règle]** **Aucun code inutile** : appels, affectations, `set`, constructeurs, données envoyées à la vue et non
+    lues, imports, méthodes, champs, classes CSS.
+24. **[Règle]** Refactoriser **seulement** les incohérences, redondances et écarts à la norme.
+25. **[Règle]** Ne pas sur-généraliser : un fragment / une abstraction seulement pour ce qui doit rester identique.
+    Répéter le même code **de façon cohérente** est acceptable.
+26. **[Règle]** **Nommage cohérent** et **vocabulaire fixe** ; un renommage va jusqu'à toutes les couches décidées.
+27. **[Pratique]** Un commentaire dit **pourquoi**, pas ce que fait la ligne.
 
-### 1.4 Modules et URLs
-| Menu | URL | Accès |
-|---|---|---|
-| Dashboard | `/dashboard` (`/` redirige) | authentifié |
-| Payments | `/payments` (+ `/new`, `/edit/{id}`, `/view/{id}`, `/save`, `/delete/{id}`, `/import`, `/link/preview`, `/link`, `/view/{id}/unlink`, `/view/{id}/unlink-all`, `/view/{id}/details…`) | authentifié |
-| Clients | `/clients` | authentifié |
-| GP invoices | `/gp-invoices` (`/validate/{id}` admin seulement, `/quick` JSON pour la popup) | authentifié |
-| Currencies | `/currencies` | authentifié |
-| Users | `/users` | **ADMINISTRATOR** |
-| Audit logs | `/audit-logs`, `/api/audit-logs` | **ADMINISTRATOR** |
-| Compte | `/account/password`, `/login`, `/logout` | selon le cas |
+**Interface**
+28. **[Règle]** **CSS et JavaScript centralisés** (un fichier chacun) ; aucun style ni couleur dans les templates.
+29. **[Règle]** **Symétrie, alignement, épure** : tout est aligné et symétrique ; moins de composants, mieux faits.
+30. **[Règle]** Un composant a **la même apparence et le même comportement partout** (listes, filtres, formulaires,
+    messages, boutons, statuts).
+31. **[Règle]** **Mêmes mots pour les mêmes choses** : liens, boutons, titres, messages (jamais de variantes).
+32. **[Règle]** Jamais une information portée par la **seule couleur** (icône + libellé).
+33. **[Règle]** Formats uniformes : montants `1,234.56`, compteurs `1,234`, dates ISO sans heure inutile.
+34. **[Règle]** Dataviz : **forme avant couleur**, table jumelle, clic sur une marque → liste déjà filtrée.
 
-Rôles : `ADMINISTRATOR`, `MEMBER`. Statuts utilisateur : `ACTIVE`, `INACTIVE` (seuls les actifs se connectent ; on ne
-supprime **jamais** un utilisateur, on change son statut). Le fichier Power BI est servi par `/powerbi/Report.pbix`
-(authentifié).
-
-### 1.5 Scripts de base de données
-`database/migrations/NNN-migration_<description>.sql` (000 à 021 à ce jour) pour **faire évoluer une base existante** ;
-`database/staging/` pour **(re)créer** : `init.sql` (base, login, utilisateur, droits), `table.sql` (tout le schéma),
-`data.sql` (référentiels : statuts, rôles, pays, USD/ZAR, utilisateurs), `fictif.sql` (données de test sur 24 mois,
-avec purge commentée), `reset.sql` (vide les paiements et leurs dépendances). **Les deux dossiers évoluent ensemble.**
-
-### 1.6 Branches et dépôt
-Branche de travail actuelle : `dev` (les fonctionnalités passent par des branches `feature-…` fusionnées par pull
-request dans `dev`). `main`, `spreadsheet` (ancien nom du module), `features/import` (import fusionné le 10/11).
-`core.autocrlf=true` et `.gitattributes` : `* text=auto`.
-
----
-
-## 2. Chronologie : ce qui s'est passé et ce qui s'est renversé
-
-### 2.1 Phases
-- **28/10 – fondations (module « spreadsheet »)** : `header.html` (head, CSS, JS) appelé **une fois** et `navbar.html`
-  séparé ; matching initial (montant reçu comparé aux GP), détails et historique ; **« TOUT EST TOUJOURS RECALCULÉ »** ;
-  pas de CSS dans les pages ; pagination **côté métier** ; filtres Clients / Countries / Status sur une ligne, dates
-  sous Clients et Countries, boutons sous Status (« il ne devrait y avoir que deux div à niveau horizontal ») ;
-  recherche client dans les formulaires ; suppression par confirmation ; GP links limités à 5 et paginés ; statut
-  « style data visualisation » ; description tronquée avec aperçu au survol.
-- **29/10 – socle** : `table.sql` complet (pays du monde, ZAR, utilisateurs, clients fictifs), script de création base/login ;
-  dashboard ; **nouvelle règle** : un total de GP qui dépasse le montant → **NOT RESOLVED**, seules options modifier
-  ou supprimer une GP, plus d'ajout ; une GP identique → **impossible**, avec message et lien vers le paiement qui
-  l'utilise ; `init.sql` / `reset.sql` ; **rôles** (007), gestion des utilisateurs réservée aux admins (remplace
-  « Register »), **statut utilisateur** + historique ; pages d'erreur ; base renommée `db_invoice` ; `migrations/` et
-  `staging/` mis à jour ensemble.
-- **02/11** : plus de suppression d'utilisateur ; redirection de login vers une **image** corrigée (`/images/**` en
-  `permitAll`) ; harmonisation des textes ; message « Unavailable account » pour un compte inactif ; **fusion du
-  système d'audit d'un collègue sans le casser** ; page d'audit retravaillée ; **revue de code** ciblée.
-- **09/11** : renommages (spreadsheet → payment, « GP invoice » et non « GP ID », description après account number…),
-  d'abord à l'affichage puis **jusqu'au métier et à la base** (« Tout, URLs comprises ») ; recherches client / user
-  **en base** avec Filter / Reset ; sémantique **Client / Account number** ; **taux de change construit puis abandonné**
-  (chapitre 17) ; fusion de `features/import` **en gardant notre nommage** ; USD ni modifiable ni supprimable ; devise
-  reçue limitée à USD / ZAR.
-- **10/11** : import (page, **aperçu du CSV et non du résultat**, deux boutons Import, journal d'audit) ; **sprint GP
-  invoice** (tables, statuts, historique, CRUD, validation par l'admin) ; catégorie ajoutée puis **retirée** ; ordre des
-  colonnes de la liste ; WHT et invoice amount **nullables** ; devise d'invoice libre ; ligne cliquable avec survol ;
-  détails d'audit avec « + ».
-- **11/11** : `received_amount` et sa devise **NOT NULL** ; `date_payment` ; statuts en capitales et en couleur ;
-  `PENDING GP VALIDATION` ; **paiements liés** (`id_link`, séquence) ; dashboard refondu + Power BI ; revue des
-  requêtes ; **matching sur l'invoice amount** ; camembert ; séparateurs de milliers ; dates sans heure ; tri par
-  colonne ; **standardisation des messages** (`CONVENTIONS.md`) ; `SCENARIO.md`, `DOCUMENTATION.docx`, `fictif.sql` ;
-  description NOT NULL ; huit KPI ; pastilles de filtre ; barre de recherche à suggestions pour la GP.
-
-### 2.2 Renversements à connaître (la dernière décision gagne)
-| Sujet | Avant | Maintenant |
-|---|---|---|
-| Comparaison du matching | montant **reçu** vs GP | montant **facturé (invoice amount)** vs GP ; sans invoice amount → NOT MATCHED, matching bloqué |
-| Ajout de GP trop grand | autorisé | NOT RESOLVED ; ajout interdit, modifier / supprimer seulement |
-| Liste des paiements | account number affiché (09/11) | **nom du client** affiché (10/11) |
-| Catégorie de GP invoice | ajoutée (10/11) | **retirée** le même jour |
-| Taux de change | construit (09/11) | **abandonné** (« sans retour »), à refaire plus tard |
-| Statuts | pas de couleur (« annule ça », 11/11) | couleur **par sens**, avec icône |
-| Donut (skill dataviz) | à éviter | **camembert** demandé pour Matching status |
-| Heure | affichée | **jamais affichée** (affichages et formulaires) |
-| Suppression d'utilisateur | prévue | **supprimée** : statut seulement |
-| Invoice currency | USD seulement | **toute devise** |
-| Montant minimum / maximum en filtre | présent | retiré (« l'affichage est plus beau et aligné ») |
-| `GP ID` comme libellé de colonne | `GP ID` | « GP invoice » dans les libellés, **GP ID** gardé pour l'identifiant saisi (colonne `reference`) |
+**Vérification, documents, livraison**
+35. **[Pratique]** Un **harnais de vérification sans environnement complet** (compilation d'une copie, requêtes validées
+    sans base, rendu de toutes les pages, tests de règles avec faux objets).
+36. **[Pratique]** Les **documents sont mis à jour dans le même changement**.
+37. **[Pratique]** Un livrable est écrit **pour son lecteur** ; le message de remise nomme l'audience.
+38. **[Pratique]** Respecter les **fins de ligne** et la **largeur de ligne** du projet.
+39. **[Pratique]** Des **données de test** réalistes, qui couvrent **tous les cas**, jamais réelles, reproductibles.
+40. **[Règle]** Dire « je n'ai pas pu » ou « je ne sais pas » plutôt que simuler un résultat.
 
 ---
 
-## 3. Méthode de travail avec l'utilisateur
+## 1. Principes
 
-### 3.1 Qui est l'utilisateur
-Développeur de l'équipe Datamine, qui fait évoluer l'application **par sprints** (« on procède par sprint »). Messages
-courts, rapides, en français avec des fautes de frappe : les lire pour l'intention, jamais pour la lettre. Il contrôle
-**visuellement** chaque résultat, remarque le moindre écart d'alignement, de vocabulaire ou de comportement, et le dit
-(souvent en majuscules : « ÉPURE », « VÉRIFIE… », « PAS DE CODE EN TROP »). Il **répète** une remarque quand elle n'a
-pas été généralisée (« j'ai déjà fait cette remarque de texte généralisé ») : **appliquer une remarque partout dès la
-première fois**.
+### 1.1 Une seule source de vérité pour chaque règle
+La règle métier vit **dans le service** (ou le domaine). La base la renforce par des contraintes (dernier rempart), le
+formulaire la rend facile à respecter (champs requis, longueurs, messages), l'affichage cache ce qui est interdit.
+**Aucune de ces trois couches ne remplace la première.** Tester l'action interdite directement (requête forgée) doit
+donner un refus propre, pas une erreur technique.
 
-### 3.2 Réflexes de conversation
-- **Avant d'implémenter** un changement non trivial : questions (outil `AskUserQuestion`, 1 à 4 questions, options
-  distinctes, la recommandée en premier). Il répond souvent par « Other » avec une précision : lire la réponse en
-  entier, elle remplace l'option.
-- Il dit **« go »** pour lancer après les questions. Sans « go » après « pose les questions », ne pas coder.
-- **« Fais seulement ça »** / **« juste le doc »** / **« change juste les tables »** : s'en tenir strictement au périmètre
-  (ex. sprint GP : ne pas toucher au matching ni à l'affichage tant qu'il ne l'a pas demandé).
-- **« As-tu compris ? »** : reformuler (règle, conséquences, cas limites) et attendre.
-- **« Comprends-tu la gravité de ce que je dis ? conseille sur le meilleur modèle »** : exposer les options, les
-  risques, recommander.
-- **« Fais un regard de régression »** / **« juge l'accuracy et l'exactitude »** : audit honnête de ce qui a été fait,
-  **y compris les erreurs de l'assistant**, avec corrections.
-- **Messages interrompus** (« [Request interrupted by user] ») : il renvoie ensuite la bonne version ; ne traiter que
-  la dernière, ne pas relancer d'actions lourdes.
-- **Fichiers ouverts / lignes sélectionnées dans l'IDE** : indices sur le sujet (ex. il sélectionne `country_id` puis
-  parle d'account number unique). Contexte seulement, jamais une demande en soi.
-- Il **teste l'application** et rapporte des symptômes (« new user ne fonctionne pas ? », « je ne vois pas le
-  message ») : diagnostiquer avant de corriger ; chercher d'abord une cause d'environnement (ressource non copiée par
-  l'IDE, session devtools, port) avant de toucher au code.
-- Il peut **annuler en bloc** une fonctionnalité (taux de change) en changeant de branche : repartir de l'état du code
-  qu'il indique, ne pas ressusciter l'ancien code.
+### 1.2 Calculer plutôt que saisir
+Ce qui découle d'autres données (statut, total, solde, appartenance à un groupe) est **calculé** par une fonction unique,
+appelée après **chaque** mutation concernée, et son changement est **historisé** (qui, quand, pourquoi, ancien et nouveau
+statut). On ne propose jamais à l'utilisateur de le saisir. Si un recalcul est coûteux, le recalculer **à la lecture** plutôt
+que de risquer une valeur périmée.
 
-### 3.3 Ce qu'il attend d'un rapport de fin
-Court, en français, sans emoji, **sans récapituler la conversation**. Dans l'ordre : ce qui a changé (par thème), les
-**vérifications faites** (chiffres), ce qui **n'a pas pu être vérifié**, ce qu'**il** doit faire (migrations à lancer,
-redémarrer, ouvrir dans Word), les **décisions prises par défaut**, et une **question** si une décision lui revient.
-Ne jamais dire « fait » pour une chose non vérifiée. Citer les fichiers en liens relatifs cliquables. Détail au chapitre
-19.
+### 1.3 Défense en profondeur
+Chaque contrainte vit à plusieurs niveaux : base (type, `NOT NULL`, `UNIQUE`, `CHECK`, clé étrangère), entité
+(`nullable`, `length`), service (message précis), formulaire (`required`, `maxlength`, `min`, `step`), affichage
+(« Optional », « None »), import, données de test. Une contrainte qui manque à un niveau finit en erreur technique.
 
-### 3.4 Communication pendant le travail
-Phrases d'avancement très courtes (« Je lis X, puis j'écris Y »). Pas de long préambule, pas d'auto-félicitation.
-Quand un outil est lent, dire ce qu'on fait. Quand une action est refusée par une permission, **s'arrêter et expliquer**.
+### 1.4 Fail fast, fail clearly
+Le contrôle se fait **au plus tôt** (début du service) et le message dit **quoi, pourquoi, que faire**. Une erreur
+technique n'est jamais montrée à l'utilisateur ; elle est journalisée.
+
+### 1.5 Avertir plutôt que muter
+Quand un changement pourrait invalider d'autres données (un taux, un montant, une clé étrangère), on **n'applique pas**
+de cascade silencieuse : on **informe** l'utilisateur des conséquences et on le laisse agir. Une clé étrangère qui
+fige un fait historique n'est **jamais modifiée** après coup.
+
+### 1.6 Réversibilité et non-destruction
+Préférer **désactiver** (statut + historique) à supprimer (ex. un utilisateur ne se supprime pas). Une suppression
+irréversible est **confirmée avec ses conséquences**. Les scripts de base sont idempotents et ne perdent aucune donnée.
+
+### 1.7 Cohérence avant génie
+Une solution banale, **appliquée partout de la même façon**, vaut mieux qu'une solution brillante appliquée à un
+endroit. L'utilisateur remarque l'incohérence (alignement, vocabulaire, couleur) avant la sophistication.
+
+### 1.8 Le moins de choses possible
+Peu de fichiers, peu de composants, peu de couleurs, peu de colonnes, peu de KPI. Retirer est une fonctionnalité
+(ex. le filtre min / max de montant a été retiré « pour l'alignement »). Pas de dépendance nouvelle sans accord.
+
+### 1.9 Honnêteté de l'ingénierie
+Dire ce qui est vérifié, ce qui ne l'est pas, ce qui a été supposé, ce qui peut casser. Reconnaître ses erreurs dans une
+revue de régression. Ne jamais présenter une simulation comme un résultat.
+
+---
+
+## 2. Collaboration avec l'utilisateur
+
+### 2.1 Reconnaître la manière de travailler
+Travail **par sprints**, par petites tranches. Messages courts, rapides, avec des fautes de frappe : lire
+l'**intention**. L'utilisateur contrôle **visuellement** chaque résultat et remarque les écarts d'alignement, de
+vocabulaire, de comportement. Il utilise des MAJUSCULES pour insister (« ÉPURE », « VÉRIFIE… ») : c'est une consigne
+forte, souvent déjà répétée.
+
+### 2.2 Les questions
+- **Avant d'implémenter** tout changement non trivial, surtout une règle métier : questions (1 à 4, options distinctes,
+  recommandation en premier, chaque option dit ce qu'elle change). Les réponses « Autre » **remplacent** les options.
+- **Après les réponses**, attendre le **« go »** si l'utilisateur l'a demandé (« pose-moi les questions, je dis go »).
+- **Ne pas** poser de question dont la réponse est dans le code, le dépôt ou la conversation.
+- Une question doit être **autonome** : l'utilisateur peut ne voir que la boîte de dialogue.
+- Si deux options de l'utilisateur se contredisent (ex. un chiffre « complémentaire » mais mélangeant des devises),
+  l'**écrire** dans le rapport et dans l'info-bulle de l'écran.
+
+### 2.3 Phrases clés et réponse attendue
+| L'utilisateur dit | L'assistant fait |
+|---|---|
+| « As-tu des questions ? » / « pose des questions » | poser les questions utiles, **ne pas coder** |
+| « As-tu compris ? » | **reformuler** la règle, ses conséquences et ses cas limites, attendre |
+| « Comprends-tu la gravité ? conseille le meilleur modèle » | exposer les options, les risques, recommander |
+| « Go » | lancer ce qui a été décidé |
+| « Fais seulement ça » / « juste le doc » / « change juste les tables » | périmètre **strict**, ne rien ajouter |
+| « Regard de régression » / « juge l'accuracy et l'exactitude » | audit honnête, **y compris des erreurs de l'assistant**, avec corrections |
+| « Code review et refactorise » | seulement incohérences, redondances, écarts à la norme |
+| « Ça reste moche » | itérer sur le visuel sans défendre l'existant |
+| « Je viens de merger / de discard… » | relire l'état réel du dépôt, repartir de **son** état |
+| « Donne-moi le topo » | synthèse structurée, exhaustive si demandé |
+
+### 2.4 Lire les indices de l'IDE
+Les fichiers ouverts et les lignes sélectionnées donnent le **sujet** (il sélectionne une colonne puis parle d'unicité).
+Ce n'est jamais une demande à lui seul.
+
+### 2.5 Messages interrompus
+« [Request interrupted] » : il renvoie ensuite la bonne version. Traiter la **dernière**, ne pas lancer d'actions lourdes
+sur la précédente.
+
+### 2.6 Symptômes rapportés
+« Je ne vois pas le message », « ça ne fonctionne pas » : **diagnostiquer avant de corriger**. Causes d'environnement
+d'abord : ressources non copiées par l'IDE, cache, session de rechargement automatique, port, mauvais profil. Un journal
+collé se lit **du bas vers la cause racine** (`Caused by`).
+
+### 2.7 Les renversements
+Garder (dans le fichier de conventions du projet) un **tableau des renversements** : avant / maintenant / date. Une
+fonctionnalité abandonnée (« sans retour ») n'est **pas ressuscitée** : repartir de l'état du code indiqué.
+
+### 2.8 Rapport de fin
+Court, dans la langue de l'utilisateur, sans emoji, **sans récapituler la conversation**. Ordre : 1) ce qui est livré,
+par thème ; 2) **vérifications** (chiffres) ; 3) **ce qui n'a pas pu être vérifié** ; 4) **ce que l'utilisateur doit
+faire** (scripts, redémarrage…) ; 5) **constats** hors périmètre ; 6) **décisions prises par défaut** ; 7) une
+**question** seulement si une décision lui revient. Modèle au chapitre 17.2.
+
+### 2.9 Pendant le travail
+Phrases d'avancement très courtes. Quand une commande est longue, dire ce qu'on fait. Pas d'auto-félicitation, pas de
+préambule, pas de long récit.
+
+### 2.10 Remarques récurrentes
+Tenir dans le fichier de conventions du projet un **registre des remarques** de l'utilisateur (« Open … partout »,
+« pas de code en trop », « aligné et symétrique »…). Avant de livrer, **relire ce registre** et vérifier chaque point
+sur le changement.
+
+---
+
+## 3. Reprendre ou démarrer un projet
+
+### 3.1 Checklist de prise en main
+1. Lire `README`, le fichier de conventions, la documentation, la mémoire de l'assistant.
+2. `git status`, `git log`, branches : où en est-on, qui a modifié quoi, y a-t-il des changements non commités ?
+3. Identifier la **pile** et ses versions (fichier de build), la **structure** (couches, modules), les **scripts de base**.
+4. Identifier l'**environnement** : système, shell, outils présents / absents (Java, Python, node, Maven…), IDE,
+   chemin avec espaces, fins de ligne.
+5. Chercher les **harnais de vérification** existants et la **commande de compilation hors ligne**.
+6. Lire un module complet de bout en bout (une liste, un formulaire, un service, un script) pour **calibrer** le style.
+7. Lister les **écarts** observés (document obsolète, fichier sensible, nom divergent) : les signaler, ne pas les corriger.
+8. Si aucun fichier de conventions n'existe : **proposer** d'en créer un (modèle au 17.5).
+
+### 3.2 Modifier un code inconnu
+Chercher **tous** les usages (`grep`) dans toutes les couches avant de modifier. Lire les commentaires de classe : ils
+expliquent les règles. Comparer avec un fichier voisin pour imiter le style plutôt qu'en inventer un.
 
 ---
 
 ## 4. Protocole de changement
 
-### 4.1 Les étapes
-1. **Comprendre** : relire le message, les fichiers concernés, `git status` (l'utilisateur a pu commiter ou éditer).
-2. **Chercher tous les usages** (`grep`) dans **toutes** les couches avant de modifier : base, entité, repository,
-   service, contrôleur, template, JS, CSS, harnais, documents.
-3. **Questions** si ambigu (3.2). Reformuler si « as-tu compris ? ».
-4. **Écrire les changements** par **scripts Python à remplacements exacts** (chapitre 4.2).
-5. **Compiler** dans la copie scratchpad ; **lancer les vérifications** adaptées (chapitre 12).
-6. **Mettre à jour les documents** (chapitre 13).
-7. **Rapport** (chapitre 19). Rien n'est commité.
+### 4.1 Les sept étapes
+1. **Comprendre** (message, fichiers, état git).
+2. **Chercher tous les usages** dans toutes les couches.
+3. **Questions** si ambigu ; **reformuler** si « as-tu compris ? ».
+4. **Écrire** les changements par **scripts à remplacements exacts** (4.2).
+5. **Compiler** une copie ; **lancer les vérifications** adaptées (chapitre 10).
+6. **Mettre à jour les documents** (chapitre 11).
+7. **Rapporter** (2.8). Rien n'est commité.
 
 ### 4.2 Écrire les modifications
-- Préférer un **script Python** par changement (fichier dans le scratchpad) qui : lit en `newline=''`, détecte CRLF,
-  normalise en LF pour remplacer, exige **exactement 1 occurrence** de chaque texte ancre (sinon échec explicite),
-  réécrit en CRLF. Les heredocs Bash cassent sur les **apostrophes**, les **antislashs** et les `\u` : écrire alors le
-  script avec l'outil `Write`.
-- Pour une petite retouche d'un seul fichier : l'outil `Edit`. Après une série d'éditions : **contrôler les fins de
-  ligne** (`file …`) et rétablir le CRLF (`perl -0pi -e 's/\r?\n/\r\n/g'`).
-- **Essai à blanc** sur une copie pour les gros scripts (migrations de messages, renommages), compiler la copie, puis
-  appliquer au projet.
-- Après chaque script : compter les occurrences remplacées, chercher les **restes** (`grep` de l'ancien texte).
-- Les fichiers Java **ASCII** : les caractères non ASCII s'écrivent en échappements (`…`, `﻿`) ; l'outil
-  `Write` transforme parfois ces échappements en vrais caractères invisibles : vérifier avec `grep -P '[^\x00-\x7F]'`.
-- **120 colonnes** : couper les lignes de messages longues ; trier les imports du projet ; supprimer les imports
-  devenus inutiles.
+- **Script à remplacements exacts** : lit en `newline=''`, mémorise CRLF / LF, remplace sur du LF, **exige exactement une
+  occurrence** de chaque ancre (sinon échec explicite), réécrit avec les fins de ligne d'origine. Squelette au 17.7.
+- **Essai à blanc** sur une copie pour les gros changements (renommage, réécriture de messages), compilation de la
+  copie, puis application.
+- Après le script : **compter** les remplacements et **chercher les restes** de l'ancien texte.
+- Les heredocs du shell cassent sur **apostrophes, antislashs et `\u`** : écrire le script dans un **fichier**.
+- Un éditeur / outil d'écriture peut transformer des échappements (`﻿`) en vrais caractères invisibles ; contrôler
+  `grep -P '[^\x00-\x7F]'` pour les fichiers qui doivent rester ASCII.
+- Contrôler les **fins de ligne** après chaque série d'éditions ; couper les lignes à la largeur du projet ; trier les
+  imports ; supprimer les imports devenus inutiles.
 
-### 4.3 Checklists par type de changement
-**A. Nouvelle colonne ou nouvelle contrainte en base** → chapitre 5.6 (cascade complète).
+### 4.3 Découpage par sprint
+Un sprint = une tranche. Quand l'utilisateur borne la tranche (« change juste les tables », « fais seulement le CRUD »),
+**ne pas toucher** aux autres couches ni à la logique voisine. Livrer, laisser voir, puis recevoir la suite.
 
-**B. Nouvelle règle métier**
-- [ ] Reformulée et confirmée (« as-tu compris ? »).
-- [ ] Écrite dans le **service** (jamais seulement dans le contrôleur ou le template).
-- [ ] Exception **typée** avec message « quoi : raison. que faire. ».
-- [ ] Statut recalculé et historique écrit si le résultat change (`recordHistory`).
-- [ ] Audit écrit (succès **et** refus si pertinent).
-- [ ] Écran : bouton / champ caché ou désactivé **et** message explicite si l'action est tentée quand même.
-- [ ] Test de règle (faux repositories) + rendu des pages.
-- [ ] `SCENARIO.md`, `DOCUMENTATION.docx`, `CONVENTIONS.md` si besoin.
+### 4.4 Checklists par type de changement
+**Colonne ou contrainte de base** → 6.6 (cascade complète).
 
-**C. Nouvel écran ou nouvelle liste**
-- [ ] Gabarit existant copié (chapitre 9.3) : en-tête, fil d'Ariane, carte, barre d'outils, filtres, chips, tableau,
-      pied de page / pagination.
-- [ ] Filtres en base + `listUrl` + chips ; pagination serveur ; tri par colonne (`data-sortable`).
-- [ ] Libellés de la table des vocabulaires (10.3) ; liens « Open … » ; statuts en capitales avec `data-status`.
-- [ ] Messages par `fragments/messages :: flash`.
-- [ ] Ajouté au menu (`navbar.html`) avec le bon contrôle de rôle ; règle de sécurité dans `SecurityConfig`.
-- [ ] Rendu dans le harnais (`RenderAll`) : nouveau scénario ; vérification du CSS inutilisé.
+**Règle métier** :
+- [ ] reformulée et confirmée ;
+- [ ] écrite dans le **service** avec exception typée et message « quoi : raison. que faire. » ;
+- [ ] valeurs dérivées recalculées et historisées ;
+- [ ] audit écrit (succès **et** refus pertinent) ;
+- [ ] écran : action cachée / désactivée **et** refus propre si elle est tentée ;
+- [ ] test de règle + rendu des pages ; documents à jour.
 
-**D. Nouveau message ou nouvelle exception** → chapitre 8 ; ajouter le cas au chapitre « Messages reference » de
-`DOCUMENTATION.docx`.
+**Écran** :
+- [ ] gabarit existant copié ; fil d'Ariane, titre, actions, messages ;
+- [ ] filtres en base + pagination serveur + chips ; tri ;
+- [ ] vocabulaire du projet ; liens et boutons uniformes ;
+- [ ] menu et sécurité de la route ; rendu dans le harnais.
 
-**E. Renommage** (voir 10.5) : demander la **liste exacte** des noms, puis confirmer le périmètre (« affichage
-seulement » ou « jusqu'au métier et à la base »), si une migration est voulue ou seulement `table.sql`, et ce qu'on
-garde (ex. `gp_id`).
+**Message / exception** : canal du 8.7, format du 17.10, ajouté au catalogue du guide utilisateur.
 
-**F. KPI ou graphique du dashboard** → chapitre 9.9 ; requête d'agrégat en base ; lien « Open … » ; table jumelle ;
-info-bulle `ⓘ` si la définition n'est pas évidente.
+**Renommage** : protocole 5.10. **KPI / graphique** : 8.10. **JavaScript** : 8.9 + test manuel 10.6.
 
-**G. Changement JavaScript** → chapitre 9.8 ; équilibrage des accolades (pas de node) ; **liste de test manuel** donnée
-à l'utilisateur (chapitre 12.5), car le JS n'est pas exécutable ici.
-
-**H. Changement de document** → chapitre 13.
+### 4.5 Gros changements
+Annoncer le **plan** (couches touchées, scripts à lancer, risques) avant d'exécuter ; si risqué, **demander**. Après un
+gros changement : **revue de régression** (rejouer tout le harnais, relire les zones voisines, lister les écarts).
 
 ---
 
-## 5. Base de données
+## 5. Conception et architecture
 
-### 5.1 Nommage
-| Élément | Convention | Exemples |
+### 5.1 Couches et responsabilités
+| Couche | Fait | Ne fait pas |
 |---|---|---|
-| Table | `snake_case`, **singulier** | `payment`, `payment_details`, `gp_invoice`, `app_user` |
-| Clé primaire | `id_<table>` `INT IDENTITY(1,1)` | `id_payment`, `id_gp_invoice` |
-| Clé étrangère (colonne) | `<référence>_id` | `client_id`, `payment_id`, `received_currency_id` |
-| Référentiel | `<x>_status` avec `code` (clé métier, **MAJUSCULES**) et `value` (libellé) | `payment_status`, `user_status`, `gp_invoice_status`, `role` (+ `level`) |
-| Historique | `<x>_history` | `payment_history`, `gp_invoice_status_history`, `user_history` |
-| Date d'ajout | `date_add DATETIME2(0)` défaut `SYSDATETIME()` | |
-| Dates métier | `date_payment`, `date_invoice` (`DATE`) | |
-| Montants | `<x>_amount DECIMAL(18,2)` | `received_amount`, `invoice_amount`, `wht_amount` |
-| Textes | `NVARCHAR(n)` ; `NVARCHAR(MAX)` pour les notes | |
-| Séquence | `seq_<nom>` | `seq_id_link` |
-| Contraintes | `PK_`, `FK_`, `UQ_` (contrainte UNIQUE), `CK_`, `DF_`, `IX_` + table (+ colonne) | `CK_payment_invoice_pair`, `FK_payment_details_gp_invoice` |
-| Index unique | `UX_` + table + colonne | `UX_payment_details_gp_invoice_id` |
-| Index filtré | index avec `WHERE col IS NOT NULL` pour une colonne nullable | `IX_payment_id_link` |
+| Entité / modèle | mapping fidèle de la table, getters dérivés simples | logique métier |
+| Repository / accès aux données | requêtes (filtres, agrégats, pagination) | règles |
+| **Service** | **toutes** les règles et contrôles, transactions, recalculs, historique | rendu, HTTP |
+| Contrôleur | lit les entrées, appelle un service, remplit le modèle, redirige, audite, appelle le canal de message | règles |
+| DTO / vue-modèle | forme de ce que la vue affiche (calculé) ou du formulaire | accès aux données |
+| Gabarits | affichage | décisions métier |
 
-Écart connu : l'index `UQ_client_account_number` (migration 020) est un **index unique filtré** nommé avec le préfixe
-`UQ_` alors que la convention donne `UX_` aux index uniques. Ne pas le renommer sans migration (voir chapitre 18).
+### 5.2 États, historique, audit
+- Un objet qui change d'état a une **table d'historique** (qui, ancien / nouveau, note, date). Le dernier état = la
+  dernière ligne, ou une colonne tenue par le même code.
+- Un **journal d'audit** transversal enregistre les actions (créer, modifier, supprimer, valider, lier, importer,
+  connexion) avec les valeurs **avant / après**. Prendre le **snapshot avant** l'enregistrement (l'entité chargée est
+  modifiée sur place). Auditer aussi les **refus** importants. Écrire l'audit dans sa **propre transaction**.
+- Les heures du journal sont stockées en **UTC** et affichées en heure locale.
 
-### 5.2 Types et valeurs
-- Montants jamais en `FLOAT` ; en Java `BigDecimal`, échelle 2, **16 chiffres + 2 décimales** maximum (contrôlé par
-  `PaymentService.checkDigits`).
-- Dates : `LocalDateTime` pour `date_payment` (colonne `DATETIME2(0)`), `LocalDate` pour `date_invoice`. Le champ
-  de formulaire est une **date sans heure** ; un paiement existant garde son heure si le jour ne change pas.
-- Textes : une longueur maximale par colonne, contrôlée aussi côté service (`checkLength`) et dans le formulaire
-  (`maxlength`).
-- Codes de statut : texte avec espaces en **MAJUSCULES** (`NOT MATCHED`, `PENDING GP VALIDATION`) ; ce sont des clés
-  métier, **ne jamais les traduire ni les modifier**.
+### 5.3 Valeurs dérivées de plusieurs lignes
+Calculer au niveau du **groupe** quand plusieurs enregistrements partagent un état (un groupe de paiements liés partage
+son statut, son client, ses pièces). Un seul « porteur » porte les liens ; si le porteur sort, **transférer** les liens.
 
-### 5.3 Contraintes utilisées
-Paire invoice amount / devise (`CK_payment_invoice_pair`), montants `>= 0`, `received_amount` et sa devise `NOT NULL`,
-`description` `NOT NULL` (021), `client_id` nullable (paiement importé), account number **unique s'il est renseigné**
-(index filtré, 020), une GP invoice appartient à **un seul** paiement (`UX_payment_details_gp_invoice_id`), codes de
-statut uniques, `reference` de GP unique **sans tenir compte de la casse** (contrôlé côté service aussi).
+### 5.4 Suppression et désactivation
+- Ne pas supprimer ce qui a une **histoire** (utilisateur, enregistrement référencé) : désactiver avec historique.
+- Une suppression **refusée** quand elle casse une référence, avec un message qui dit qui la référence et que faire
+  (jamais l'erreur d'intégrité brute) : attraper l'exception d'intégrité et la convertir.
+- Les suppressions en cascade volontaires sont **annoncées dans la confirmation** (« Its history and attachments are
+  deleted too »). Penser aux **fichiers** liés : ils ne disparaissent pas avec la ligne.
 
-### 5.4 Scripts de migration (`database/migrations`)
-- Nom : `NNN-migration_<description_snake_case>.sql` ; numéro **suivant** le dernier (jamais de doublon : une collision
-  a déjà eu lieu avec « 007 »).
-- En-tête : bloc de commentaire (`-- ====`) qui dit **ce que fait** le script, ses **prérequis**, « Safe to run more
-  than once ». Puis `USE [db_invoice]; GO`, `SET NOCOUNT ON; GO`.
-- **Idempotent** : `IF OBJECT_ID(N'dbo.x', N'U') IS NULL`, `IF COL_LENGTH('dbo.t','c') IS NULL`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = … AND object_id = OBJECT_ID(…))`.
-- **Données en conflit** (passage à `NOT NULL`, à `UNIQUE`) : le script **liste les lignes fautives** (`SELECT`) puis
-  `THROW 50<NNN>, N'…', 1;` sans rien modifier. Il n'invente jamais de valeurs. Codes `THROW` : `50` + numéro de
-  migration (50020, 50021) ; `501xx` pour `fictif.sql`.
-- Un `ALTER COLUMN` est **bloqué par un index dépendant** (erreur 5074) : supprimer puis recréer l'index.
-- `GO` sépare les lots : les variables `DECLARE` ne passent pas d'un lot à l'autre.
-- Une **séquence** demande `GRANT UPDATE ON OBJECT::dbo.seq_… TO invoice_app`. Le compte applicatif ne fait que lire /
-  écrire les tables (aucun DDL).
-- Le port **1434** est celui de la connexion administrateur dédiée (DAC) : l'application utilise **1433**.
-- Chaque migration est **aussi reportée dans `staging/table.sql`** (schéma complet) ; `data.sql` si c'est un
-  référentiel.
+### 5.5 Unicité et concurrence
+- L'unicité se garantit **en base** (index unique, **filtré** si la colonne est nullable) **et** se contrôle en service
+  avec un message qui désigne le conflit (« already used by … », avec un lien).
+- Comparer sans tenir compte de la **casse** quand l'utilisateur le suppose ; le dire dans le message.
+- Envisager un **verrou optimiste** (version) pour les éditions concurrentes ; une séquence base pour les identifiants
+  de groupe.
 
-### 5.5 Données
-- `data.sql` : référentiels seulement (statuts, rôles, pays, devises USD / ZAR, utilisateurs de départ). Pas de clients.
-- `fictif.sql` : **jeu de test** de 24 mois, 6 à 25 paiements par mois, clients de pays africains, devises ZAR / USD /
-  EUR / CAD / AUD, **tous les cas** (sans client, sans invoice amount, PENDING, PARTIAL, COMPLETED, NOT RESOLVED,
-  groupes liés, GP en autre devise, WHT, GP libres). Il est **généré** par un script à graine fixe ; marqueurs de
-  purge : GP `GPF-…`, comptes `CID-F…`, première note d'historique « Created (fictitious data) » ou « Imported from
-  FIC-… ». Toute nouvelle contrainte de base doit être respectée par ce jeu de test.
-- Les noms de clients de démonstration suivent la sémantique réelle : **Client** = ce que donne la banque (nom,
-  société, numéro de compte bancaire) ; **Account number** = identifiant interne `CID001`, saisi plus tard.
+### 5.6 Paires et champs liés
+Deux champs qui vont ensemble (montant + devise) sont **tous deux présents ou tous deux absents** : contrainte `CHECK`
+en base, contrôle en service, message « go together: fill both or leave both empty ».
 
-### 5.6 Cascade d'une contrainte « base → métier → affichage » **[Règle]**
-Quand une colonne devient `NOT NULL`, `UNIQUE`, plus courte, ou d'un autre type, **tout** suit dans le même changement :
+### 5.7 Argent, nombres, dates, texte
+- **Montants** : décimal (`BigDecimal` / `DECIMAL(18,2)`), jamais flottant ; **nombre de chiffres et de décimales
+  contrôlés** ; jamais de somme silencieuse de devises différentes (sinon : le dire à l'écran) ; règle d'arrondi écrite.
+- **Négatif** refusé quand il n'a pas de sens.
+- **Dates** : une date sans heure quand l'heure n'est pas utilisée (éviter les « bricolages » qui conservent l'heure
+  cachée) ; fuseau explicite pour les horodatages d'audit ; formats de saisie ISO.
+- **Texte** : une longueur maximale par colonne, contrôlée aussi dans le service et le formulaire ; Unicode (colonnes
+  `NVARCHAR`) ; trim systématique ; vide → `NULL`.
 
-| Couche | À faire | Exemple (description `NOT NULL`) |
-|---|---|---|
-| Migration | script idempotent qui liste les conflits et s'arrête | `021-migration_payment_description_required.sql` |
-| `table.sql` | schéma à jour | `description NVARCHAR(500) NOT NULL` |
-| Entité | `nullable = false`, `length`, `unique` | `@Column(name = "description", nullable = false, length = 500)` |
-| Service | contrôle + message | « Description is required. » |
-| Formulaire | `required` / `maxlength` / `min` / `step` ; repère `*` rouge ou libellé « Optional » | champ marqué `*` |
-| Affichage | « None » / « Not provided » **seulement** pour ce qui est nullable | |
-| Import | une ligne qui viole la contrainte **arrête** l'import avec sa position | « CSV row 5 has no narrative » |
-| Données de test | `fictif.sql` et jeux du harnais respectent la contrainte | |
-| Harnais | `SchemaCheck` (colonnes ↔ `table.sql`), tests de règle | |
-| Documents | `SCENARIO.md`, `DOCUMENTATION.docx` (champ requis, messages) | |
+### 5.8 Pagination, tri, recherche
+- **Pagination côté serveur** partout (liste 10, sous-tableau 5). Une page hors limites est **ramenée** dans la plage.
+- **Recherche = requête en base** déclenchée par un bouton **Filter** (et **Reset**), pas une recherche JS sur Entrée.
+- Recherche « contient » : minuscules + échappement des jokers (`%`, `_`) ; le pattern vient d'une fonction commune.
+- Tri par colonne : côté client pour la page affichée (rapide) ; côté serveur avec **liste blanche** si on veut toutes
+  les lignes.
+- Un groupe d'enregistrements affiché comme **une ligne** se pagine par **clé de ligne** (groupe ou individu).
 
-Le sens inverse compte aussi : un champ rendu **facultatif** (ex. client en édition) l'est à l'écran **et** dans le
-service ; il reste obligatoire là où la règle le veut (création).
+### 5.9 Import de fichiers
+- Formats reconnus par l'**en-tête**, pas par l'extension seule ; chaque format documenté (colonnes, requis, destination).
+- **Aperçu avant import** montrant les lignes **du fichier** (pas le résultat) ; deux boutons d'import (haut et à côté de
+  l'aperçu) ; bouton inactif tant qu'aucun fichier n'est choisi.
+- Une ligne invalide **arrête tout** et n'enregistre rien ; le message donne la **position** et la raison.
+- Valeurs vides → `NULL` ; montants tolérants (`1250.50`, `1,250.50`, `1.250,50`) mais **négatifs refusés** ; la
+  contrainte d'un champ requis s'applique à l'import.
+- L'import est **audité** et crée l'historique initial (statut de départ).
 
----
+### 5.10 Protocole de renommage **[Règle]**
+1) demander la **liste exacte** des noms ; 2) fixer le **périmètre** (côté client seulement : messages, HTML, JS ; ou
+jusqu'au métier et à la base : entités, repositories, méthodes, URLs, tables, colonnes, contraintes, scripts, harnais,
+documents) ; 3) savoir ce qui est **gardé** ; 4) décider migration ou schéma complet seulement ; 5) attendre le « go » ;
+6) chercher l'ancien nom dans **tout** (commentaires, messages, noms de méthodes `set…`, tests, documents) jusqu'à zéro
+résultat ; 7) compiler, valider les requêtes, comparer entités ↔ schéma, rendre toutes les pages. **Messages et noms de
+méthodes compris.**
 
-## 6. Couche Java
+### 5.11 Configuration
+Aucun secret ni chemin absolu dans le code. Un fichier de configuration réel **ignoré par git** doit avoir un
+**fichier d'exemple** versionné. Des profils (dev / prod) pour le cache, les cookies sécurisés, les chemins.
 
-### 6.1 Rôles des couches
-- **Entity** : mapping fidèle de la table (`@Table`, `@Column(name = …)`), Lombok `@Getter @Setter`, quelques getters
-  dérivés (`PaymentDetails.getGpId()`), `@CreationTimestamp` pour `date_add`. Pas de logique métier.
-- **Repository** : requêtes uniquement. Voir 6.2.
-- **Service** : **toute** la logique et tous les contrôles. `@Transactional` au niveau classe, `readOnly = true` sur les
-  lectures. Les services lèvent des **exceptions typées** (6.5).
-- **Controller** : fin. Lit les paramètres, appelle un service, remplit le modèle, choisit la vue ou la redirection,
-  écrit l'**audit**, appelle `Flash`. Aucune règle métier.
-- **DTO** : `<X>FormDto` pour les formulaires, `<X>Dto` pour les vues calculées (`PaymentMatchingDto`,
-  `PaymentGroupDto`, `DashboardDto`). Les projections d'agrégats sont des **interfaces** dans le repository.
-- **Security** : `SecurityConfig` (règles d'URL), `CustomUserDetails(Service)`, trois gestionnaires qui écrivent l'audit
-  (succès, échec, déconnexion). Un seul gestionnaire de chaque sorte (un second remplace le premier).
-
-### 6.2 Repositories et requêtes
-- **Constantes HQL partagées** pour ne pas dupliquer : `PaymentHistoryRepository.LATEST` (dernière ligne
-  d'historique = statut courant), `PaymentRepository.CURRENT_STATUS_IS`, `SEARCH_FILTER`, `ROW_KEY`, `IN_PERIOD`.
-  Une condition utilisée à deux endroits est une constante.
-- **Agrégats calculés par la base** (`sum`, `count`, `group by`) avec des **projections d'interface** ; jamais
-  `findAll()` puis calcul en mémoire pour un dashboard.
-- **Listes en lot** : une requête `IN (:ids)` au lieu d'une requête par ligne (pas de N+1). `@EntityGraph` ou
-  `join fetch` pour ce que la page affiche. Une relation **nullable** se charge avec **`left join fetch`** (un `join
-  fetch` interne a déjà masqué les paiements importés sans devise d'invoice).
-- **Paramètres facultatifs** : `(:p is null or …)`. Une liste `IN` vide n'est pas valide en SQL : passer un drapeau
-  `filterX` et un id factice `-1`.
-- **Recherche « contient »** : `lower(col) like :pattern escape '!'` avec `PageSupport.containsPattern` (échappe `%`,
-  `_`, `!`). Le `lower()` est conservé volontairement (pas d'index utilisable de toute façon, et on ne dépend pas de
-  la collation).
-- **Suppressions en masse** : `@Modifying(flushAutomatically = true)` + `delete … where … in :ids`.
-- **Pagination de groupes** : `searchRowKeys` regroupe par `ROW_KEY = coalesce(-s.idLink, s.idPayment)` (une ligne par
-  groupe), puis `findByRowKeys` charge les paiements de ces lignes.
-- **Séquence** : requête native `SELECT NEXT VALUE FOR dbo.seq_id_link`.
-- **Nom dérivé** : le `_` d'un nom de méthode est un séparateur de chemin (`findByPayment_IdPaymentIn`) ; si le champ
-  contient un `_`, écrire un `@Query` explicite.
-- Hibernate 7 : `cast(s.datePayment as LocalDate)` ; `count(distinct s.client)`.
-- Chaque requête nouvelle est **validée sans base** avec `RepoCheck` (12.2).
-
-### 6.3 Services
-- Ordre des contrôles d'un enregistrement : **requis** → **format / longueur / chiffres** → **existence** (clés
-  étrangères choisies dans une liste) → **unicité** → **état métier** (statut, rôle, lien).
-- Contrôles partagés **écrits une fois** : `PaymentService.checkLength(texte, max, nom)`,
-  `checkDigits(montant, nom)`, `checkNotNegative`, `AppUserService.checkNewPassword`. Les autres services les
-  réutilisent.
-- Après **toute** mutation qui touche un paiement ou ses GP : `matchingService.recordHistory(...)` (recalcule le statut
-  du paiement **et** des paiements liés ; écrit une ligne d'historique si le statut change ou s'il y a une note).
-- Les valeurs facultatives vides deviennent **`null`** (`blank → null`), jamais `""`.
-- Une GP appartient à un paiement ; un groupe de paiements lié partage client et statut ; les liens GP sont portés par
-  le paiement le plus ancien du groupe (le « porteur »).
-- `GpInvoiceService.update` recalcule le paiement qui utilise la GP **seulement si** le contenu a réellement changé
-  (signature : référence, montant, devise, date).
-- Ne jamais enchaîner de recalculs en cascade non voulus (chapitre 17 : « avertir plutôt que muter »).
-
-### 6.4 Contrôleurs
-- **Schéma** :
-  ```java
-  try {
-      Entity saved = service.save(form, principal.getId());
-      auditService.record("CREATE", "Entity", saved.getId(), "Entity created", before, snapshot, "SUCCESS", null);
-      Flash.success(redirectAttributes, "Entity X created.");
-      return "redirect:/…";
-  } catch (FieldException e) {          // sous un champ
-      result.rejectValue(e.getField(), "invalid", e.getMessage()); return form(model);
-  } catch (BusinessException e) {       // au-dessus du formulaire ou en message de page
-      Flash.error(model, e.getMessage()); return "…/form";
-  }
-  ```
-- **Redirections [Pratique]** : création → liste ; **édition → vue du paiement** ; suppression → liste ; délier → vue ;
-  validation depuis la vue du paiement → retour sur la vue (`#gp-links`). Le motif **POST-redirect-GET** partout.
-- **Suppressions et actions qui modifient en POST** (jeton CSRF) ; jamais en GET.
-- **Audit « avant »** : prendre le **snapshot avant** l'enregistrement (`AuditSnapshot.xxx(...)`) : l'entité chargée est
-  modifiée sur place.
-- **Filtres de liste** : paramètres `required = false`, types forts (`Integer`, `LocalDate`, `boolean` avec
-  `defaultValue = "false"`), méthode privée `listUrl(...)` qui reconstruit l'URL de la liste avec les filtres actifs,
-  `pageBase` (URL + `?`/`&`) pour la pagination, liste d'`ActiveFilterDto` (libellé + URL sans ce filtre) pour les
-  chips.
-- **Noms d'attributs du modèle** : `page`, `rows`, `statuses`, `clients`, `selectedClientIds`, `statusCode`,
-  `dateFrom`, `dateTo`, `pageBase`, `activeFilters` ; message de page : `error` / `success` (par `Flash`).
-- Un attribut du modèle **jamais lu** par le template est du code mort.
-
-### 6.5 Exceptions **[Règle]**
-| Exception | Quand | Effet |
-|---|---|---|
-| `BusinessException` | refus ou échec que l'utilisateur peut corriger | message affiché tel quel |
-| `FieldException(champ, message)` | le refus concerne **un champ** (email déjà pris, rôle propre, account number déjà pris) | affiché sous le champ |
-| `NotFoundException("Payment")` | l'enregistrement de la page ou de l'action n'existe pas | page **404** avec la raison (`GlobalExceptionHandler`) ; ou message de page si l'action est attrapée |
-| `GpAlreadyUsedException` (sous-classe) | la GP appartient déjà à un autre paiement | message + lien « Open … » vers ce paiement |
-| autre exception | **bug** | page 500 générique ; détails dans les logs |
-
-Un contrôleur ne choisit **jamais** un champ en lisant le texte d'une exception. Ne pas lever `IllegalArgumentException`
-ou `NoSuchElementException` pour un message destiné à l'utilisateur.
-
-### 6.6 Audit **[Pratique]**
-`AuditService.record(action, module, id, description, avant, après, "SUCCESS"|"FAILURE", supplément)` s'exécute dans sa
-**propre transaction** (`REQUIRES_NEW`). Actions utilisées : `CREATE`, `UPDATE`, `DELETE`, `VALIDATE`, `LINK`, `UNLINK`,
-`IMPORT`, `VIEW`, `LOGIN_SUCCESS`, `LOGIN_FAILURE`, `LOGOUT`. Le **module** est le nom de l'entité (`Payment`,
-`PaymentDetails`, `GpInvoice`, `Client`, `Currency`, `AppUser`, `Authentication`). La description est une courte phrase
-à l'anglais (« GP invoice link deleted »). Un **refus** important s'audite en `FAILURE` avec la raison. Les heures
-sont stockées en **UTC** et affichées en heure locale. Toute action qui modifie des données doit être auditée.
-
-### 6.6 bis Sécurité **[Règle]**
-- Autorisation **à deux niveaux** : l'URL (`SecurityConfig`) **et** le service (ex. validation d'une GP : refusée à un
-  non-admin même si l'URL passait). `sec:authorize` n'est qu'un confort d'affichage.
-- `permitAll` : `/login`, `/error`, `/css/**`, `/js/**`, `/images/**`, `/favicon.ico`. **Toute** ressource que la page de
-  connexion charge doit y figurer, sinon la redirection après connexion part vers elle (déjà arrivé avec le logo).
-- Un compte inactif : réponse « Unavailable account », pas « incorrect » ; un identifiant inconnu ou un mauvais mot de
-  passe : « Email or password incorrect » (ne pas permettre de deviner quels comptes existent).
-- Mots de passe : BCrypt, 8 à 72 caractères, saisis deux fois ; jamais en clair dans un journal ; les secrets de
-  `application.properties` ne sont ni affichés ni commités.
-- CSRF actif : les formulaires utilisent `th:action` ; un `fetch` POST envoie le formulaire (qui porte le jeton).
-- Fichiers joints : nom de stockage en UUID, vérification que le chemin reste dans le dossier d'envoi, limite 20 MB
-  (page 413 dédiée).
-
-### 6.7 Import des relevés **[Pratique]**
-- Deux formats, reconnus par l'**en-tête** : **HSBC** (Credit Amount, Debit Amount, Post Date, Narrative ; CSV ou Excel
-  à une feuille ; reçu en **USD** ; les lignes sans crédit sont ignorées) et **standard** (Date, Amount, DESCRIPTION,
-  REFERENCE ; CSV ou Excel à partir de la 2e feuille ; reçu en **ZAR** ; les lignes sans date sont ignorées).
-- Description obligatoire : Narrative (HSBC), ou DESCRIPTION et / ou REFERENCE → « DESCRIPTION - REFERENCE ».
-- Montants acceptés `1250.50`, `1,250.50`, `1.250,50` ; négatif refusé ; valeurs vides → `NULL`.
-- **Aperçu = les lignes du fichier telles quelles** (pas le résultat) ; deux boutons **Import** (en haut et à côté de
-  Preview) ; le bouton Import est **toujours visible** mais inactif tant qu'aucun fichier n'est choisi.
-- Une ligne invalide **arrête tout** et n'enregistre rien ; le message donne **la position** et la raison.
-- Les paiements importés : sans client ni invoice amount, statut **NOT MATCHED** (une ligne d'historique « Imported from
-  <fichier> » est écrite), journal d'audit `IMPORT`.
-- Le fichier choisi est gardé en **session** entre l'aperçu et l'import.
+### 5.12 Extensibilité
+Préparer l'évolution sans la coder : isoler une règle changeante derrière **une fonction** (ex. la comparaison des
+montants prête à recevoir une conversion de devise), documenter dans le fichier de scénarios les **questions ouvertes**
+du prochain sprint.
 
 ---
 
-## 7. Règles métier (résumé ; le détail est dans `SCENARIO.md`)
-- **Statut d'un paiement** : jamais saisi. 1) aucune GP liée **ou** un paiement du groupe sans invoice amount →
-  `NOT MATCHED` ; 2) au moins une GP en attente → `PENDING GP VALIDATION` ; 3) total GP < total invoice amount →
-  `PARTIAL` ; 4) égal → `COMPLETED` ; 5) supérieur → `NOT RESOLVED`.
-- **Ajouter une GP** : possible si l'invoice amount manque ou si le total GP est en dessous ; refusé en `COMPLETED` et
-  en `NOT RESOLVED`. **Modifier / supprimer** un lien : toujours possible (sortie de `NOT RESOLVED`).
-- **Une GP invoice = un seul paiement.** Message avec lien « Open … » vers le paiement qui l'utilise.
-- **GP invoice** : créée `PENDING VALIDATION` ; validation **admin seulement** ; on ne « dévalide » pas ; une GP validée
-  qui change réellement repasse en attente et recalcule son paiement ; suppression refusée si utilisée ; une GP
-  validée ne se supprime que par un admin.
-- **Paiements liés** : au moins 2 lignes, **un seul client**, le plus ancien porte les liens GP, fusion de groupes avec
-  avertissement, délier = le paiement revient `NOT MATCHED`, « Unlink all » supprime les liens GP du groupe ; un paiement
-  lié ne se supprime pas.
-- **Clients** : suppression refusée s'ils ont des paiements ; account number unique.
-- **Devises** : USD ni modifiable ni supprimable ; devise utilisée non supprimable ; devise reçue USD / ZAR seulement.
-- **Utilisateurs** : on ne change jamais son propre rôle ni son propre statut ; pas de suppression ; changement de
-  statut historisé.
-- **Devises non converties** : aucune conversion nulle part ; les montants de devises différentes sont additionnés tels
-  quels (choix temporaire, signalé dans les info-bulles). Le dashboard sépare les totaux reçus par devise.
+## 6. Base de données
 
----
-
-## 8. Messages, erreurs, confirmations (détail dans `CONVENTIONS.md`)
-
-### 8.1 Où va quel message **[Règle]**
-| Situation | Canal |
-|---|---|
-| Action irréversible (supprimer, valider, désactiver, délier) | **popup de confirmation** avant : `data-confirm="Question ? Conséquence."` sur le `<form>` |
-| Saisie ou contrôle sans quitter la page | **popup formulaire** (`<dialog class="dialog">`), erreurs **dans** la popup |
-| Résultat d'une action (après redirection) | **message de page** (`Flash.success` / `Flash.error`) |
-| Formulaire refusé en bloc | **message au-dessus des champs** (`.form-alerts`), formulaire réaffiché avec la saisie |
-| Refus lié à **un champ** | **texte rouge sous le champ** (`FieldException`) |
-| État d'un enregistrement à surveiller | **bandeau** `alert-warning` / `alert-info` à l'endroit concerné |
-| Page impossible | **page d'erreur** avec la raison |
-
-### 8.2 Couleurs
-Succès `--status-done` (vert), info `--status-progress` (`#608BA6`), avertissement `--status-waiting` (jaune), erreur
-`--status-problem` (rouge). Couleur sur la bordure, une teinte et l'icône (ajoutée par le CSS) ; **le texte reste en
-encre**. Le bouton de confirmation est **rouge** quand le bouton cliqué est `.btn-delete`, avec **Annuler** sélectionné
-par défaut.
-
-### 8.3 Rédaction
-Anglais, phrases complètes terminées par un point, **sujet nommé comme à l'écran avec son identifiant**.
-
-| Sorte | Format | Exemple |
-|---|---|---|
-| Refus | `Sujet cannot be done: raison. Que faire.` | `Client Acme cannot be deleted: it is used by payments. Delete these payments or give them another client first.` |
-| Échec | `Sujet could not be done: raison. Que faire.` | `The GP invoice could not be created: the server did not answer. Reload the page and try again.` |
-| Règle de champ | `Field is required.` / `Field must …` / `Field cannot exceed N characters.` | `Amount received must have at most 16 digits and 2 decimals.` |
-| Liste devenue invalide | `Field not found: choose a … in the list.` | `Client not found: choose a client in the list.` |
-| Introuvable | `Sujet not found: it does not exist or has been deleted.` | (par `NotFoundException`) |
-| Succès | `Sujet identifiant fait.` | `GP invoice S005 validated.` |
-| Bandeau | `État : raison. Que faire.` | `Matching blocked: this payment has no invoice amount yet…` |
-| Confirmation | `Verbe sujet identifiant ? Conséquence.` | `Delete payment ACC-1001 · 2026-11-03? Its GP invoice links, history and attachments are deleted too.` |
-| Import | `The file cannot be imported: <position> has <problème>. Fix the file and import it again.` | `…CSV row 5 has an invalid amount (abc)…` |
-
-### 8.4 Interdits
-`window.alert` / `window.confirm` ; texte technique (nom d'exception, SQL, « Failed to fetch ») ; message sans raison ;
-message qui diffère d'un écran à l'autre pour la même situation ; majuscules / ponctuation incohérentes ; succès sans
-point final.
-
-### 8.5 JavaScript
-Une erreur réseau ou serveur affiche **une phrase complète** « … could not be …: the server did not answer. Reload the
-page and try again. », dans l'alerte de la page ou de la popup.
-
----
-
-## 9. UI / UX
-
-### 9.1 Principes **[Règle]**
-Sobre, **aligné, symétrique**, épuré. Palette de l'utilisateur : `#608BA6` (accent), `#313030` (encre), `#F3F3F3`
-(fonds), `#FFFFFF` (surfaces). Ne pas colorier le **texte** d'un statut ni d'un montant. Pas de nouveau composant visuel
-sans l'avoir comparé à l'existant. Les textes sont **génériques et alignés** d'une page à l'autre (« View list » ici,
-« Open users » là, « User Management » ailleurs : interdit) ; pas de phrases verbeuses « générées par IA ».
-
-### 9.2 Design system (`app.css`)
-- **Ordre du fichier** : tokens → base → navigation → page → boutons → cartes et badges → filtres → tableaux →
-  formulaires → pages (login, détail du paiement, import, audit, dashboard) → responsive. Un composant se range dans sa
-  section. Pas de duplication de déclarations, pas de classe sans usage.
-- **Tokens `:root`** : `--bg --surface --surface-alt --border --border-soft --ink --muted --accent --accent-hover
-  --accent-tint --status-done --status-progress --status-waiting --status-problem --status-none --chart-grid
-  --focus-ring --nav-bg --radius --radius-badge --shadow --pad-x --control-height --btn-action-width`. **Toute** couleur
-  vient d'un token (sauf `#fff` du texte de bouton plein).
-- **Composants** : `.page-container` `.page-header` `.page-title` `.title-icon` `.header-actions` `.btn-new`
-  `.content-card` `.card-toolbar` `.record-count` `.filter-form` `.filter-row` `.filter-actions` `.filter-wide`
-  `.filter-summary` `.filter-chip` `.toggle-chip` `.table.table-compact` `.num` `.action-buttons` `.btn-action`
-  (`.btn-view`, `.btn-edit`, `.btn-delete`) `.status-badge[data-status]` `.currency-badge` `.gp-chip` `.money`
-  `.amount` `.alert-*` `.dialog` `.form-card` `.form-grid` `.form-label` `.required` `.optional-label`
-  `.field-error` `.panel` `.kv` `.viz-tile` `.kpi-tile` `.kpi-help` `.open-link` `.chart-wrap` `.combobox*`.
-- **Boutons** : hauteur 36 (`--control-height`) ; boutons d'action de **même largeur** (`--btn-action-width`) ; « New … »
-  neutre qui se **colore au survol** ; boutons principaux dans la palette (variables `--bs-btn-*`).
-- **Tableaux** : `white-space: nowrap` (lignes droites, défilement horizontal **dans la carte**) ; montants à droite
-  avec `font-variant-numeric: tabular-nums` ; **survol de la ligne entière**, colonne Actions comprise ; ligne
-  cliquable = survol teinté + barre d'accent à gauche ; description **tronquée avec « … » et info-bulle** du texte
-  complet.
-- **Statuts** : `data-status="<CODE>"` ; couleur par **sens** (vert terminé : COMPLETED, VALIDATED, ACTIVE, SUCCESS ;
-  bleu en cours : PARTIAL ; jaune en attente : PENDING* ; rouge problème : NOT RESOLVED, FAILURE ; gris : le reste) avec
-  **icône** (check-circle-fill, circle-half, hourglass-split, x-circle-fill, circle, dash-circle, slash-circle).
-- Le bloc `@media` de 992 / 768 / 576 px adapte les grilles ; garder une marge latérale de 14-20 px.
-
-### 9.3 Gabarits de pages
-**Liste** : fil d'Ariane (`Home > Module`) ; en-tête (titre « <Entity> list » + courte description + actions « New … »
-/ « Import ») ; messages (`flash`) ; carte : barre d'outils (titre + compteur), **formulaire de filtres**, résumé
-(`fragments/filter :: summary` : N résultats + chips + Clear all), tableau, pagination. Tri par colonne (`data-sortable`).
-**Formulaire** : carte `form-card` ; en-tête (icône, titre, une phrase) ; `.form-alerts` ; champs en `form-grid`
-(1 à 3 colonnes, **dans l'ordre de la liste**) ; indication « Optional » ou `*` ; pied avec **Cancel** et **Save**.
-**Vue** : tuiles de matching en haut, puis blocs repliables / paginés (GP links 5 par page, historique 5 par page),
-actions **Edit** dans le bloc concerné. **Popup** : `<dialog class="dialog">` natif (Bootstrap JS non chargé).
-
-### 9.4 Listes et filtres **[Règle]**
-- **Une seule ligne de filtres** quand c'est possible ; sinon deux lignes alignées en grille : ce qui est « sous » une
-  colonne est **exactement** sous elle (ex. liste de paiements : ligne 1 = Clients | Countries | Status + pastille
-  « Without client » | Currency received + pastille « Without invoice amount » ; ligne 2 = Payment date from | to |
-  boutons Filter / Reset / Link payments sur deux colonnes).
-- **Requêtes en base**, bouton **Filter** et **Reset** ; jamais de recherche déclenchée par Entrée en JS.
-- Recherche client : **nom ou account number**, affichés `nom - account number` ; sélections multiples avec **boîte de
-  recherche** (`data-select-search`), un clic sur une option bascule la sélection.
-- Un filtre actif = une **chip** qu'on retire d'un clic ; les filtres sont **conservés** d'une page à l'autre.
-- Pas de filtre inutile (le min / max de montant a été retiré).
-- Pagination **côté serveur** : listes 10, sous-tableaux 5 ; page hors limites ramenée dans la plage (`PageSupport`).
-- Tri par colonne : en JS, **sur les lignes de la page affichée seulement** ; une colonne à la fois ; les vides en
-  dernier ; les lignes rattachées (paiements d'un groupe, détails d'audit ouverts) suivent leur ligne.
-- Liste des paiements : **un groupe lié = une ligne mère** dépliable (date minimale, client commun, totaux) ; mode
-  « Link payments » avec cases à cocher, sélection gardée en `sessionStorage`.
-
-### 9.5 Formulaires **[Règle]**
-Compacts, fluides, faciles à remplir. Montant et devise **sur une ligne** (`input-group`). USD **proposé en premier**
-dans les listes de devises. Champs obligatoires `*`, facultatifs « Optional ». Zone de note **sur une seule ligne**.
-Placeholders cohérents : client « Name or bank account number, as given by the bank » ; account number « Client ID in the
-internal system, can be entered later » ; montants `0.00`. Le **choix d'un seul enregistrement** (une GP invoice) se
-fait par une **barre de recherche à suggestions** (`data-combobox`) qui **affiche le choix dans la barre** ; un **filtre**
-utilise la sélection multiple avec recherche. Le formulaire refusé est réaffiché avec la saisie et la raison.
-
-### 9.6 Formats et affichages **[Règle]**
-Montant `1,234,567.89` (Thymeleaf : `#numbers.formatDecimal(x, 1, 'COMMA', 2, 'POINT')`) avec le **code de devise** dans
-un badge juste après ; compteur `1,234` (`formatInteger`) ; date `yyyy-MM-dd` (`#temporals.format`) ; valeur absente :
-« None » (montants) ou « Not provided » (client / pays) ; pays en **texte simple** (jamais dans un badge) ; rôle en
-texte simple ; **identifiants techniques non affichés** (pas d'id client dans la liste des clients). Statuts en
-capitales. Les chiffres du dashboard n'ont pas de redondance.
-
-### 9.7 Vocabulaire des liens et boutons **[Règle]**
-Liens vers une liste : « **Open payments** » (toujours « Open … »). Boutons : New <entity>, Edit, Delete, Save,
-Cancel, Filter, Reset, Import, Preview, Validate, Activate / Deactivate, Link payments / Link (N) / Confirm link,
-Unlink / Unlink all, View table / View chart, Open the Power BI report, Change my password. Pas de synonymes.
-
-### 9.8 JavaScript (`app.js`) **[Pratique]**
-- Un **bloc par fonctionnalité**, chacun dans une IIFE précédée d'un commentaire qui dit : l'attribut déclencheur, le
-  comportement, les cas limites.
-- Branchement par **attributs `data-*`** : `data-confirm`, `data-dialog-open` / `data-dialog-close`, `data-select-search`,
-  `data-combobox`, `data-quick-gp`, `data-sortable`, `data-link-*`, `data-chart`, `data-view`, `data-view-toggle`,
-  `data-href`, `data-group-toggle` / `data-group-child`, `data-import`. Pas de `onclick` inline.
-- Pas de framework ; le JS de Bootstrap **n'est pas chargé** (popups = `<dialog>`).
-- Tout accès à `sessionStorage` dans un `try/catch`. Tout `fetch` gère l'erreur avec une phrase complète.
-- Accessibilité : `role`, `aria-expanded`, `aria-label`, `aria-sort`, focus visible, **clavier** (Entrée / Espace / flèches /
-  Échap), `prefers-reduced-motion` respecté pour les graphiques.
-- Les textes non ASCII s'écrivent en échappements (`…`).
-- Sans Chart.js (CDN bloqué), le tableau reste affiché (repli prévu).
-
-### 9.9 Dashboard et dataviz **[Règle]**
-- **Toujours filtré par date** ; **par défaut le mois en cours** ; raccourcis This month / Last month / Last 3 months /
-  This year ; paramètres `from` / `to` en ISO ; dates inversées échangées.
-- **Peu d'éléments, sans redondance** : 4 KPI de volume + 4 KPI de matching, 3 graphiques (Matching status, Top clients,
-  Payments per day / week / month). Ajouter ou retirer librement mais sans surcharger.
-- **KPI** = libellé, valeur (chiffres **proportionnels**), légende, et un lien **« Open payments »** quand une liste
-  correspond. Définition peu évidente → icône `ⓘ` avec explication au survol et au clavier.
-- **Graphiques** : barres fines (épaisseur max 24, bout arrondi 4, base carrée), grille discrète, **une seule couleur**
-  (`#608BA6`) sauf pour les statuts (couleur du statut) ; tooltips avec nombre et part ; **table jumelle** avec
-  « View table » / « View chart » ; **un clic sur une barre, une part ou une ligne ouvre la liste des paiements déjà
-  filtrée** ; légende nécessaire pour un camembert ; zéro valeur affichée et non masquée.
-- Les montants de devises différentes ne s'additionnent pas **sauf** choix explicite de l'utilisateur (Allocated /
-  Unallocated, signalé à l'info-bulle). Les totaux reçus sont **par devise reçue**.
-- Palette : valider les couleurs par le validateur du skill `dataviz` ; le jaune d'attente n'a pas assez de contraste
-  seul : toujours avec **icône + libellé**.
-- Le skill `dataviz` fixe les valeurs par défaut ; **une demande explicite de l'utilisateur l'emporte** (camembert).
-- Un bouton **Open the Power BI report** (fichier servi depuis `static/powerbi`).
-
-### 9.10 Accessibilité et responsive
-Libellés liés aux champs, texte jamais seul en couleur, focus visible, contrastes, cibles de clic suffisantes, grilles
-qui s'empilent sous 576 px, tableaux qui défilent dans leur carte.
-
----
-
-## 10. Nommage
-
-### 10.1 Java
+### 6.1 Nommage
 | Élément | Convention |
 |---|---|
-| Entité | nom singulier PascalCase (`Payment`, `GpInvoice`) ; champ clé `idPayment` ; colonnes par `@Column(name=…)` |
-| Repository | `<Entité>Repository` ; méthodes dérivées `findBy…`, `findWithRelationsBy…` ; agrégats `sum…`, `count…` |
-| Service | `<Domaine>Service` |
-| Contrôleur | `<Domaine>Controller` ; méthodes `list`, `createForm`, `edit`, `save`, `delete`, `view` |
-| DTO | `<X>FormDto`, `<X>Dto` ; classes imbriquées `Part`, `Bucket`, `Received` |
-| Constantes | `UPPER_SNAKE` (`NOT_MATCHED = "NOT MATCHED"`, `TABLE_PAGE_SIZE`, `LIST_PAGE_SIZE`) |
-| Méthodes de contrôle | `check…` (`checkLength`) ; booléens `is…` / `has…` / `can…` |
-| Paramètres d'URL | camelCase (`clientIds`, `currencyId`, `statusCode`, `dateFrom`, `withoutClient`, `used`) |
+| Table | `snake_case`, **singulier** |
+| Clé primaire | `id_<table>` |
+| Clé étrangère (colonne) | `<référence>_id` |
+| Référentiel de statuts | `<x>_status(code, value)`, `code` = clé métier en MAJUSCULES, jamais traduite |
+| Historique | `<x>_history` |
+| Dates | `date_add` (ajout, défaut serveur), `date_<fait>` pour les dates métier |
+| Montants | `<x>_amount` en `DECIMAL(18,2)` |
+| Contraintes | `PK_`, `FK_`, `UQ_` (contrainte unique), `UX_` (index unique), `IX_` (index), `CK_`, `DF_` + table (+ colonne) |
+| Séquence | `seq_<nom>` |
+| Migration | `NNN-migration_<description_snake>.sql`, numéro **suivant** (jamais de doublon) |
 
-### 10.2 Web
-URLs en **kebab-case pluriel** (`/gp-invoices`, `/audit-logs`) ; vues `templates/<module>/{list,form,view}.html` ;
-fragments dans `templates/fragments/` ; classes CSS en kebab-case ; attributs `data-*` en kebab-case ; variables CSS
-`--nom-en-kebab`.
+### 6.2 Contraintes à utiliser
+`NOT NULL` pour ce qui est toujours là ; `UNIQUE` (index **filtré** `WHERE col IS NOT NULL` pour une colonne nullable) ;
+`CHECK` pour les paires et les bornes (`>= 0`) ; clés étrangères nommées ; valeurs par défaut nommées.
 
-### 10.3 Vocabulaire de l'interface (anglais)
-| Concept | Libellé | À éviter |
+### 6.3 Scripts de migration
+- En-tête qui dit **ce que fait** le script et « **Safe to run more than once** ».
+- **Idempotent** : tester l'existence de la table / colonne / index avant de créer.
+- **Conflit de données** (passage à `NOT NULL`, à `UNIQUE`) : `SELECT` des lignes fautives puis `THROW` **sans rien
+  modifier** ; ne jamais inventer de valeurs. Code d'erreur dérivé du numéro de migration.
+- Un `ALTER COLUMN` est bloqué par un **index dépendant** : le supprimer puis le recréer.
+- Une **séquence** demande une permission explicite au compte applicatif ; le compte applicatif ne fait **que** lire et
+  écrire les tables.
+- Chaque migration est **reportée dans le schéma complet** (`table.sql`) et, si c'est un référentiel, dans le fichier de
+  données. Les deux dossiers (`migrations/`, `staging/`) évoluent **ensemble**.
+- Squelette au 17.8.
+
+### 6.4 Scripts de création (staging)
+`init` (base, login, utilisateur applicatif, droits minimaux), `table` (schéma complet idempotent), `data` (référentiels
+seulement : statuts, rôles, pays, devises, comptes de départ ; **pas** de données de test), `fictif` (jeu de test, 6.5),
+`reset` (vide les enregistrements métier et leurs dépendances, dans l'ordre des clés étrangères).
+
+### 6.5 Données de test
+- **Générées** par un script à **graine fixe** (même résultat à chaque génération), **marquées** pour pouvoir les purger
+  (préfixes d'identifiants, première note d'historique), avec un bloc de **purge** commenté.
+- Elles couvrent **tous les cas** : valeurs absentes, chaque statut, groupes, devises variées, montants avec retenue,
+  référentiels non liés.
+- Elles **respectent toutes les contraintes** et rejouent les **règles de l'application** (le statut final de chaque
+  enregistrement est recalculé par un contrôle indépendant).
+- Elles sont **réalistes mais fictives** : jamais de données réelles (clients, comptes, montants). Une répartition
+  **homogène par mois** (ex. 6 à 25 enregistrements par mois sur 24 mois) rend les graphiques utiles.
+- Chronologie cohérente : un historique suit l'ordre réel des événements (création, liens, validations) et ne dépasse
+  jamais « maintenant ».
+
+### 6.6 Cascade d'une contrainte (base → métier → affichage) **[Règle]**
+| Couche | À faire |
+|---|---|
+| Migration | script idempotent qui liste les conflits et s'arrête |
+| Schéma complet | à jour |
+| Entité | `nullable`, `length`, `unique` |
+| Service | contrôle + message |
+| Formulaire | `required`, `maxlength`, `min`, `step` ; repère `*` ou « Optional » |
+| Affichage | « None » / « Not provided » **seulement** pour ce qui est nullable |
+| Import | une ligne qui viole la contrainte arrête l'import avec sa position |
+| Données de test | respectent la contrainte |
+| Harnais | comparaison entités ↔ schéma, tests de règle |
+| Documents | champ requis, messages |
+Dans l'autre sens, un champ rendu **facultatif** l'est à l'écran **et** dans le service, et reste requis là où la règle
+le veut (création).
+
+### 6.7 Performance de la base
+Index sur toute colonne de **filtre / jointure / période** ; un index par migration. Agrégats en base. Éviter les
+sous-requêtes corrélées sur de gros volumes (dénormaliser un « état courant » si besoin). Contrôler les plans avant de
+promettre.
+
+### 6.8 SQL Server (cette pile)
+`USE [db]; GO` ; `SET NOCOUNT ON` ; les `DECLARE` ne passent pas d'un lot `GO` à l'autre ; `THROW` pour arrêter ; `DATETIME2(0)` ;
+`NVARCHAR` ; `IDENTITY(1,1)` ; séquence : `NEXT VALUE FOR` exige `UPDATE` sur la séquence ; port **1433** par défaut
+(1434 = connexion administrateur dédiée / navigateur) ; un compte applicatif = login serveur + utilisateur de base +
+droits lecture / écriture.
+
+---
+
+## 7. Back-end (référence : Java / Spring, transposable)
+
+### 7.1 Structure
+Packages par rôle : `config`, `controller`, `dto`, `entity`, `exception`, `repository`, `security`, `service`.
+Injection par constructeur (Lombok `@RequiredArgsConstructor`). Une classe par fichier. Services `@Transactional`
+(`readOnly` pour les lectures).
+
+### 7.2 Entités
+`@Table` / `@Column(name = …, nullable, length)` fidèles à la base ; clés étrangères nommées (`@ForeignKey`) ;
+`@CreationTimestamp` pour `date_add` ; getters dérivés simples ; **le schéma est validé** au démarrage (`ddl-auto=validate`),
+donc toute divergence entité ↔ table échoue : comparer systématiquement.
+
+### 7.3 Requêtes
+- **Constantes partagées** pour les conditions réutilisées (statut courant, filtre de recherche, clé de ligne, période).
+- **Projections d'interface** pour les agrégats ; jamais `findAll()` puis calcul en mémoire pour un tableau de bord.
+- **Lots** : `IN (:ids)` au lieu d'une requête par ligne ; `@EntityGraph` / `join fetch` pour ce que la page affiche ;
+  relation **nullable** → **`left join fetch`**.
+- Paramètres facultatifs `(:p is null or …)` ; liste `IN` vide invalide → drapeau + id factice.
+- Suppressions en masse : `@Modifying(flushAutomatically = true)` + `delete … in`.
+- Nom dérivé : le `_` est un séparateur de chemin ; `@Query` explicite si le champ contient `_`.
+- **Valider sans base** chaque requête nouvelle (outil de 10.2).
+
+### 7.4 Services
+Ordre des contrôles : **requis → format / longueur / chiffres → existence des références choisies → unicité → état
+métier**. Contrôles partagés écrits une fois (`checkLength`, `checkDigits`, `checkNotNegative`). Après toute mutation :
+**recalcul + historique**. Exceptions **typées** (7.6). Vide → `null`.
+
+### 7.5 Contrôleurs
+```java
+try {
+    Entity saved = service.save(form, userId);                       // règles dans le service
+    audit.record("CREATE", "Entity", saved.getId(), "Entity created", before, snapshot, "SUCCESS", null);
+    Flash.success(redirectAttributes, "Entity X created.");
+    return "redirect:/…";                                             // POST-redirect-GET
+} catch (FieldException e) {                                          // le refus concerne un champ
+    result.rejectValue(e.getField(), "invalid", e.getMessage()); return form(model);
+} catch (BusinessException e) {                                       // refus ou échec à expliquer
+    Flash.error(model, e.getMessage()); return "…/form";
+}
+```
+- Création → liste ; modification d'un objet à page de détail → **cette page** ; suppression → liste ; actions qui
+  modifient en **POST** (CSRF) ; jamais en GET.
+- Filtres : paramètres facultatifs à types forts ; une méthode `listUrl(...)` reconstruit l'URL avec les filtres actifs ;
+  `pageBase` pour la pagination ; liste de **chips** (libellé + URL sans ce filtre).
+- Un attribut du modèle que le template ne lit pas est du code mort.
+
+### 7.6 Exceptions **[Règle]**
+| Type | Quand | Effet |
 |---|---|---|
-| Paiement reçu de la banque | **Payment** | Spreadsheet |
-| Facture du système interne | **GP invoice** (identifiant saisi : **GP ID**) | GP, invoice (seul) |
-| Lien paiement / GP | **GP invoice link** | GP details |
-| Nom donné par la banque | **Client** | Customer |
-| Identifiant interne du client | **Account number** (CID001) | Client ID |
-| Montant facturé | **Invoice amount** | Invoice |
-| Montant reçu | **Amount received** (devise : **Currency received**) | Received (seul) |
-| Retenue | **WHT** | Tax |
-| Total des GP liées / non couvert | **Allocated** / **Unallocated** | Not covered |
-| Rapprochement | **Matching** | Reconciliation |
-| Lier / délier | **Link / Unlink** | Merge |
-| Statut | **Status** (valeurs en capitales) | State |
-| Listes | « <Entity> list » (Payment list, GP invoice list…) | variantes |
-| Date du paiement | **Payment date** | Created |
-| Absence | **None**, **Not provided** | N/A, - |
+| `BusinessException` | refus / échec que l'utilisateur peut corriger | message affiché tel quel |
+| `FieldException(champ, message)` | le refus concerne **un champ** | texte sous le champ |
+| `NotFoundException(sujet)` | l'enregistrement n'existe pas | page 404 avec la raison, ou message de page |
+| sous-classe spécifique | cas avec lien ou donnée supplémentaire (ex. conflit avec lien « Open … ») | message + lien |
+| toute autre | **bug** | page 500 générique ; détails dans les journaux |
+Un contrôleur ne choisit **jamais** un champ ni un comportement en lisant le **texte** d'une exception. Ne pas lever
+d'exceptions génériques de la bibliothèque pour un message destiné à l'utilisateur. Un gestionnaire global transforme les
+exceptions non attrapées en pages d'erreur qui donnent la raison.
 
-### 10.4 Statuts (codes)
-Paiement : `NOT MATCHED`, `PENDING GP VALIDATION`, `PARTIAL`, `NOT RESOLVED`, `COMPLETED`. GP invoice :
-`PENDING VALIDATION`, `VALIDATED`. Utilisateur : `ACTIVE`, `INACTIVE`. Audit : `SUCCESS`, `FAILURE`. Import : `IGNORED`
-(ligne ignorée).
+### 7.7 Validation
+Une seule approche par projet : **le service décide**. Des annotations de validation (Bean Validation) ne sont tolérées
+que si elles sont étendues partout, sinon deux logiques coexistent.
 
-### 10.5 Protocole de renommage **[Règle]**
-Un renommage décidé (ex. spreadsheet → payment) se déroule ainsi : **1)** demander la **liste exacte** des noms ; **2)**
-fixer le **périmètre** (« côté client seulement » = messages, HTML, JS ; ou « jusqu'au métier et à la base » =
-entités, repositories, méthodes, URLs, tables, colonnes, contraintes, scripts, harnais, documents) ; **3)** savoir ce qui
-est **gardé** (ex. `gp_id` / `reference`) ; **4)** décider migration ou `table.sql` seulement ; **5)** attendre le **« go »** ; **6)**
-`grep` de l'ancien nom dans **tout** (y compris commentaires, messages, noms de méthodes `set…`, tests, documents)
-jusqu'à zéro résultat ; **7)** compiler, valider les repositories, comparer les colonnes d'entités à `table.sql`,
-rendre toutes les pages. **Les messages et les noms de méthodes sont compris** (« n'oublie pas les messages, les méthodes
-set… »).
+### 7.8 Journalisation
+Journaux techniques (niveau, jamais de données sensibles ni de mot de passe) ≠ **audit** métier (7.9). Un identifiant de
+corrélation relie une page 500 à son journal.
 
-Historique des renommages : spreadsheet → payment, spreadsheet_details → payment_details, `invoice_id` retiré de
-`payment`, « created » → `date_payment`, GP ID → GP invoice (libellé).
+### 7.9 Audit
+Actions normalisées (`CREATE`, `UPDATE`, `DELETE`, `VALIDATE`, `LINK`, `UNLINK`, `IMPORT`, `VIEW`, `LOGIN_SUCCESS`,
+`LOGIN_FAILURE`, `LOGOUT`) ; module = nom de l'entité ; description courte en anglais ; statut `SUCCESS` / `FAILURE`.
+Toute action qui modifie des données est auditée.
+
+### 7.10 Fichiers joints
+Nom de stockage **aléatoire** (UUID), chemin vérifié (pas de sortie du dossier), taille limitée avec une page d'erreur
+dédiée, types acceptés, nettoyage des fichiers orphelins (voir 5.4).
 
 ---
 
-## 11. Qualité de code
+## 8. Front-end et UX
 
-### 11.1 Code inutile **[Règle]** (à vérifier à chaque changement)
-- méthodes, champs privés, constantes, classes, **imports**, variables jamais utilisés ;
-- **appels** inutiles, **affectations** inutiles, **`set`** inutiles, **constructeurs** inutiles ;
-- attributs du **modèle** jamais lus par le template ; données envoyées à la vue et non utilisées ;
-- **classes CSS** sans usage dans les templates / JS ; déclarations CSS dupliquées ;
-- paramètres de méthode ou de fragment non utilisés ; code commenté ; `TODO` oubliés.
-Outils : `deadcode.py` (6 contrôles) + boucle « CSS inutilisé » (12.2). Faux positifs connus : `gp-c0` / `gp-c1` (classes
-construites dynamiquement), `label` de `DashboardController.Period` (getter Lombok), méthodes de contrôleur appelées par
-Spring.
+### 8.1 Principes
+Sobre, **aligné, symétrique**, épuré. Peu de couleurs, tirées d'**une palette fixée par l'utilisateur**. Ne pas colorier
+le **texte** d'un statut ou d'un montant. Un composant nouveau est d'abord comparé à l'existant. Les textes sont
+**génériques et alignés** d'une page à l'autre ; pas de phrases verbeuses.
 
-### 11.2 Refactoriser **[Règle]**
-**Seulement** ce qui présente des incohérences, des redondances ou un non-respect de la norme. Pas de grande
-réorganisation, pas de création massive de fichiers ni de fragments. Un changement à la fois, comportement inchangé,
-vérifié.
+### 8.2 CSS
+- **Un seul fichier** chargé par l'en-tête commun ; **aucun** `<style>` ni couleur en dur dans un template.
+- Ordre : **tokens** (`:root`) → base → navigation → page → boutons → cartes et badges → filtres → tableaux →
+  formulaires → pages → responsive. Un composant se range dans sa section.
+- **Toute couleur vient d'un token**. Dimensions communes en variables (rayon, hauteur de champ, largeur de bouton d'action).
+- Aucune déclaration dupliquée, aucune **classe sans usage** (contrôle automatique).
+- États par attributs (`data-status="…"`) plutôt que par des classes éparpillées ; `:has()` accepté pour les états
+  cochés (navigateurs récents).
+- Adaptations à 992 / 768 / 576 px ; marges latérales de 14 à 20 px.
 
-### 11.3 Style
-Java 21, indentation 4 espaces, accolades toujours, une classe par fichier, Javadoc **courte qui dit le pourquoi** (en
-anglais) sur toute classe, méthode ou constante non triviale, pas de commentaire qui répète le code. `final` pour les
-champs de DTO. Lombok : `@RequiredArgsConstructor` pour l'injection, `@Getter` / `@Setter` / `@AllArgsConstructor` pour
-les DTO. Expressions Thymeleaf lisibles ; si une expression devient longue, la préparer dans le contrôleur ou le DTO.
+### 8.3 Gabarits
+Un en-tête commun appelé **une fois** (CSS, JS) et une barre de navigation séparée. Fragments **seulement** pour ce qui
+doit rester identique (messages, résumé de filtres, pagination, bloc de matching, pages d'erreur). Sinon répéter, mais
+de façon cohérente.
 
-### 11.4 Valeurs absentes
-Nul = `null` partout : base, entité, DTO, import, affichage (« None »). Un champ texte facultatif vide est `null`. Un
-montant absent n'est jamais `0`. Une paire facultative (invoice amount + devise) est **les deux ou aucun**.
+### 8.4 Listes
+Fil d'Ariane → en-tête (titre « <Entité> list », phrase courte, actions « New … » / « Import ») → messages → carte :
+barre d'outils (titre + compteur) → **filtres sur une ligne** → résumé (N résultats, chips, « Clear all ») → tableau →
+pagination.
+- Colonnes **alignées** : nombres à droite, chiffres tabulaires, devise en badge juste après.
+- Cellules sur **une ligne** (pas de retour à la ligne qui élargit) ; la carte défile horizontalement ; texte long
+  **tronqué avec « … » et info-bulle**.
+- **Survol de la ligne entière** (colonne Actions comprise) ; ligne cliquable = survol teinté + barre d'accent ;
+  la sélection qui se re-clique ne doit pas perdre le détail.
+- Boutons d'action **de même largeur**.
+- Tri par colonne (clic = croissant puis décroissant, une colonne à la fois, vides en dernier).
+- État vide : « No X yet » / « No X match your filters ».
+- Ne pas afficher d'**identifiants techniques**.
+
+### 8.5 Filtres **[Règle]**
+Une ligne si possible, sinon deux lignes en **grille** où ce qui est « sous » une colonne est exactement sous elle. Boutons
+**Filter / Reset**. Chips retirables. Filtres **conservés** d'une page à l'autre. Sélection multiple par **boîte de
+recherche** + liste ; un clic sur une option **bascule** (désélection possible). Un filtre à deux états est une **pastille
+à bascule**. Pas de filtre superflu. Dates : « from » sous la première colonne, « to » sous la deuxième.
+
+### 8.6 Formulaires **[Règle]**
+Compacts, fluides, dans l'**ordre de la liste**. Champs obligatoires `*`, facultatifs « Optional ». Montant + devise **sur
+une ligne**. Valeurs par défaut utiles (date du jour, devise principale en premier). Placeholders cohérents et
+explicites. Zone de note **sur une seule ligne**. Formulaire refusé = **réaffiché avec la saisie** et la raison.
+Choisir **un** enregistrement par une **barre de recherche à suggestions** qui **affiche le choix dans la barre** ; un
+filtre utilise la sélection multiple.
+
+### 8.7 Messages, confirmations, popups **[Règle]**
+| Situation | Canal |
+|---|---|
+| Action irréversible (supprimer, valider, désactiver, délier) | **popup de confirmation** avant, avec la **conséquence** |
+| Saisie ou contrôle sans quitter la page | **popup formulaire** (`<dialog>`), erreurs **dans** la popup |
+| Résultat d'une action | **message de page** après redirection |
+| Formulaire refusé en bloc | message **au-dessus des champs**, formulaire réaffiché |
+| Refus lié à un champ | texte **sous le champ** |
+| État d'un enregistrement à surveiller | **bandeau** (avertissement / info) |
+| Page impossible | **page d'erreur** avec la raison |
+Jamais `alert()` ni `confirm()` du navigateur. Une seule popup de confirmation générée par le JS commun (libellé et icône
+repris du bouton cliqué, bouton **rouge** pour une suppression, **Annuler** sélectionné par défaut).
+Couleurs de message : succès (vert), info (bleu de la palette), avertissement (jaune), erreur (rouge) ; la couleur est
+sur la bordure, une teinte et l'**icône** (ajoutée par le CSS), le texte reste en encre.
+
+### 8.8 Microcopy
+- Titres « <Entité> list », « New <entité> », « Edit <entité> ».
+- Liens vers une liste : **« Open … »** toujours.
+- Boutons : New, Edit, Delete, Save, Cancel, Filter, Reset, Import, Preview, Validate, Activate / Deactivate, View table /
+  View chart. **Pas de synonymes.**
+- Statuts en **MAJUSCULES** avec couleur + icône.
+- Placeholders et aides expliquent la **sémantique** du champ (ex. « Name or bank account number, as given by the bank »).
+- Absence : « None » (montant), « Not provided » (référence manquante). Pays, rôle : texte simple (jamais en badge).
+- Formats : `1,234,567.89` avec devise, `1,234`, `yyyy-MM-dd`. Fixer la locale des formatages JS (`en-US`) pour que le
+  navigateur de l'utilisateur ne change pas le séparateur.
+- Un **vocabulaire** (glossaire des libellés) est tenu dans le fichier de conventions ; avant de livrer, **extraire
+  tous les libellés de boutons / liens** et comparer.
+
+### 8.9 JavaScript **[Pratique]**
+- Un **fichier**, un **bloc par fonctionnalité** dans une IIFE précédée d'un commentaire (attribut déclencheur,
+  comportement, cas limites). Branchement par attributs **`data-*`** ; pas de `onclick` en ligne.
+- Pas de framework sauf décision ; les popups natives `<dialog>`.
+- Toute erreur réseau / serveur → **phrase complète** à l'utilisateur ; `sessionStorage` dans un `try/catch` ; un `fetch`
+  POST porte le **jeton CSRF** (celui du formulaire).
+- Accessibilité : rôles, `aria-expanded`, `aria-sort`, focus visible, **clavier** (flèches, Entrée, Espace, Échap),
+  `prefers-reduced-motion`.
+- Non ASCII en échappements `\uXXXX` ; accolades / parenthèses équilibrées (contrôle automatique si pas d'interpréteur).
+- Sans la bibliothèque externe (CDN bloqué), l'alternative **tableau** reste utilisable.
+- **Tout JavaScript non exécuté ici est signalé** et accompagné d'une liste de test manuel (10.6).
+
+### 8.10 Dashboard et dataviz **[Règle]**
+- **Toujours filtré par période**, **par défaut le mois en cours**, avec raccourcis (This month, Last month, Last 3 months,
+  This year) et dates libres.
+- **Peu d'éléments, sans redondance** (ex. 8 KPI + 3 graphiques). Retirer vaut mieux que surcharger.
+- **KPI** = libellé, valeur (chiffres proportionnels), légende, lien « Open … » vers la liste correspondante ;
+  icône `ⓘ` avec explication au survol et au clavier quand la définition n'est pas évidente.
+- **Graphiques** : forme choisie selon la question (comparaison → barres, évolution → colonnes / lignes, parts → camembert
+  si demandé, avec légende) ; barres fines ; grille discrète ; **une couleur** sauf pour les statuts ; valeurs à zéro
+  affichées ; info-bulle nombre + part.
+- **Table jumelle** pour chaque graphique (« View table » / « View chart »).
+- **Un clic sur une marque (barre, part) ou une ligne ouvre la liste déjà filtrée.**
+- Ne jamais additionner des devises différentes sans le dire (info-bulle) ; totaux par devise sinon.
+- Valider la palette (contraste, séparation) ; le jaune n'a pas assez de contraste seul → icône + libellé.
+- La demande explicite de l'utilisateur l'emporte sur la règle par défaut (camembert).
+- Un bouton vers le rapport externe (Power BI) quand il existe.
+
+### 8.11 Accessibilité et responsive
+Libellés liés aux champs, texte jamais seul en couleur, focus visible, contrastes, cibles de clic suffisantes, grilles
+qui s'empilent sous 576 px, tableaux qui défilent dans leur carte, ordre de tabulation logique.
+
+### 8.12 Performance du front
+Peu de requêtes ; bibliothèques externes en nombre limité, avec version exacte ; auto-hébergement ou `integrity` à envisager.
 
 ---
 
-## 12. Vérification et tests
+## 9. Qualité de code
 
-### 12.1 Principe **[Pratique]**
-Il n'y a **aucun test automatisé** dans le dépôt (seulement le test de contexte Spring par défaut, qui exige la base).
-La vérification passe par un **harnais** dans le dossier temporaire de session (le scratchpad), **volatil** : s'il a
-disparu, le reconstruire (voir 12.6) ou, mieux, le versionner (proposition P1). **Toute** livraison est vérifiée par au
-moins : compilation, validation des repositories, rendu de toutes les pages, et les tests de règle concernés.
+### 9.1 Code inutile **[Règle]**
+À chercher à **chaque** changement : méthodes, champs privés, constantes, classes, imports, variables ; **appels**,
+**affectations**, **`set`**, **constructeurs** inutiles ; attributs de modèle jamais lus ; données envoyées à la vue et non
+utilisées ; paramètres inutilisés ; classes CSS sans usage ; déclarations CSS dupliquées ; code commenté ; `TODO` oubliés.
+Un script les détecte (méthodes sans référence, attributs de modèle non lus, imports inutiles, champs privés jamais
+utilisés, constantes) ; connaître ses **faux positifs** (classes construites dynamiquement, getters générés, méthodes
+appelées par le framework).
 
-### 12.2 Outils du harnais (`scratchpad/render`, `scratchpad/compile-check`)
+### 9.2 Refactoriser **[Règle]**
+Seulement ce qui présente des **incohérences, redondances ou écarts à la norme**. Un changement à la fois, comportement
+inchangé, vérifié. Pas de réorganisation massive, pas de création de fichiers « par principe ».
+
+### 9.3 Style
+Indentation et largeur du projet (ici 4 espaces, 120 colonnes), accolades toujours, noms qui disent l'intention,
+méthodes courtes, imports triés, constantes nommées, `final` pour les champs de DTO. Un commentaire (Javadoc courte)
+sur toute classe, méthode ou constante non triviale : il explique le **pourquoi** et les cas limites.
+
+### 9.4 Valeurs absentes
+`null` partout (base, entité, DTO, import, affichage). Pas de sentinelle (`0`, `""`, `-1`).
+
+### 9.5 Revue de régression
+Après un sprint : rejouer tout le harnais, relire les zones voisines des changements, comparer les messages et libellés
+entre écrans, lister ce qui a divergé, corriger, **reconnaître ses propres erreurs**.
+
+---
+
+## 10. Vérification et tests
+
+### 10.1 Principe
+Quand l'environnement complet (base, navigateur, serveur) n'est pas disponible, on construit un **harnais** léger dans
+un dossier de travail. S'il est volatil, le **versionner** (chapitre 18). Toute livraison est vérifiée par au moins :
+**compilation**, **validation des requêtes**, **rendu de toutes les pages**, et les **tests de règles** concernés.
+
+### 10.2 Outils du harnais
 | Outil | Rôle |
 |---|---|
-| `compile-check/` | copie du projet : `mvn -q -o compile` (hors ligne) ; `full-cp.txt` = classpath complet |
-| `RenderAll` | rend **toutes** les vues Thymeleaf avec le dialecte de sécurité et des données factices (≈ 54 scénarios) ; détecte aussi les fautes d'expression |
-| `RepoCheck` | construit les 16 repositories **sans base** : valide les noms dérivés et compile chaque `@Query` |
-| `HqlCheck` / `SqlCheck` | validation de HQL isolé / de SQL |
-| `SchemaCheck` | compare les colonnes des entités à `table.sql` (indispensable avec `ddl-auto=validate`) |
-| Tests de règle (faux repositories par `Proxy`) | `LinkCheck` (liaison, 23 cas), `GpCheck` (GP, 18), `AccountCheck` (comptes, 8), `StatusCheck` (statuts, 6), `InvoiceRuleCheck` (matching sur invoice amount, 8), `AccountNumberCheck` (unicité, 5), `ImportCheck` (formats, erreurs), `Rules` / `QuoteCheck` |
-| `deadcode.py` | méthodes sans référence, attributs de modèle non lus, imports inutiles, champs privés inutilisés, constantes |
-| boucle « CSS inutilisé » | pour chaque classe de `app.css`, `grep -w` dans templates et JS |
-| contrôle JS | accolades / parenthèses / crochets équilibrés (pas de node) |
-| validateur du skill `docx` | XSD de `DOCUMENTATION.docx` (`defusedxml` et `lxml` requis) |
-| contrôle indépendant de `fictif.sql` | recalcule chaque statut final avec les règles de l'appli et le compare à l'historique généré |
+| Copie du projet compilée hors ligne | détecte les erreurs de compilation sans toucher au projet vivant |
+| Rendu de **toutes** les vues avec données factices et dialecte de sécurité | trouve les erreurs d'expression et de fragment |
+| Fabrique de repositories **sans base** | valide les noms dérivés et compile chaque requête |
+| Comparaison **entités ↔ schéma** | indispensable avec la validation de schéma au démarrage |
+| Tests de règles avec **faux repositories** (proxies dynamiques) | vérifient les statuts, la liaison, les contraintes, l'import |
+| Détecteur de code mort | 9.1 |
+| Boucle « CSS inutilisé » | pour chaque classe du CSS, rechercher dans templates et JS |
+| Contrôle d'équilibrage du JS | accolades, parenthèses, crochets |
+| Validateurs de documents | schéma XSD d'un `.docx` |
+| Contrôle indépendant des données de test | recalcule chaque état final et le compare à l'historique généré |
 
-### 12.3 Quoi lancer selon le changement
+### 10.3 Que lancer selon le changement
 | Changement | Minimum |
 |---|---|
-| Template / CSS | compilation, `RenderAll`, CSS inutilisé, lecture du HTML rendu des zones touchées |
-| JavaScript | équilibrage + **liste de test manuel** (12.5) |
-| Requête / repository | compilation, `RepoCheck` |
-| Entité / colonne | compilation, `RepoCheck`, `SchemaCheck`, scripts SQL relus |
+| Gabarit / CSS | compilation, rendu des pages, CSS inutilisé, lecture du HTML rendu |
+| JavaScript | équilibrage + **test manuel** |
+| Requête / repository | compilation, validation des requêtes |
+| Entité / colonne | compilation, validation des requêtes, comparaison schéma, scripts SQL relus |
 | Règle de service | test de règle (ajouter les cas), compilation |
-| Import | `ImportCheck` (ajouter les cas d'erreur) |
-| Dashboard | `RepoCheck`, `RenderAll` (scénarios plein **et** vide) |
-| Message | `RenderAll` et grep des anciens libellés |
-| Données de test | contrôle indépendant de `fictif.sql` |
+| Import | tests d'import (ajouter les cas d'erreur) |
+| Dashboard | requêtes, rendu **plein et vide** |
+| Message | rendu et recherche des anciens libellés |
+| Données de test | contrôle indépendant |
 
-### 12.4 Ce qui n'est PAS vérifiable ici (à dire)
-JavaScript exécuté (ni node ni navigateur), scripts SQL contre un vrai SQL Server (jamais exécutés par l'assistant),
-requêtes sur de vraies données, connexion réelle, rendu visuel exact (alignements, couleurs), impression / Word
-(LibreOffice et pandoc absents). Annoncer ces limites **dans le rapport** et donner les contrôles manuels.
+### 10.4 Écrire de bons tests de règle
+Un cas **par branche de la règle** (passant, refusé, limite) ; le message attendu est vérifié ; un cas de **non-régression**
+pour chaque bug corrigé ; les faux objets reproduisent les **sémantiques de la base** (casse, unicité) ; nommer le test
+par la règle (« two clients → refused »).
 
-### 12.5 Liste de test manuel (à donner après une modification d'interface)
-Redémarrer l'application (l'IDE ne copie pas toujours les ressources dans `target/classes`) puis :
-1. Se connecter (compte actif, inactif, mauvais mot de passe).
-2. Dashboard : période par défaut, raccourcis, clic sur une barre / une part / une ligne, View table ↔ View chart,
-   info-bulles `ⓘ`, bouton Power BI.
-3. Liste des paiements : filtres (dont les deux pastilles), chips, pagination avec filtres conservés, tri par colonne,
-   clic sur une ligne, survol de la ligne entière, mode Link payments (sélection entre pages), aperçu, confirmation.
-4. Vue d'un paiement : tuiles, GP links et total, ajout d'une GP par la barre de recherche (taper, flèches, Entrée,
-   clic ; texte sans choix), popup New GP invoice, validation (admin), Edit d'un lien, Delete, notes, historique.
-5. Popups de confirmation : texte, bouton rouge pour Delete, Annuler par défaut, Échap.
-6. Import : choix de fichier, Preview, les deux boutons Import, fichier invalide, ligne sans description.
-7. Formulaires : champs requis / facultatifs, refus (message sous le champ), saisie conservée.
-8. Audit (admin) : filtres, ligne dépliable, plusieurs ouvertes.
-9. Users (admin) : création, rôle, statut, Activate / Deactivate, impossibilité sur soi-même.
-10. Écrans étroits (< 576 px).
+### 10.5 Ce qui n'est pas vérifiable (à dire)
+JavaScript exécuté, scripts contre une vraie base, requêtes sur de vraies données, connexion réelle, rendu visuel exact
+(alignements, couleurs), impression / Word. Le **dire dans le rapport** et donner les contrôles manuels.
 
-### 12.6 Reconstruire le harnais si le scratchpad a disparu
-Copie du projet dans un dossier temporaire + `mvn -q -o compile` ; classpath : `mvn dependency:build-classpath` est
-**indisponible hors ligne**, construire `full-cp.txt` à la main depuis `~/.m2` ; `$JAVA_HOME/bin/java` (JDK 21) car le
-`java` du PATH est la version 8 ; Python 3 est disponible, pas node.
+### 10.6 Liste de test manuel (modèle)
+1) connexion (cas OK, compte inactif, mauvais mot de passe) ; 2) tableau de bord (période, clic sur marque, bascule
+table / graphique, info-bulles) ; 3) liste (filtres, chips, pagination avec filtres conservés, tri, clic ligne, survol,
+modes spéciaux) ; 4) détail (actions, popups, validations, historique) ; 5) popups de confirmation (texte, bouton rouge,
+Annuler par défaut, Échap) ; 6) import (fichier, aperçu, boutons, erreurs) ; 7) formulaires (requis / facultatifs,
+refus sous le champ, saisie conservée) ; 8) pages réservées (autre rôle) ; 9) écrans étroits.
+
+### 10.7 Intégration continue **[À valider]**
+Compilation + tests + contrôle de style à chaque pull request.
 
 ---
 
-## 13. Documentation
+## 11. Documentation
 
-| Document | Quand le mettre à jour | Comment |
-|---|---|---|
-| `CONVENTIONS.md` | une règle d'écran, de message, d'exception ou de données change | édition directe, anglais, court |
-| `SCENARIO.md` | une règle métier, un écran ou un KPI change ; une migration est ajoutée | **petites retouches ciblées** (l'utilisateur reformate le fichier : ne pas le réécrire) ; français |
-| `DOCUMENTATION.docx` | tout comportement visible par un utilisateur change | régénéré par le générateur (13.1) |
-| `SKILL.md` | une convention, un piège ou une décision du projet change | retouches ciblées |
-| `docs/workflow-payment-matching.md` | **obsolète** : décrit l'ancien matching (montant reçu, `invoice_id`) | remplacé par `SCENARIO.md` (proposition P5) |
+### 11.1 Le jeu de documents
+| Document | Langue | Lecteur | Contenu |
+|---|---|---|---|
+| `README` | langue du projet | développeur | installation (ordre des scripts), lancement, structure, liens |
+| Conventions du projet (`CONVENTION.md`) | langue de l'équipe | assistant et équipe | règles propres au projet, vocabulaire, pièges, registre des remarques |
+| Scénario métier (`SCENARIO.md`) | langue de l'utilisateur | utilisateur et assistant | logique métier actuelle, ce qui n'est pas encore appliqué, questions du prochain sprint |
+| Guide utilisateur (`DOCUMENTATION.docx`) | langue des utilisateurs finaux | utilisateurs | utilisation **par utilisateur puis par fonctionnalité**, chaque scénario, captures |
+| Ce SKILL | langue de l'utilisateur | assistant | pratiques générales |
 
-### 13.1 Générer `DOCUMENTATION.docx`
-Le document part du **modèle Word de l'équipe** (styles, en-tête, pied de page, numéros de page, sommaire). Le fichier
-`template.docx` a été **supprimé du dépôt** : utiliser `DOCUMENTATION.docx` lui-même comme modèle (mêmes styles) ou
-demander le modèle. Le contenu est une liste de blocs (`h1`, `h2`, `h3`, `p`, `bullets`, `steps`, `table`, `shot`,
-`note`, `important`, `tip`) dans un fichier Python, assemblé en XML par un second script (styles du modèle,
-`BrandedDefaultTable`, `Heading1-3`, `ListParagraph`, numérotations redémarrées par liste, champ de sommaire, cadres de
-capture en pointillés).
-- Règles de contenu : **anglais** ; plan : introduction (termes, statuts, messages, limite des devises), démarrage,
-  guide **par utilisateur** puis **par fonctionnalité**, référence des messages, annexe des limites ; chaque
-  scénario a un tableau **situation → message → que faire** ; **un emplacement de capture** par écran important (numéroté,
-  légendé « Figure n – … ») ; libellés de boutons **exactement** ceux de l'écran (vérifiés avec les templates).
-- Après génération : **valider le XSD** (script `validate.py` du skill `docx` avec le modèle en `--original`), copier à la
-  racine.
-- À l'ouverture, Word propose de mettre à jour les champs : répondre **Oui** (sommaire). Ne pas piloter Word par COM
-  (déjà bloqué sur une question et laissé un processus caché).
-- Le rendu visuel n'est pas vérifiable ici : le dire.
+### 11.2 Règles **[Pratique]**
+- Les documents sont mis à jour **dans le même changement** que le code.
+- **Petites retouches ciblées** quand l'utilisateur reformate un document ; ne pas le réécrire.
+- Un document **obsolète** est supprimé ou remplacé par un renvoi (ne jamais laisser deux vérités).
+- Dates **absolues** dans les documents.
+- Un **tableau des renversements** et un **index des décisions** dans le fichier de conventions.
 
-### 13.2 `fictif.sql`
-Généré par un script Python à graine fixe (mêmes données à chaque génération). Toute règle qui change (nouvelle colonne
-`NOT NULL`, nouveau statut) **impose de régénérer** et de rejouer le contrôle indépendant. Il contient un bloc
-**REPAIR** (descriptions manquantes d'anciennes versions) et un bloc **CLEANUP** commentés.
+### 11.3 Guide utilisateur
+- Plan : introduction (termes, statuts, messages, limites connues), démarrage, guide **par utilisateur**, **par
+  fonctionnalité**, référence des messages, annexe des limites.
+- Chaque scénario : **étapes numérotées** et tableau **situation → message affiché → que faire**.
+- Un **emplacement de capture** par écran important : cadre numéroté, légendé (« Figure n – … »), remplaçable.
+- Les **libellés de boutons sont exactement ceux de l'écran** (extraits des gabarits et comparés).
+- Mentionner les limites connues (ex. « les devises ne sont pas encore converties »).
 
-### 13.3 Mémoire
-Les mémoires de l'assistant (`invoice-conventions`, `invoice-user-preferences`) résument ce fichier ; le garder cohérent.
+### 11.4 Générer un `.docx` depuis un modèle
+Partir du **modèle Word de l'équipe** (styles, en-tête, pied, sommaire). Le contenu est une liste de blocs (titres,
+paragraphes, listes, tableaux, captures, encadrés) assemblée en XML par un script. Après génération : **valider** le
+document (XSD), vérifier les styles de tableau et de légende, laisser Word **mettre à jour les champs** à l'ouverture.
+Ne pas piloter Word par automatisation (blocage sur une question, processus caché). Le rendu visuel n'est pas vérifiable
+sans Word / LibreOffice : le dire.
 
----
-
-## 14. Git et collaboration **[Règle]**
-- **Ne pas commiter ni pousser** sauf demande explicite. Ne pas indexer (`git add`). Aucune opération destructrice.
-- Vérifier `git status` / `git log` avant d'éditer : l'utilisateur commite souvent entre deux messages. Une fusion qu'il
-  fait peut apporter des fichiers d'un collègue (ex. l'audit) : **ne pas les casser**, réappliquer notre travail autour.
-- Fusion d'une autre branche (ex. `features/import`) : **tout prendre, garder notre nommage**.
-- Quand un commit est demandé : messages en **anglais**, une ligne d'objet à l'impératif (« Add period analytics and
-  payment filters ») + un paragraphe ; terminer par la ligne d'attribution donnée par le contexte ; en pull request,
-  la ligne « Generated with Claude Code ».
-- Ne jamais défaire ce que l'utilisateur a fait (suppression de `template.docx`, reformatage de `SCENARIO.md`).
-- Des fichiers sensibles (secrets, relevés bancaires réels) ne se commitent pas : voir P8.
+### 11.5 Mémoire de l'assistant
+Mémoriser les **faits non évidents** (préférences, décisions, emplacements) et non ce que le dépôt contient déjà. Mettre
+à jour plutôt que dupliquer.
 
 ---
 
-## 15. Environnement et outillage
+## 12. Git et livraison
+
+- **[Règle]** Ne **pas** commiter ni pousser sans demande ; ne pas indexer ; aucune opération destructrice.
+- Avant d'éditer : `git status`, `git log`. Une fusion de l'utilisateur peut apporter le travail d'un collègue
+  (audit, import) : **ne pas le casser**, réappliquer notre travail autour ; en cas de fusion de branche, **tout prendre
+  en gardant notre nommage**.
+- Messages de commit : **anglais**, ligne d'objet à l'impératif (« Add period analytics and payment filters »),
+  paragraphe d'explication, ligne d'attribution du contexte ; pull request avec la ligne « Generated with Claude Code ».
+- Branches : une branche par fonctionnalité fusionnée par pull request dans la branche de développement.
+- `.gitignore` : cibles de build, dossiers d'envoi, configuration réelle (secrets) ; vérifier qu'aucun **fichier sensible**
+  (relevés réels, clés) n'est versionné.
+- Fins de ligne : respecter `.gitattributes` / `autocrlf` ; les fichiers du projet conservent leur convention.
+- Les fichiers binaires volumineux (rapports) sont signalés.
+
+---
+
+## 13. Environnement et outillage
 
 | Sujet | Règle / piège |
 |---|---|
-| Système | Windows 11, chemin OneDrive avec espaces et noms courts `TSIKY~1.RAK` ; outil Bash (Git Bash) **et** PowerShell ; le répertoire courant est réinitialisé entre les appels |
-| Java | JDK **21** via `$JAVA_HOME/bin/java` ; le `java` du PATH est la version 8 |
-| Maven | hors ligne (`-o`), **uniquement** dans la copie scratchpad ; pas de `mvn dependency:build-classpath` hors ligne |
-| Python | disponible (≥ 3.11) pour les scripts ; **node, pandoc, LibreOffice, pdftoppm absents** |
-| IDE | VS Code n'installe pas toujours les ressources dans `target/classes` : un template « introuvable » ou périmé vient souvent de là (cache Thymeleaf désactivé, lit `target/classes`) |
-| devtools | un redémarrage pendant une compilation peut laisser un bean introuvable : redémarrage propre |
-| Écriture de fichiers | heredoc Bash cassé par apostrophes / antislashs / `\u` → fichier de script écrit avec `Write` ; l'outil `Write` transforme les échappements `\uXXXX` en vrais caractères ; `sed -i` et `Edit` peuvent changer les fins de ligne |
-| Fins de ligne | tout est en **CRLF** (`file` pour contrôler) |
-| Suppression | `rm` peut être bloqué : **déplacer** vers le scratchpad ; ne jamais écrire les sorties du harnais dans `src/` (32 pages parasites déjà créées) |
-| Permissions | un refus (ex. arrêter un processus Word) : **ne pas contourner** ; décrire et laisser décider |
-| Fichiers verrouillés | un fichier ouvert dans Word (`template.docx`) refuse l'écriture / la lecture : travailler sur une copie |
-| Chemins dans les outils | chemins absolus ; entourer de guillemets ; utiliser `cygpath -w` pour Java / Python depuis Bash |
+| Système | Windows ; Git Bash **et** PowerShell ; le répertoire courant est réinitialisé entre les appels ; chemins avec **espaces** (OneDrive) : toujours entre guillemets ; noms courts `USER~1` ; `cygpath -w` pour passer un chemin à un programme Windows |
+| Java | utiliser `$JAVA_HOME/bin/java` ; le `java` du PATH peut être une vieille version |
+| Maven | hors ligne (`-o`), **dans la copie de travail** ; `dependency:build-classpath` indisponible hors ligne → construire le classpath à la main |
+| Interpréteurs | Python 3 disponible ; node, pandoc, LibreOffice, pdftoppm souvent **absents** → ne pas promettre ce qui exige ces outils |
+| IDE | peut ne pas copier les ressources vers le dossier de classes : un gabarit « introuvable » ou périmé vient souvent de là |
+| Rechargement automatique | un redémarrage pendant une compilation peut laisser un bean introuvable → redémarrage propre |
+| Écriture de fichiers | heredoc cassé par apostrophes / antislashs / `\u` → écrire le script dans un fichier ; `sed -i` et certains éditeurs changent les fins de ligne |
+| Suppression | peut être bloquée : **déplacer** vers le dossier de travail ; ne jamais écrire les sorties de test dans `src/` |
+| Permissions | un refus : ne pas contourner |
+| Fichiers verrouillés | un fichier ouvert dans Word refuse l'accès : travailler sur une copie |
+| Processus | ne jamais arrêter un processus de l'utilisateur ; si on en a lancé un par erreur, le signaler |
 
 ---
 
-## 16. Pièges rencontrés (catalogue)
+## 14. Sécurité (check-list)
 
-### 16.1 Thymeleaf
-- `th:replace` passe **avant** `th:if` : envelopper dans `th:block` pour conditionner un fragment.
-- `param` est un mot réservé : paramètre de fragment renommé (`pageParam`).
-- Mode restreint : `th:data-confirm` contenant « new … » est refusé → reformuler ou utiliser `th:attr`.
-- `th:attr` **supprime** un attribut dont la valeur est `""` → utiliser une valeur sentinelle (`'none'`).
-- `@{${expr}}` pour une URL calculée ; `th:field` fonctionne aussi sur `<input type="hidden">`.
-- Une expression qui plante dans un fragment appelé de nombreuses fois : **rendre toutes les pages** pour la voir.
-- Les fragments ne s'imbriquent pas avec `th:remove="tag"` sans `xmlns:th` correct.
-
-### 16.2 Spring / JPA
-- `ddl-auto=validate` : toute différence entité ↔ table échoue au démarrage → `SchemaCheck`.
-- Nom dérivé avec `_` dans le champ → `@Query` explicite.
-- `join fetch` interne sur une relation nullable masque des lignes → `left join fetch`.
-- Session ouverte pendant la vue (open-in-view) : l'entité chargée est **mutée en place** → snapshot d'audit **avant**.
-- Hibernate 7 : pas de `SchemaExport` ; `metadata.collectTableMappings()` pour comparer les tables.
-- `@Modifying` sans `flushAutomatically` laisse des écritures non vidées avant le `delete`.
-- Un `DataIntegrityViolationException` (suppression d'une ligne référencée) doit être **attrapé** et converti en message.
-- La limite de 20 MB déclenche une exception multipart → page 413 dédiée.
-
-### 16.3 Spring Security
-- `hasRole("ADMINISTRATOR")` ↔ autorité `ROLE_ADMINISTRATOR`.
-- `DisabledException` doit aboutir à `/login?unavailable` (message dédié) ; un seul gestionnaire de succès / échec.
-- `/images/**` doit être public, sinon la redirection post-connexion part vers l'image du logo.
-- `DefaultWebSecurityExpressionHandler` n'existe plus (Security 7) : le harnais utilise un gestionnaire dédié.
-- `sec:authorize` = affichage seulement.
-
-### 16.4 SQL Server
-Voir 5.4 : `ALTER COLUMN` bloqué par un index, séquence à `GRANT`, `GO` et variables, port 1434, index unique filtré pour
-les colonnes nullables, scripts qui listent puis `THROW`.
-
-### 16.5 Front
-- Un `<select multiple>` ne se désélectionne pas au clic simple : script « un clic bascule ».
-- `:has()` est utilisé pour l'état « coché » des pastilles et le débordement des cartes avec liste (navigateurs récents).
-- Une carte `overflow: hidden` rogne une liste déroulante absolue → la carte du formulaire qui contient une barre de
-  recherche passe en `overflow: visible`.
-- Les `<dialog>` natifs demandent `showModal()` / `close()` et gèrent Échap.
-- Chart.js : `maintainAspectRatio: false` + conteneur de hauteur fixe ; les étiquettes longues sont tronquées sur
-  l'axe (info-bulle complète).
-- Un `fetch` POST doit porter le jeton CSRF (le formulaire le contient).
-
-### 16.6 Processus
-- Écraser un fichier modifié par l'utilisateur (reformatage Markdown, fusion d'un collègue).
-- Annoncer « fait » sans exécuter la vérification.
-- Généraliser une remarque à moitié (la répéter deux fois à l'utilisateur).
-- Laisser la logique côté écran seulement.
-- Créer beaucoup de fichiers / de fragments quand l'utilisateur veut peu de fichiers.
-- Changer le comportement du matching pendant un sprint « tables seulement ».
-- Réutiliser un vieux texte de message au lieu du format « quoi : raison. que faire. ».
+- Autorisation à **deux niveaux** : route **et** service ; l'affichage conditionnel n'est qu'un confort.
+- Secrets hors dépôt ; **fichier d'exemple** de configuration ; aucune donnée réelle (clients, comptes, relevés) dans le
+  dépôt, les données de test ou la documentation.
+- **CSRF** actif ; actions qui modifient en POST ; les requêtes JS portent le jeton.
+- Mots de passe : hachage adapté (BCrypt), longueur bornée, saisis deux fois, jamais journalisés.
+- Compte inactif / identifiants invalides : messages choisis en connaissance du risque d'**énumération de comptes**
+  (message dédié accepté pour une application interne, à signaler).
+- **Ressources publiques** : tout ce que la page de connexion charge (logo, CSS, JS) doit être autorisé, sinon la
+  redirection après connexion part vers cette ressource.
+- Fichiers joints : nom aléatoire, chemin contenu, taille et types limités.
+- Pas d'**information technique** dans les messages utilisateur.
+- Bibliothèques externes : version exacte ; `integrity` / auto-hébergement / CSP à envisager.
+- Verrouillage ou limitation des tentatives de connexion à envisager.
+- Rôles : fonctions d'administration (gestion des utilisateurs, audit, validation) **réservées** côté route **et**
+  service ; on ne change **jamais son propre rôle ni son propre statut**.
 
 ---
 
-## 17. Décisions anciennes à ne pas perdre : le taux de change
+## 15. Pièges par technologie
 
-L'implémentation a été **construite puis abandonnée** par l'utilisateur (09/11, « sans retour »). Elle reviendra en
-sprint. Ce que l'utilisateur avait décidé (à **reconfirmer** avant de recoder ; les questions ouvertes sont dans
-`SCENARIO.md`, § 10) :
-- Table `exchange_rate` : **`date_start` seulement** (pas de colonne de période / fin), deux devises dont la **première
-  est la référence** (1 unité de la première = X de la seconde, taux d'**achat**).
-- Référence **USD seulement** : on ne configure que « à telle date, 1 USD vaut … de cette devise ».
-- `date_start` est un horodatage utilisé comme **intervalle** : un taux vaut jusqu'au suivant (13/08 : 16,3 ; 15/08 :
-  16,4 ; le 14/08 vaut 16,3 ; si on ajoute 14/08 = 16,0, la règle de l'heure de transaction s'applique).
-- Colonne `exchange_rate_id` sur le détail de paiement : **clé étrangère jamais modifiée, jamais supprimée** ; changer
-  un taux affiche un avertissement des conséquences ; **ajouter un taux ne change aucun lien GP existant**, il n'agit
-  que sur les prochains.
-- **Aucune mise à jour en cascade, aucun recalcul à l'ajout d'un taux** : on **prévient** l'utilisateur (« tels GP
-  invoices peuvent être mis à jour ») et c'est tout ; le recalcul est automatique au chargement.
-- À l'ajout d'une GP : le taux utilisé est **proposé**, avec un bouton pour en ajouter un (popup avec un curseur qui
-  ajuste le montant de la GP) ; si les deux devises sont identiques, **aucune suggestion** : tout est remis en dollar.
-- Menu Currencies : bouton d'action **View Exchange Rates** ; on ne supprime pas une devise qui a des taux ; **on ne
-  supprime JAMAIS USD**.
-- Affichage : dans « GP invoice links », montant en **USD** et taux + date dans **une seule colonne** (détails au
-  survol) ; Allocated / Unallocated en **USD dès le départ**.
-- Le **taux de change n'est pas le problème principal** : un contrôle métier d'abord (devise reçue USD / ZAR, GP de
-  devises variées ramenées au dollar si elles diffèrent de la devise reçue).
+### 15.1 Thymeleaf
+- `th:replace` passe **avant** `th:if` → envelopper dans `th:block`.
+- `param` est réservé → renommer le paramètre de fragment.
+- Mode restreint : `th:data-*` contenant certains mots est refusé → `th:attr`.
+- `th:attr` **supprime** un attribut à valeur vide → valeur sentinelle.
+- `@{${expr}}` pour une URL calculée ; `th:field` fonctionne sur un `<input type="hidden">`.
+- Toujours **rendre toutes les pages** : une erreur dans un fragment utilisé partout n'apparaît pas autrement.
+- `#numbers.formatDecimal(x, 1, 'COMMA', 2, 'POINT')` ; `#temporals.format(date, 'yyyy-MM-dd')`.
 
----
+### 15.2 Spring / JPA / Hibernate
+- Validation de schéma : toute différence échoue au démarrage.
+- `_` dans un nom dérivé = séparateur de chemin → `@Query`.
+- `join fetch` interne sur une relation nullable **masque des lignes** → `left join fetch`.
+- Session ouverte pendant la vue : l'entité est mutée en place → **snapshot avant**.
+- `@Modifying` sans vidage des écritures laisse un état incohérent → `flushAutomatically`.
+- Une violation d'intégrité (suppression d'une ligne référencée) doit être **attrapée** et convertie en message.
+- Limite d'envoi dépassée → exception dédiée → page d'erreur dédiée.
+- Hibernate 7 : `cast(x as LocalDate)` ; pas de `SchemaExport` (utiliser les mappings des métadonnées).
 
-## 18. Propositions **[À valider]**
+### 15.3 Spring Security
+- `hasRole("X")` correspond à l'autorité `ROLE_X`.
+- Un compte désactivé lève une exception dédiée → l'aiguiller vers un message dédié.
+- Un seul gestionnaire de succès / d'échec (le deuxième remplace le premier).
+- Ressources publiques de la page de connexion (voir chapitre 14).
 
-Chacune est une idée de l'assistant, **non décidée**. Priorité : A = important, B = utile, C = confort. Effort : S / M / L.
+### 15.4 SQL Server
+Voir 6.3 et 6.8.
 
-### 18.1 Ce que j'ai relevé dans le dépôt (écarts à corriger)
-| # | Constat | Proposition | Prio / effort |
-|---|---|---|---|
-| P1 | Le harnais de vérification et les générateurs (`fictif.sql`, `DOCUMENTATION.docx`) vivent dans un dossier **temporaire** de session | les versionner (`tools/verify`, `tools/generate`) ou les transformer en vrais tests | A / M |
-| P2 | Aucun test automatisé ; le seul test exige la base | tests JUnit des services (faux repositories ou base de test) pour le matching, la liaison, l'import, les contraintes | A / L |
-| P3 | `docs/workflow-payment-matching.md` décrit l'**ancien** matching (montant reçu, `invoice_id`) | le supprimer ou le remplacer par un renvoi vers `SCENARIO.md` | A / S |
-| P4 | `README.md` ne contient que « # invoice » | y mettre : installation (ordre `init` → `table` → `data` → `fictif`), lancement, structure, liens vers les 4 documents | A / S |
-| P5 | `application.properties` est ignoré (secrets) : aucun modèle ; `spring.thymeleaf.cache=false` ; pas de profils | ajouter `application-example.properties` (sans secret) + profils `dev` / `prod` (cache activé, cookie `secure`, dossier d'envoi absolu) | A / S |
-| P6 | Deux **relevés Excel** (`Customer Receipts 2026 (1).xlsx`, `HSBC Customer Receipts 2026.xlsx`) sont **versionnés** à la racine | vérifier qu'ils ne contiennent pas de données réelles (clients, comptes, montants) ; sinon les retirer de l'historique ou les remplacer par des exemples fictifs | A / S |
-| P7 | Le format de montant est implémenté **4 fois** (Thymeleaf ×28, `String.format` ×2, JS ×6) | un utilitaire Java et un objet d'expression Thymeleaf uniques ; en JS une fonction unique | B / M |
-| P8 | Les statuts sont des **chaînes** dans les services (`"NOT MATCHED"`) | enums `PaymentStatusCode`, `GpInvoiceStatusCode` (valeur = code de base), couleur CSS générée / vérifiée | B / M |
-| P9 | `UserFormDto` utilise Bean Validation, les autres formulaires non | une seule approche : contrôles dans les services (garder `@Valid` seulement si on l'étend partout) | B / S |
-| P10 | `PaymentController` (434 lignes) mélange liste, vue, enregistrement, import, pièces jointes | extraire `PaymentImportController` et `PaymentAttachmentController` | B / M |
-| P11 | Nommage des index uniques : `UQ_client_account_number` vs `UX_payment_details_gp_invoice_id` | renommer par une migration `022` (à lancer par l'utilisateur) ou documenter l'écart | C / S |
-| P12 | `date_payment` est `DATETIME2` alors que l'heure n'est plus affichée (hack « garde l'heure si le jour ne change pas ») | passer la colonne en `DATE` (migration + entité + `LocalDate`) | B / M |
-| P13 | Messages dispersés (≈ 70 littéraux) | catalogue `messages.properties` + `MessageSource` ; test qui vérifie le format « quoi : raison. que faire. » | B / L |
-| P14 | Coverage d'audit inégal : certains refus sont audités en `FAILURE`, d'autres non | inventaire des actions qui modifient des données + règle « succès **et** refus » + test | B / M |
-| P15 | Fichiers joints supprimés de la base mais **laissés sur le disque** | tâche de nettoyage des orphelins ou archivage ; limiter les types de fichiers acceptés | B / M |
-| P16 | Filtre par statut = sous-requêtes corrélées sur l'historique (`LATEST`) | si les volumes montent (> 100 000 paiements) : colonne dénormalisée `current_status_id` tenue par `recordHistory` | C / L |
-| P17 | Pas de verrouillage optimiste | `@Version` sur `Payment` et `GpInvoice` pour les modifications concurrentes | B / M |
-| P18 | Bibliothèques par **CDN sans `integrity`**, pas de CSP, pas de limitation des tentatives de connexion | auto-héberger Bootstrap / Chart.js / icônes, ajouter SRI ou CSP, verrouillage temporaire des comptes | B / M |
-| P19 | Aucun contrôle de style automatique | script `check` (CRLF, ≤ 120 colonnes, pas de `<style>`, pas de couleur en dur dans les templates, pas de `alert(`, CSS inutilisé, gabarit des messages) | B / S |
-| P20 | Pas d'intégration continue | GitHub Actions : compilation, tests, `check` | C / M |
-| P21 | Le JS n'est jamais exécuté dans les vérifications | tests de navigateur (Playwright) pour tri, barre de recherche, popups, mode liaison | B / L |
-| P22 | Les migrations sont numérotées à la main (collision déjà arrivée) | Flyway ou Liquibase, ou au moins une table `schema_version` et un script d'application | C / M |
-| P23 | Journalisation non cadrée | convention SLF4J (niveaux, jamais de données sensibles), identifiant de corrélation pour relier une page 500 à son journal | C / S |
-| P24 | Tri par colonne limité à la page | si besoin, tri **serveur** avec liste blanche de colonnes (`sort`, `dir`) | C / M |
-
-### 18.2 Conventions que je propose d'ajouter (au-delà de ce qui existe)
-1. **Définition de terminé** (chapitre 19.3) obligatoire pour chaque tâche.
-2. **Fiche « rappel de règle »** : avant de coder une règle risquée, écrire en 5 lignes la règle reformulée, ses cas
-   limites et les écrans / tables touchés, et la faire valider.
-3. **Table des vocabulaires** versionnée (10.3) et **script d'inventaire des libellés** (boutons, titres, liens) pour
-   détecter les divergences automatiquement.
-4. **Pas de nouvelle dépendance** (Maven, npm, CDN) sans accord.
-5. **Revue de régression** après tout sprint : rejouer le harnais complet, lister les écarts.
-6. **Index des décisions** (tableau 2.2) tenu à jour à chaque renversement.
-7. **Règle de nommage des scripts SQL** : une migration = un sujet ; le `THROW` suit le numéro.
-8. **Règle de test des données** : `fictif.sql` régénéré et vérifié à chaque nouvelle contrainte.
-9. **Règle d'accessibilité** : tout composant interactif nouveau a un nom accessible, un état et une interaction clavier.
-10. **Règle de performance** : une page de liste ne charge jamais toute la table ; toute nouvelle requête de filtre est
-    accompagnée de l'index nécessaire.
-11. **Règle d'internationalisation différée** : tout texte neuf est en anglais dans un seul endroit de la couche
-    concernée (pas de texte construit par concaténation lointaine) pour faciliter un futur catalogue.
-12. **Règle des exemples de données** : jamais de données réelles (clients, comptes, montants) dans le dépôt, la
-    documentation ou les captures.
+### 15.5 Front
+- Une `<select multiple>` ne se désélectionne pas au clic simple → script de bascule.
+- Une carte en `overflow: hidden` rogne une liste absolue → carte en `overflow: visible` quand elle contient une liste
+  déroulante, avec coins arrondis du pied conservés.
+- `<dialog>` : `showModal()` / `close()` ; Échap géré nativement.
+- Graphiques : conteneur de hauteur fixe + `maintainAspectRatio: false` ; étiquettes longues tronquées, info-bulle complète ;
+  locale fixée pour les séparateurs.
 
 ---
 
-## 19. Annexes
+## 16. Anti-patterns à éviter
 
-### 19.1 Modèle de question à l'utilisateur
-Question complète et autonome (il peut ne voir que la boîte de dialogue) ; 2 à 4 options distinctes ; la
-**recommandée en premier** avec « (Recommandé) » ; chaque option dit ce qu'elle change ; pas d'option « Autre » (elle
-existe déjà). Exemple de sujet : « Comment afficher Allocated / Unallocated avec 5 devises non converties ? ».
+1. Règle **uniquement à l'écran**.
+2. Valeur **dérivée saisie** ou jamais recalculée.
+3. **Erreur technique** visible, ou page 500 pour un cas prévisible.
+4. Message **sans raison** ou différent d'un écran à l'autre pour la même situation.
+5. **`alert()` / `confirm()`** du navigateur.
+6. **Couleur seule** pour porter une information.
+7. **Style ou couleur dans un template** ; CSS dispersé.
+8. **Recherche JS sur Entrée** pour une liste paginée.
+9. **Charger toute la table**, N+1, calcul de tableau de bord en mémoire.
+10. **Cascade silencieuse** ou modification d'une clé étrangère historique.
+11. Script de base **non idempotent** ou qui **invente des valeurs**.
+12. Toucher à la **base de l'utilisateur** ; exécuter un build dans son dossier vivant.
+13. **Annoncer « fait »** sans vérification ; masquer ce qui n'a pas été vérifié.
+14. **Écraser** un fichier édité par l'utilisateur ; commiter sans demande.
+15. **Répéter une remarque** que l'utilisateur a déjà faite.
+16. **Sur-généraliser** : beaucoup de fichiers, de fragments, d'abstractions.
+17. Sentinelles (`0`, `""`) à la place de `NULL`.
+18. **Variantes de vocabulaire** (« Show », « View », « Open » pour la même chose).
+19. Données de test **réelles** ou non reproductibles.
+20. Document **obsolète** laissé à côté du nouveau.
+21. Contourner une permission refusée.
+22. Simuler un résultat que l'on n'a pas pu obtenir.
 
-### 19.2 Modèle de rapport de fin
+---
+
+## 17. Modèles et annexes
+
+### 17.1 Modèle de question
+Question **autonome** ; 2 à 4 options distinctes ; la **recommandée en premier** avec « (Recommandé) » ; chaque option
+dit ce qu'elle change. Exemple de sujet : « Comment afficher un total qui mélange des devises non converties ? ».
+
+### 17.2 Modèle de rapport de fin
 ```
 <Une ligne : ce qui est livré, et « rien n'est commité ».>
 
 **<Thème 1>**
 - <changement>, <où> (lien relatif)
-**<Thème 2>**
-- …
 
-**Vérifications** : <compilation, N repositories, N pages rendues, N tests de règle, résultats chiffrés>.
+**Vérifications** : <compilation, requêtes validées, pages rendues, tests de règle : chiffres>.
 **Non vérifié** : <JavaScript dans un navigateur, SQL réel, …>.
-**À faire de ton côté** : <migrations dans l'ordre, redémarrer l'application, tester …>.
+**À faire de ton côté** : <scripts dans l'ordre, redémarrer, tester …>.
+**Constats** : <écarts relevés hors périmètre>.
 **Décision pour toi** : <seulement s'il y en a une>.
 ```
-Livrable destiné à d'autres personnes (document, message à envoyer) : la première ligne du message de remise nomme
-l'audience (« Écrit pour : … »), elle n'est **pas** dans le fichier.
+Livrable destiné à d'autres lecteurs : première ligne du message de remise « Écrit pour : … » (pas dans le fichier).
 
-### 19.3 Définition de « terminé »
+### 17.3 Fiche de règle (avant de coder une règle risquée)
+Règle reformulée en 3 à 5 lignes · cas limites · écrans touchés · tables et contraintes touchées · messages prévus ·
+tests prévus · questions restantes. À faire valider.
+
+### 17.4 Définition de « terminé »
 - [ ] Le comportement demandé est implémenté, **rien d'autre**.
-- [ ] Contraintes propagées (5.6) ; règle recontrôlée côté service ; messages au format ; audit écrit.
-- [ ] Aucun code mort (11.1) ; lignes ≤ 120 ; CRLF ; imports triés.
-- [ ] Compilation de la copie OK ; `RepoCheck` OK ; `RenderAll` OK ; tests de règle concernés OK ; CSS inutilisé OK.
-- [ ] `table.sql` + migration (+ `data.sql` / `fictif.sql` si besoin) cohérents.
-- [ ] `SCENARIO.md`, `DOCUMENTATION.docx` (validé), `CONVENTIONS.md` et ce fichier à jour.
-- [ ] Rapport honnête : limites de vérification, actions de l'utilisateur, décisions prises.
+- [ ] Contraintes propagées (6.6) ; règle recontrôlée côté service ; messages au format ; audit écrit.
+- [ ] Aucun code mort ; largeur de ligne ; fins de ligne ; imports triés.
+- [ ] Compilation de la copie OK ; requêtes validées ; pages rendues ; tests de règle OK ; CSS inutilisé OK.
+- [ ] Schéma complet + migration (+ référentiels / données de test) cohérents.
+- [ ] Documents à jour (scénario, guide utilisateur validé, conventions).
+- [ ] Registre des remarques relu et appliqué.
+- [ ] Rapport honnête (limites, actions de l'utilisateur, décisions, constats).
 - [ ] **Rien n'est commité.**
 
-### 19.4 Glossaire
-**Allocated** : total des GP liées aux paiements (ayant un invoice amount). **Unallocated** : invoice amounts moins
-Allocated. **Porteur** : paiement le plus ancien d'un groupe, qui porte tous les liens GP. **Groupe / paiements liés** :
-paiements partageant un `id_link`. **Matching** : comparaison GP / invoice amount. **Mère** : ligne qui représente un
-groupe dans la liste. **GP** : système interne de facturation. **WHT** : retenue à la source. **Harnais** : ensemble des
-outils de vérification du scratchpad. **Scratchpad** : dossier temporaire de session pour les fichiers de travail.
-**Flash** : message de page transmis après une redirection. **Combobox** : barre de recherche à suggestions.
+### 17.5 Modèle de fichier de conventions d'un projet
+```
+# <Projet> – Conventions du projet
+0. Règles d'or propres au projet
+1. Le projet en une page (objet, pile, dossiers, modules/URLs, scripts, branches)
+2. Chronologie et tableau des renversements
+3. Méthode avec l'utilisateur (spécificités) + registre des remarques récurrentes
+4. Protocole de changement (écarts à ce SKILL)
+5. Base de données (nommage, contraintes, migrations, données)
+6. Code (couches, requêtes, services, contrôleurs, exceptions, audit, sécurité, import)
+7. Règles métier (résumé, renvoi au scénario)
+8. Messages, erreurs, confirmations
+9. UI / UX (design system, gabarits, listes, formulaires, dashboard)
+10. Nommage et vocabulaire (glossaire des libellés, statuts)
+11. Qualité de code
+12. Vérification et tests (harnais, matrice, test manuel)
+13. Documentation
+14. Git
+15. Environnement
+16. Pièges rencontrés
+17. Décisions anciennes à ne pas perdre
+18. Propositions à valider
+```
+
+### 17.6 Checklist de démarrage d'un projet neuf
+Fichier de conventions créé · README (installation, lancement) · `.gitignore` (secrets, cibles, envois) · fichier de
+configuration d'exemple · schéma, référentiels, données de test, remise à zéro · compte applicatif à droits minimaux ·
+gestion centralisée des messages et des exceptions · CSS et JS uniques · gabarits liste / formulaire / détail · harnais
+de vérification versionné · jeu de documents · fins de ligne fixées.
+
+### 17.7 Squelette d'un script de remplacements exacts (Python)
+```python
+import sys
+
+def edit(path, pairs):
+    s = open(path, encoding='utf-8', newline='').read()
+    crlf = '\r\n' in s
+    s = s.replace('\r\n', '\n')
+    for old, new in pairs:
+        if s.count(old) != 1:                       # exactement une occurrence, sinon échec explicite
+            raise SystemExit(f'{path}: {s.count(old)} x {old[:80]!r}')
+        s = s.replace(old, new)
+    open(path, 'w', encoding='utf-8', newline='').write(s.replace('\n', '\r\n') if crlf else s)
+```
+
+### 17.8 Squelette d'une migration SQL idempotente
+```sql
+-- =====================================================================
+-- NNN - <ce qui change et pourquoi>
+--   Prérequis : …
+-- Safe to run more than once.
+-- =====================================================================
+USE [db_name];
+GO
+SET NOCOUNT ON;
+GO
+IF EXISTS (SELECT 1 FROM dbo.t WHERE col IS NULL OR LTRIM(RTRIM(col)) = N'')
+BEGIN
+    SELECT id_t, date_add FROM dbo.t WHERE col IS NULL OR LTRIM(RTRIM(col)) = N'';
+    THROW 50NNN, N'Rows without a value (listed above): fix them, then run this script again.', 1;
+END
+ELSE IF EXISTS (SELECT 1 FROM sys.columns
+                WHERE object_id = OBJECT_ID(N'dbo.t') AND name = N'col' AND is_nullable = 1)
+    ALTER TABLE dbo.t ALTER COLUMN col NVARCHAR(500) NOT NULL;
+GO
+```
+
+### 17.9 Squelette d'une fonctionnalité JavaScript
+```js
+/*
+ * <Fonctionnalité> ([data-feature]) : ce qu'elle fait, ses cas limites, ce qu'elle expose.
+ */
+(function () {
+    document.querySelectorAll("[data-feature]").forEach(function (root) {
+        // état local, fonctions, écouteurs ; erreurs réseau → phrase complète ; accès au stockage dans try/catch
+    });
+})();
+```
+
+### 17.10 Formats de message
+| Sorte | Format | Exemple |
+|---|---|---|
+| Refus | `Sujet cannot be done: raison. Que faire.` | `Client Acme cannot be deleted: it is used by payments. Delete these payments or give them another client first.` |
+| Échec | `Sujet could not be done: raison. Que faire.` | `The upload could not be saved: the server did not answer. Reload the page and try again.` |
+| Règle de champ | `Field is required.` / `Field must …` / `Field cannot exceed N characters.` | `Amount must have at most 16 digits and 2 decimals.` |
+| Référence disparue | `Field not found: choose a … in the list.` | `Client not found: choose a client in the list.` |
+| Introuvable | `Sujet not found: it does not exist or has been deleted.` | |
+| Succès | `<Subject> <identifier> <past participle>.` | `Invoice S005 validated.` |
+| Bandeau | `État : raison. Que faire.` | `Matching blocked: this payment has no amount yet…` |
+| Confirmation | `Verbe sujet identifiant ? Conséquence.` | `Delete payment P-1001? Its history and attachments are deleted too.` |
+| Import | `The file cannot be imported: <position> has <problème>. Fix the file and import it again.` | `…CSV row 5 has an invalid amount (abc)…` |
+
+### 17.11 Glossaire
+**Harnais** : outils de vérification hors environnement complet. **Scratchpad / dossier de travail** : dossier temporaire
+de session. **Flash** : message de page transmis après redirection. **Chip** : filtre actif retirable. **Pastille à
+bascule** : filtre à deux états. **Combobox** : barre de recherche à suggestions. **Porteur** : enregistrement qui porte
+les liens d'un groupe. **Dérivé** : valeur calculée, jamais saisie. **Idempotent** : peut être rejoué sans effet
+supplémentaire. **Cascade de contrainte** : propagation d'une contrainte de la base jusqu'à l'affichage et aux documents.
+
+---
+
+## 18. Propositions pour faire évoluer ce SKILL **[À valider]**
+
+1. **Découper** en un `SKILL.md` court (règles d'or, collaboration, protocole) + des fichiers de référence chargés à la
+   demande (base de données, front, vérification, documentation, pièges) pour réduire le contexte consommé.
+2. **Un SKILL par pile** (Java/Spring, SQL Server, Thymeleaf/HTML/CSS/JS, génération de documents) qui renvoie à celui-ci.
+3. **Registre global des remarques** de l'utilisateur, au-delà de chaque projet (ce qu'il répète d'un projet à l'autre).
+4. **Modèles de scripts** versionnés (édition à remplacements exacts, harnais de rendu, validation de requêtes sans base,
+   détection de code mort, génération de données de test, génération de `.docx`).
+5. **Décisions d'architecture** courtes (une page, date, contexte, décision, conséquences) pour chaque règle structurante.
+6. **Liste de contrôle de sécurité** exécutée avant chaque livraison de fonctionnalité exposée.
+7. **Tests de navigateur** automatisés (parcours critiques) pour compenser l'impossibilité d'exécuter le JavaScript.
+8. **Catalogue de messages** centralisé et testé (format « quoi : raison. que faire. »).
+9. **Mesure** : après chaque sprint, noter les remarques que l'utilisateur a dû répéter, pour améliorer ce SKILL.

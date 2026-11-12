@@ -158,10 +158,18 @@ Le statut se calcule dans cet ordre ; la première règle vraie gagne :
   - 3 graphiques avec leur vue table : Matching status (camembert), Top clients, Payments per day/week/month ;
   - un clic sur une barre, une part ou une ligne ouvre la liste des paiements déjà filtrée ;
   - bouton « Open the Power BI report » (`/powerbi/Report.pbix`).
-- **Liste des paiements** : filtres Clients, Countries, Status, Currency received, dates. Deux pastilles à bascule
-  se placent à côté des listes clients et pays : **Without client** sous Status et **Without invoice amount** sous
-  Currency received ; les boutons (Filter, Reset, Link payments) sont juste en dessous, à côté des dates. Un groupe
-  lié apparaît si l'un de ses paiements correspond.
+  - bouton « Export report » : télécharge un Excel des paiements de la période (`/dashboard/report`), colonnes
+    Description, Date, Client, Country, Invoice amount, Currency, Gp Id, Gp amount, Currency, STATUS :
+    - un paiement seul = une ligne ; s'il a plusieurs GP, elles se suivent sur les lignes d'en dessous (les autres
+      cellules restent vides) ;
+    - des paiements liés = un bloc : une ligne colorée « The next N are linked » (client, total des invoice amounts,
+      statut du groupe), puis une ligne par paiement avec, à côté, les GP du groupe, puis une ligne vide ;
+    - un groupe dont un paiement est dans la période est repris en entier ; le plus récent en premier, comme la liste.
+- **Liste des paiements** : filtres Clients, Countries, Status, Currency received, dates. Trois pastilles à bascule
+  se placent sur une même ligne, à côté des listes clients et pays, sous Status et Currency received : **Without
+  client**, **Without invoice amount** et **Linked payments** (les paiements liés entre eux) ; les boutons (Filter,
+  Reset, Link payments) sont juste en dessous, à côté des dates. Un groupe lié apparaît si l'un de ses paiements
+  correspond.
 - **Lien GP** (Link a GP invoice, Edit d'un lien) : ce n'est pas un filtre mais le choix d'**une** GP, donc une barre
   de recherche avec suggestions (`data-combobox`) : on tape un GP ID ou un montant, la liste de suggestions se
   filtre, un clic (ou flèches + Entrée) met la GP choisie **dans la barre elle-même**. Retaper oublie le choix ; du

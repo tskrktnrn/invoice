@@ -1,7 +1,7 @@
 /*
  * Shared behaviour, loaded by fragments/header.html.
  *
- * Confirmation (CONVENTIONS.md, "Messages"): a form with data-confirm asks first, in the confirmation dialog of the
+ * Confirmation (CONVENTION.md, chapter 8): a form with data-confirm asks first, in the confirmation dialog of the
  * application (never window.confirm or window.alert). data-confirm = the question and its consequence. The dialog
  * takes the words and the icon of the button that was clicked (its title and its confirm button); a delete button
  * (.btn-delete) gives a red confirm button, and Cancel has the focus.

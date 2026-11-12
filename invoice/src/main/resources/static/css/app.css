@@ -212,7 +212,7 @@ a:hover {
 }
 
 /*
- * Messages (CONVENTIONS.md, "Messages"): one look per kind, in the colours of the status scale. The colour is on
+ * Messages (CONVENTION.md, chapter 8): one look per kind, in the colours of the status scale. The colour is on
  * the border, a light tint and the icon (added here, never in the template); the text stays in ink, so a message
  * never relies on colour alone. success = done, info = to know, warning = needs attention, danger = refused or failed.
  */
@@ -605,6 +605,21 @@ a:hover {
 /* A cell over two columns (the buttons under the last two filters of the row above). */
 .filter-wide {
     grid-column: span 2;
+}
+
+/* Two fields side by side over two columns (Status | Currency received), the line of toggles under both. */
+.filter-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    align-items: start;
+}
+
+.filter-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    grid-column: 1 / -1;
 }
 
 /* Toggle chip (a filter on or off, under a field): a hidden check box in a chip as high as a field; tinted with a

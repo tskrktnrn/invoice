@@ -40,6 +40,12 @@ public interface PaymentHistoryRepository extends JpaRepository<PaymentHistory, 
     @Query("select h from PaymentHistory h where h.payment.idPayment in :idPayments and " + LATEST)
     List<PaymentHistory> findLatestByPaymentIds(@Param("idPayments") Collection<Integer> idPayments);
 
+    /** Latest entry of each payment of the Excel report, with its status. */
+    @EntityGraph(attributePaths = "paymentStatus")
+    @Query("select h from PaymentHistory h join h.payment s where " + PaymentRepository.GROUP_IN_PERIOD
+            + " and " + LATEST)
+    List<PaymentHistory> findLatestForReport(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
     /** Payments dated in [from, to) per current status (a payment without history has no row: NOT MATCHED). */
     @Query("select h.paymentStatus.code as code, count(h) as payments from PaymentHistory h"
             + " where h.payment.datePayment >= :from and h.payment.datePayment < :to and " + LATEST
