@@ -34,7 +34,7 @@ public interface PaymentDetailsRepository extends JpaRepository<PaymentDetails, 
     BigDecimal sumAllocated(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     /** GP invoice links of the payments of the Excel report, in the order they were made. */
-    @Query("select d from PaymentDetails d join fetch d.gpInvoice g join fetch g.currency join d.payment s where "
+    @Query("select d from PaymentDetails d join fetch d.gpInvoice g join fetch g.currency join fetch g.status join d.payment s where "
             + PaymentRepository.GROUP_IN_PERIOD + " order by d.idPaymentDetails")
     List<PaymentDetails> findForReport(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 

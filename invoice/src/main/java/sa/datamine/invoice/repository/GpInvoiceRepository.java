@@ -36,6 +36,12 @@ public interface GpInvoiceRepository extends JpaRepository<GpInvoice, Integer> {
             @Param("used") Boolean used,
             Pageable pageable);
 
+    /** Every GP invoice not linked to any payment, whatever its date, newest first: the Excel report. */
+    @EntityGraph(attributePaths = {"currency", "status"})
+    @Query("select g from GpInvoice g where not exists (select d from PaymentDetails d where d.gpInvoice = g)"
+            + " order by g.dateAdd desc, g.idGpInvoice desc")
+    List<GpInvoice> findNotLinked();
+
     @EntityGraph(attributePaths = {"currency", "status"})
     Optional<GpInvoice> findWithReferencesByIdGpInvoice(Integer idGpInvoice);
 

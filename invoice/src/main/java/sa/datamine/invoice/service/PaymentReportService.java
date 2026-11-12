@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -28,26 +29,46 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.PaymentGroupDto;
 import sa.datamine.invoice.entity.Client;
+import sa.datamine.invoice.entity.GpInvoice;
 import sa.datamine.invoice.entity.Payment;
 import sa.datamine.invoice.entity.PaymentDetails;
 import sa.datamine.invoice.exception.BusinessException;
+import sa.datamine.invoice.repository.GpInvoiceRepository;
 import sa.datamine.invoice.repository.PaymentDetailsRepository;
 import sa.datamine.invoice.repository.PaymentHistoryRepository;
 import sa.datamine.invoice.repository.PaymentRepository;
 
 /**
- * The Excel report of the payments dated in a period. A payment alone is one line, its GP invoices go on the lines
- * below (its own cells stay empty there). Payments linked together are a block: a colored line for the group (client,
- * invoice total, status), then one line per payment, the GP invoices of the group beside them, and an empty line.
+ * The Excel report of the payments dated in a period, in three sheets.
+ * <ul>
+ * <li>Payments: a payment alone is one line, its GP invoices go on the lines below (its own cells stay empty there).
+ * Payments linked together are a block: a colored line for the group (client, invoice total, status, comment), then
+ * one line per payment, the GP invoices of the group beside them, and an empty line.</li>
+ * <li>No invoice amount: the payments of the period that have none, with the amount received.</li>
+ * <li>GP not linked: every GP invoice that is not linked to any payment, since the beginning (not limited to the
+ * period).</li>
+ * </ul>
  */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class PaymentReportService {
 
-    private static final String[] HEADERS = {"Description", "Date", "Client", "Country", "Invoice amount", "Currency",
-            "Gp Id", "Gp amount", "Currency", "STATUS"};
-    private static final int[] WIDTHS = {44, 12, 24, 18, 16, 10, 14, 14, 10, 20};
+    private record Column(String title, int width) {
+    }
+
+    private static final int STATUS_COLUMN = 9;
+
+    private static final List<Column> PAYMENT_COLUMNS = List.of(new Column("Description", 44), new Column("Date", 12),
+            new Column("Client", 24), new Column("Country", 18), new Column("Invoice amount", 16),
+            new Column("Currency", 10), new Column("Gp Id", 14), new Column("Gp amount", 14),
+            new Column("Currency", 10), new Column("STATUS", 22), new Column("Comment", 60));
+    private static final List<Column> WITHOUT_INVOICE_COLUMNS = List.of(new Column("Description", 44),
+            new Column("Date", 12), new Column("Client", 24), new Column("Country", 18),
+            new Column("Amount received", 16), new Column("Currency", 10));
+    private static final List<Column> UNLINKED_GP_COLUMNS = List.of(new Column("Gp Id", 16),
+            new Column("Gp amount", 16), new Column("Currency", 10), new Column("Invoice date", 14),
+            new Column("STATUS", 24));
 
     private static final byte[] INK = {0x31, 0x30, 0x30};
     private static final byte[] BACKGROUND = {(byte) 0xF3, (byte) 0xF3, (byte) 0xF3};
@@ -57,12 +78,13 @@ public class PaymentReportService {
     private final PaymentRepository paymentRepository;
     private final PaymentDetailsRepository detailsRepository;
     private final PaymentHistoryRepository historyRepository;
+    private final GpInvoiceRepository gpInvoiceRepository;
 
     /** The workbook (.xlsx) of the payments dated from the first to the last day, both included. */
     public byte[] build(LocalDate from, LocalDate to) {
         LocalDateTime start = from.atStartOfDay();
         LocalDateTime end = to.plusDays(1).atStartOfDay();
-        List<PaymentGroupDto> groups = groups(paymentRepository.findForReport(start, end));
+        List<Payment> payments = paymentRepository.findForReport(start, end);
         Map<Integer, List<PaymentDetails>> links = detailsRepository.findForReport(start, end).stream()
                 .collect(Collectors.groupingBy(link -> link.getPayment().getIdPayment()));
         Map<Integer, String> statuses = historyRepository.findLatestForReport(start, end).stream()
@@ -71,17 +93,12 @@ public class PaymentReportService {
 
         try (XSSFWorkbook book = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Styles styles = new Styles(book);
-            Sheet sheet = book.createSheet("Payments");
-            writeHeader(sheet, styles);
-            int next = 1;
-            for (PaymentGroupDto group : groups) {
-                List<PaymentDetails> gps = group.getPayments().stream()
-                        .flatMap(payment -> links.getOrDefault(payment.getIdPayment(), List.of()).stream()).toList();
-                String status = statuses.getOrDefault(group.getCarrier().getIdPayment(),
-                        PaymentMatchingService.NOT_MATCHED);
-                next = writeGroup(sheet, styles, next, group, gps, status);
-            }
-            sheet.createFreezePane(0, 1);
+            writePayments(book.createSheet("Payments"), styles, groups(payments), links, statuses);
+            writeWithoutInvoice(book.createSheet("No invoice amount"), styles, payments.stream()
+                    .filter(payment -> payment.getInvoiceAmount() == null && !payment.getDatePayment().isBefore(start)
+                            && payment.getDatePayment().isBefore(end))
+                    .sorted((a, b) -> b.getDatePayment().compareTo(a.getDatePayment())).toList());
+            writeUnlinkedGps(book.createSheet("GP not linked"), styles, gpInvoiceRepository.findNotLinked());
             book.write(out);
             return out.toByteArray();
         } catch (IOException exception) {
@@ -100,11 +117,18 @@ public class PaymentReportService {
         return groups;
     }
 
-    private static void writeHeader(Sheet sheet, Styles styles) {
-        Row row = sheet.createRow(0);
-        for (int column = 0; column < HEADERS.length; column++) {
-            cell(row, column, styles.header).setCellValue(HEADERS[column]);
-            sheet.setColumnWidth(column, WIDTHS[column] * 256);
+    // ---------- Sheet 1: the payments and their GP invoices
+
+    private static void writePayments(Sheet sheet, Styles styles, List<PaymentGroupDto> groups,
+                                      Map<Integer, List<PaymentDetails>> links, Map<Integer, String> statuses) {
+        writeHeader(sheet, styles, PAYMENT_COLUMNS);
+        int next = 1;
+        for (PaymentGroupDto group : groups) {
+            List<PaymentDetails> gps = group.getPayments().stream()
+                    .flatMap(payment -> links.getOrDefault(payment.getIdPayment(), List.of()).stream()).toList();
+            String status = statuses.getOrDefault(group.getCarrier().getIdPayment(),
+                    PaymentMatchingService.NOT_MATCHED);
+            next = writeGroup(sheet, styles, next, group, gps, status);
         }
     }
 
@@ -112,14 +136,15 @@ public class PaymentReportService {
     private static int writeGroup(Sheet sheet, Styles styles, int first, PaymentGroupDto group,
                                   List<PaymentDetails> gps, String status) {
         List<Payment> payments = group.getPayments();
+        String comment = comment(group, gps, status);
         int next = first;
         if (group.isLinked()) {
             Row mother = sheet.createRow(next++);
-            for (int column = 0; column < HEADERS.length; column++) {
+            for (int column = 0; column < PAYMENT_COLUMNS.size(); column++) {
                 cell(mother, column, styles.mother);
             }
             cell(mother, 0, styles.mother).setCellValue("The next " + payments.size() + " are linked");
-            writeGroupCells(mother, styles.mother, styles.motherMoney, group, status);
+            writeGroupCells(mother, styles.mother, styles.motherMoney, group, status, comment);
         }
         for (int line = 0; line < Math.max(payments.size(), gps.size()); line++) {
             Row row = sheet.createRow(next++);
@@ -130,7 +155,7 @@ public class PaymentReportService {
                 if (group.isLinked()) {
                     amount(row, 4, payment.getInvoiceAmount(), styles.money);
                 } else {
-                    writeGroupCells(row, styles.text, styles.money, group, status);
+                    writeGroupCells(row, styles.text, styles.money, group, status, comment);
                 }
             }
             if (line < gps.size()) {
@@ -143,9 +168,9 @@ public class PaymentReportService {
         return group.isLinked() ? next + 1 : next;
     }
 
-    /** Client, country, invoice amount and currency, status: the cells of a payment alone or of a group. */
+    /** Client, country, invoice amount and currency, status and comment: the cells of a payment alone or a group. */
     private static void writeGroupCells(Row row, CellStyle text, CellStyle money, PaymentGroupDto group,
-                                        String status) {
+                                        String status, String comment) {
         Client client = group.getClient();
         if (client != null) {
             cell(row, 2, text).setCellValue(client.getName());
@@ -155,7 +180,86 @@ public class PaymentReportService {
         if (group.getInvoiceCurrency() != null) {
             cell(row, 5, text).setCellValue(group.getInvoiceCurrency());
         }
-        cell(row, 9, text).setCellValue(status);
+        cell(row, STATUS_COLUMN, text).setCellValue(status);
+        if (comment != null) {
+            cell(row, STATUS_COLUMN + 1, text).setCellValue(comment);
+        }
+    }
+
+    /**
+     * What the status means for the group: the amount not allocated (PARTIAL, NOT MATCHED with an invoice amount), or
+     * the situation (a GP invoice not validated, GP invoices above the invoice amount, nothing to compare). Null
+     * when COMPLETED.
+     */
+    private static String comment(PaymentGroupDto group, List<PaymentDetails> gps, String status) {
+        BigDecimal gpTotal = gps.stream().map(PaymentDetails::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        String currency = group.getInvoiceCurrency() == null ? "" : " " + group.getInvoiceCurrency();
+        return switch (status) {
+            case PaymentMatchingService.PARTIAL ->
+                    "Unallocated: " + money(group.getInvoiceTotal().subtract(gpTotal)) + currency;
+            case PaymentMatchingService.NOT_RESOLVED -> "GP invoices exceed the invoice amount by "
+                    + money(gpTotal.subtract(group.getInvoiceTotal())) + currency;
+            case PaymentMatchingService.PENDING_GP_VALIDATION -> "GP invoices not validated: " + gps.stream()
+                    .filter(gp -> !gp.getGpInvoice().isValidated()).map(PaymentDetails::getGpId)
+                    .collect(Collectors.joining(", "));
+            case PaymentMatchingService.NOT_MATCHED -> {
+                if (group.getPayments().stream().anyMatch(payment -> payment.getInvoiceAmount() == null)) {
+                    yield gps.isEmpty() ? "No invoice amount, no GP invoice" : "No invoice amount";
+                }
+                yield "Unallocated: " + money(group.getInvoiceTotal()) + currency + " (no GP invoice)";
+            }
+            default -> null;
+        };
+    }
+
+    private static String money(BigDecimal amount) {
+        return String.format(Locale.US, "%,.2f", amount);
+    }
+
+    // ---------- Sheet 2: the payments without invoice amount
+
+    private static void writeWithoutInvoice(Sheet sheet, Styles styles, List<Payment> payments) {
+        writeHeader(sheet, styles, WITHOUT_INVOICE_COLUMNS);
+        int next = 1;
+        for (Payment payment : payments) {
+            Row row = sheet.createRow(next++);
+            cell(row, 0, styles.text).setCellValue(payment.getDescription());
+            cell(row, 1, styles.date).setCellValue(payment.getDatePayment().toLocalDate());
+            if (payment.getClient() != null) {
+                cell(row, 2, styles.text).setCellValue(payment.getClient().getName());
+                cell(row, 3, styles.text).setCellValue(payment.getClient().getCountry().getName());
+            }
+            amount(row, 4, payment.getReceivedAmount(), styles.money);
+            cell(row, 5, styles.text).setCellValue(payment.getReceivedCurrency().getCode());
+        }
+    }
+
+    // ---------- Sheet 3: the GP invoices not linked to any payment
+
+    private static void writeUnlinkedGps(Sheet sheet, Styles styles, List<GpInvoice> gpInvoices) {
+        writeHeader(sheet, styles, UNLINKED_GP_COLUMNS);
+        int next = 1;
+        for (GpInvoice gp : gpInvoices) {
+            Row row = sheet.createRow(next++);
+            cell(row, 0, styles.text).setCellValue(gp.getReference());
+            amount(row, 1, gp.getAmount(), styles.money);
+            cell(row, 2, styles.text).setCellValue(gp.getCurrency().getCode());
+            if (gp.getDateInvoice() != null) {
+                cell(row, 3, styles.date).setCellValue(gp.getDateInvoice());
+            }
+            cell(row, 4, styles.text).setCellValue(gp.getStatus().getCode());
+        }
+    }
+
+    // ---------- Cells
+
+    private static void writeHeader(Sheet sheet, Styles styles, List<Column> columns) {
+        Row row = sheet.createRow(0);
+        for (int column = 0; column < columns.size(); column++) {
+            cell(row, column, styles.header).setCellValue(columns.get(column).title());
+            sheet.setColumnWidth(column, columns.get(column).width() * 256);
+        }
+        sheet.createFreezePane(0, 1);
     }
 
     private static void amount(Row row, int column, BigDecimal amount, CellStyle style) {
