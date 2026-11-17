@@ -108,13 +108,25 @@
                             </select>
                         </div>
 
-                        <div>
+                        <!-- <div>
                             <label for="currencyId">Currency received</label>
                             <select id="currencyId" name="currencyId">
                                 <option value="">All currencies</option>
                                 <option th:each="currency : ${currencies}"
                                         th:value="${currency.idCurrency}"
                                         th:text="${currency.code}"
+                                        th:selected="${currency.idCurrency == currencyId}">
+                                </option>
+                            </select>
+                        </div> -->
+
+                        <div>
+                            <label for="currencyId">Bank</label>
+                            <select id="currencyId" name="currencyId">
+                                <option value="">All Bank</option>
+                                <option th:each="currency : ${currencies}"
+                                        th:value="${currency.idCurrency}"
+                                    th:text="${currency.code == 'ZAR' ? 'FNB' : 'HSBC'}"
                                         th:selected="${currency.idCurrency == currencyId}">
                                 </option>
                             </select>
