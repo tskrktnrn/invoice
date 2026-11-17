@@ -76,13 +76,14 @@ public class PaymentController {
             @RequestParam(required = false) String statusCode,
             @RequestParam(defaultValue = "false") boolean withoutClient,
             @RequestParam(defaultValue = "false") boolean withoutInvoice,
+            @RequestParam(defaultValue = "false") boolean linked,
             @RequestParam(required = false) LocalDate dateFrom,
             @RequestParam(required = false) LocalDate dateTo,
             @RequestParam(defaultValue = "0") int page,
             Model model) {
 
         Page<PaymentGroupDto> result = paymentService.search(
-                clientIds, countryIds, currencyId, statusCode, withoutClient, withoutInvoice,
+                clientIds, countryIds, currencyId, statusCode, withoutClient, withoutInvoice, linked,
                 dateFrom == null ? null : dateFrom.atStartOfDay(),
                 dateTo == null ? null : dateTo.plusDays(1).atStartOfDay(),
                 page);
@@ -110,12 +111,13 @@ public class PaymentController {
         model.addAttribute("statusCode", statusCode);
         model.addAttribute("withoutClient", withoutClient);
         model.addAttribute("withoutInvoice", withoutInvoice);
+        model.addAttribute("linked", linked);
         model.addAttribute("dateFrom", dateFrom);
         model.addAttribute("dateTo", dateTo);
 
         // Pager links keep the active filters: everything except the page number.
         String base = listUrl(clientIds, countryIds, currencyId, statusCode,
-                withoutClient, withoutInvoice, dateFrom, dateTo);
+                withoutClient, withoutInvoice, linked, dateFrom, dateTo);
         model.addAttribute("pageBase", base + (base.contains("?") ? "&" : "?"));
 
         // One removable chip per active filter.
@@ -127,7 +129,7 @@ public class PaymentController {
                 activeFilters.add(new ActiveFilterDto("Client: " + (client.getAccountNumber() == null
                         ? client.getName() : client.getName() + " - " + client.getAccountNumber()),
                         listUrl(rest, countryIds, currencyId, statusCode,
-                                withoutClient, withoutInvoice, dateFrom, dateTo)));
+                                withoutClient, withoutInvoice, linked, dateFrom, dateTo)));
             }
         }
         for (Country country : countries) {
@@ -136,40 +138,47 @@ public class PaymentController {
                 rest.remove(country.getIdCountry());
                 activeFilters.add(new ActiveFilterDto("Country: " + country.getName(),
                         listUrl(clientIds, rest, currencyId, statusCode,
-                                withoutClient, withoutInvoice, dateFrom, dateTo)));
+                                withoutClient, withoutInvoice, linked, dateFrom, dateTo)));
             }
         }
         for (Currency currency : currencies) {
             if (currency.getIdCurrency().equals(currencyId)) {
                 activeFilters.add(new ActiveFilterDto("Currency received: " + currency.getCode(),
                         listUrl(clientIds, countryIds, null, statusCode,
-                                withoutClient, withoutInvoice, dateFrom, dateTo)));
+                                withoutClient, withoutInvoice, linked, dateFrom, dateTo)));
             }
         }
         for (PaymentStatus status : statuses) {
             if (status.getCode().equals(statusCode)) {
                 activeFilters.add(new ActiveFilterDto("Status: " + status.getValue(),
                         listUrl(clientIds, countryIds, currencyId, null,
-                                withoutClient, withoutInvoice, dateFrom, dateTo)));
+                                withoutClient, withoutInvoice, linked, dateFrom, dateTo)));
             }
         }
         if (withoutClient) {
             activeFilters.add(new ActiveFilterDto("Without client",
-                    listUrl(clientIds, countryIds, currencyId, statusCode, false, withoutInvoice, dateFrom, dateTo)));
+                    listUrl(clientIds, countryIds, currencyId, statusCode,
+                            false, withoutInvoice, linked, dateFrom, dateTo)));
         }
         if (withoutInvoice) {
             activeFilters.add(new ActiveFilterDto("Without invoice amount",
-                    listUrl(clientIds, countryIds, currencyId, statusCode, withoutClient, false, dateFrom, dateTo)));
+                    listUrl(clientIds, countryIds, currencyId, statusCode,
+                            withoutClient, false, linked, dateFrom, dateTo)));
+        }
+        if (linked) {
+            activeFilters.add(new ActiveFilterDto("Linked payments",
+                    listUrl(clientIds, countryIds, currencyId, statusCode,
+                            withoutClient, withoutInvoice, false, dateFrom, dateTo)));
         }
         if (dateFrom != null) {
             activeFilters.add(new ActiveFilterDto("Payment date from: " + dateFrom,
                     listUrl(clientIds, countryIds, currencyId, statusCode,
-                            withoutClient, withoutInvoice, null, dateTo)));
+                            withoutClient, withoutInvoice, linked, null, dateTo)));
         }
         if (dateTo != null) {
             activeFilters.add(new ActiveFilterDto("Payment date to: " + dateTo,
                     listUrl(clientIds, countryIds, currencyId, statusCode,
-                            withoutClient, withoutInvoice, dateFrom, null)));
+                            withoutClient, withoutInvoice, linked, dateFrom, null)));
         }
         model.addAttribute("activeFilters", activeFilters);
 
@@ -178,7 +187,8 @@ public class PaymentController {
 
     /** URL of the payment list with the given filters (and no page number). */
     private String listUrl(List<Integer> clientIds, List<Integer> countryIds, Integer currencyId, String statusCode,
-            boolean withoutClient, boolean withoutInvoice, LocalDate dateFrom, LocalDate dateTo) {
+            boolean withoutClient, boolean withoutInvoice, boolean linked, LocalDate dateFrom,
+            LocalDate dateTo) {
         UriComponentsBuilder uri = UriComponentsBuilder.fromPath("/payments");
         if (clientIds != null && !clientIds.isEmpty()) {
             uri.queryParam("clientIds", clientIds);
@@ -197,6 +207,9 @@ public class PaymentController {
         }
         if (withoutInvoice) {
             uri.queryParam("withoutInvoice", true);
+        }
+        if (linked) {
+            uri.queryParam("linked", true);
         }
         if (dateFrom != null) {
             uri.queryParam("dateFrom", dateFrom);

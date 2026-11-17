@@ -4,7 +4,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
- * Page messages (CONVENTIONS.md, "Messages"): the only way a controller gives a message to the page, shown by
+ * Page messages (CONVENTION.md, chapter 8): the only way a controller gives a message to the page, shown by
  * fragments/messages :: flash. A success or an error after a redirect, or an error on a form shown again.
  */
 final class Flash {

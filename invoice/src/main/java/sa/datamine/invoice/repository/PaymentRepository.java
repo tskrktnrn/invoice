@@ -27,6 +27,10 @@ public interface PaymentRepository extends JpaRepository<Payment, Integer> {
     /** Payments dated in [from, to): the period of the dashboard (alias s). */
     String IN_PERIOD = " s.datePayment >= :from and s.datePayment < :to ";
 
+    /** Payments dated in [from, to) and the payments linked to them (the whole group), alias s: the Excel report. */
+    String GROUP_IN_PERIOD = "(" + IN_PERIOD + "or s.idLink in (select p.idLink from Payment p"
+            + " where p.datePayment >= :from and p.datePayment < :to))";
+
     /**
      * Condition on a payment s: its current status is :statusCode (latest history entry); a payment without history
      * is NOT MATCHED.
@@ -51,6 +55,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Integer> {
               and (:currencyId is null or s.receivedCurrency.idCurrency = :currencyId)
               and (:withoutClient = false or s.client is null)
               and (:withoutInvoice = false or s.invoiceAmount is null)
+              and (:linked = false or s.idLink is not null)
               and (:dateFrom is null or s.datePayment >= :dateFrom)
               and (:dateTo is null or s.datePayment < :dateTo)
               and (:statusCode is null or """ + CURRENT_STATUS_IS + """
@@ -74,9 +79,15 @@ public interface PaymentRepository extends JpaRepository<Payment, Integer> {
             @Param("statusCode") String statusCode,
             @Param("withoutClient") boolean withoutClient,
             @Param("withoutInvoice") boolean withoutInvoice,
+            @Param("linked") boolean linked,
             @Param("dateFrom") LocalDateTime dateFrom,
             @Param("dateTo") LocalDateTime dateTo,
             Pageable pageable);
+
+    /** The payments of the Excel report, oldest first, with what it shows. */
+    @Query("select s from Payment s left join fetch s.client c left join fetch c.country"
+            + " left join fetch s.invoiceCurrency where " + GROUP_IN_PERIOD + " order by s.datePayment, s.idPayment")
+    List<Payment> findForReport(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     /** Every payment of the given rows (all the payments of a group), with what the list shows. */
     @Query("select s from Payment s left join fetch s.client c left join fetch c.country"

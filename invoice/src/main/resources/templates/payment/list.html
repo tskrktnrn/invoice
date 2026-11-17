@@ -66,8 +66,8 @@
 
             <form class="filter-form" method="get" th:action="@{/payments}">
 
-                <!-- Row 1: Clients (client - account number) | Countries | Status + Without client | Currency received
-                     + Without invoice amount (the toggles fill the room under the short lists) -->
+                <!-- Row 1: Clients (client - account number) | Countries | Status | Currency received, and under the
+                     last two the toggles (Without client, Without invoice amount, Linked payments) on one line -->
                 <div class="filter-row">
                     <div>
                         <label for="clientIds">Clients</label>
@@ -95,36 +95,57 @@
                         </select>
                     </div>
 
-                    <div>
-                        <label for="statusCode">Status</label>
-                        <select id="statusCode" name="statusCode">
-                            <option value="">All statuses</option>
-                            <option th:each="status : ${statuses}"
-                                    th:value="${status.code}"
-                                    th:text="${status.value}"
-                                    th:selected="${status.code == statusCode}">
-                            </option>
-                        </select>
-                        <label class="toggle-chip">
-                            <input type="checkbox" name="withoutClient" value="true" th:checked="${withoutClient}">
-                            <i class="bi bi-person-x"></i>Without client
-                        </label>
-                    </div>
+                    <div class="filter-wide filter-pair">
+                        <div>
+                            <label for="statusCode">Status</label>
+                            <select id="statusCode" name="statusCode">
+                                <option value="">All statuses</option>
+                                <option th:each="status : ${statuses}"
+                                        th:value="${status.code}"
+                                        th:text="${status.value}"
+                                        th:selected="${status.code == statusCode}">
+                                </option>
+                            </select>
+                        </div>
 
-                    <div>
-                        <label for="currencyId">Currency received</label>
-                        <select id="currencyId" name="currencyId">
-                            <option value="">All currencies</option>
-                            <option th:each="currency : ${currencies}"
-                                    th:value="${currency.idCurrency}"
-                                    th:text="${currency.code}"
-                                    th:selected="${currency.idCurrency == currencyId}">
-                            </option>
-                        </select>
-                        <label class="toggle-chip">
-                            <input type="checkbox" name="withoutInvoice" value="true" th:checked="${withoutInvoice}">
-                            <i class="bi bi-receipt"></i>Without invoice amount
-                        </label>
+                        <!-- <div>
+                            <label for="currencyId">Currency received</label>
+                            <select id="currencyId" name="currencyId">
+                                <option value="">All currencies</option>
+                                <option th:each="currency : ${currencies}"
+                                        th:value="${currency.idCurrency}"
+                                        th:text="${currency.code}"
+                                        th:selected="${currency.idCurrency == currencyId}">
+                                </option>
+                            </select>
+                        </div> -->
+
+                        <div>
+                            <label for="currencyId">Bank</label>
+                            <select id="currencyId" name="currencyId">
+                                <option value="">All Bank</option>
+                                <option th:each="currency : ${currencies}"
+                                        th:value="${currency.idCurrency}"
+                                    th:text="${currency.code == 'ZAR' ? 'FNB' : 'HSBC'}"
+                                        th:selected="${currency.idCurrency == currencyId}">
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="filter-toggles">
+                            <label class="toggle-chip">
+                                <input type="checkbox" name="withoutClient" value="true" th:checked="${withoutClient}">
+                                <i class="bi bi-person-x"></i>Without client
+                            </label>
+                            <label class="toggle-chip">
+                                <input type="checkbox" name="withoutInvoice" value="true" th:checked="${withoutInvoice}">
+                                <i class="bi bi-receipt"></i>Without invoice amount
+                            </label>
+                            <label class="toggle-chip">
+                                <input type="checkbox" name="linked" value="true" th:checked="${linked}">
+                                <i class="bi bi-link-45deg"></i>Linked payments
+                            </label>
+                        </div>
                     </div>
                 </div>
 

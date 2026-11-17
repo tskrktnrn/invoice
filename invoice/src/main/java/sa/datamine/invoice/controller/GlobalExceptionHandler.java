@@ -10,7 +10,7 @@ import sa.datamine.invoice.exception.BusinessException;
 import sa.datamine.invoice.exception.NotFoundException;
 
 /**
- * The messages that no controller catches (CONVENTIONS.md, "Messages"): an error page that gives the reason, never
+ * The messages that no controller catches (CONVENTION.md, chapter 8): an error page that gives the reason, never
  * a technical message. Any other exception is a bug and gets the generic 500 page of Spring Boot (error/500.html).
  */
 @ControllerAdvice
