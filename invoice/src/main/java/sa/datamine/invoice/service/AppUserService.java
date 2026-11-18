@@ -14,6 +14,7 @@ import sa.datamine.invoice.repository.AppUserRepository;
 import sa.datamine.invoice.repository.RoleRepository;
 import sa.datamine.invoice.repository.UserHistoryRepository;
 import sa.datamine.invoice.repository.UserStatusRepository;
+import sa.datamine.invoice.security.UserSessions;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -30,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>A user is never deleted: setting the status to INACTIVE is the way to retire an account.</li>
  *   <li>An administrator cannot change their own role or status: so at least one active administrator always remains.</li>
  *   <li>A password is chosen at registration; afterwards only its owner changes it (current password required).</li>
+ *   <li>A change of role, status or password closes the other open sessions of the user: it applies at once.</li>
  * </ul>
  */
 @Service
@@ -43,7 +45,7 @@ public class AppUserService {
     public static final int HISTORY_PAGE_SIZE = 5;
 
     /** Length of a password: 72 is the limit of BCrypt (bytes). */
-    private static final int PASSWORD_MIN = 8;
+    private static final int PASSWORD_MIN = 12;
     private static final int PASSWORD_MAX = 72;
 
     private final AppUserRepository appUserRepository;
@@ -51,6 +53,7 @@ public class AppUserService {
     private final UserStatusRepository userStatusRepository;
     private final UserHistoryRepository userHistoryRepository;
     private final PasswordEncoder passwordEncoder;
+    private final UserSessions userSessions;
 
     @Transactional(readOnly = true)
     public List<Role> findRoles() {
@@ -143,7 +146,8 @@ public class AppUserService {
         UserStatus status = findStatus(form.getStatusId());
         boolean ownAccount = user.getIdUser().equals(actorId);
         boolean statusChanged = !user.getUserStatus().getIdUserStatus().equals(status.getIdUserStatus());
-        if (ownAccount && !user.getRole().getIdRole().equals(role.getIdRole())) {
+        boolean roleChanged = !user.getRole().getIdRole().equals(role.getIdRole());
+        if (ownAccount && roleChanged) {
             throw new FieldException("roleId", "Your own role cannot be changed: another administrator must do it.");
         }
         if (ownAccount && statusChanged) {
@@ -159,6 +163,9 @@ public class AppUserService {
 
         if (statusChanged) {
             writeHistory(saved, status, actorId, blankToDefault(form.getNote(), null));
+        }
+        if (roleChanged || statusChanged) {
+            userSessions.expire(saved.getIdUser());
         }
         return saved;
     }
@@ -176,10 +183,11 @@ public class AppUserService {
                 .orElseThrow(() -> new IllegalStateException("User status not found: " + code));
         user.setUserStatus(status);
         writeHistory(user, status, actorId, null);
+        userSessions.expire(idUser);
         return user;
     }
 
-    /** The logged-in user changes their own password: the current one must be given. */
+    /** The logged-in user changes their own password (the current one must be given); their other sessions close. */
     @Transactional
     public void changePassword(Integer idUser, String currentPassword, String newPassword, String confirmPassword) {
         AppUser user = appUserRepository.findById(idUser)
@@ -190,9 +198,10 @@ public class AppUserService {
         }
         checkNewPassword(newPassword, confirmPassword);
         user.setPassword(passwordEncoder.encode(newPassword));
+        userSessions.expire(idUser);
     }
 
-    /** Rules of a new password (registration and change): 8 to 72 characters, typed twice. */
+    /** Rules of a new password (registration and change): 12 to 72 characters, typed twice. */
     public static void checkNewPassword(String password, String confirmPassword) {
         if (password == null || password.isBlank()) {
             throw new BusinessException("Password is required.");

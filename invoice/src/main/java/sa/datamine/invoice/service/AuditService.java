@@ -101,10 +101,12 @@ public class AuditService {
                 ? servletAttributes.getRequest() : null;
     }
 
+    /**
+     * The address that reached the server. X-Forwarded-For is never read here: any browser can send it. Behind a
+     * reverse proxy, the RemoteIpValve of Tomcat (trusting that proxy only) puts the real address in getRemoteAddr.
+     */
     private String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        return truncate(forwarded == null || forwarded.isBlank() ? request.getRemoteAddr()
-                : forwarded.split(",")[0].trim(), 100);
+        return truncate(request.getRemoteAddr(), 100);
     }
 
     private String truncate(String value, int length) {

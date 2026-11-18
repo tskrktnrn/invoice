@@ -133,7 +133,9 @@
                                 <span class="optional-label" th:if="${payment.idPayment != null}">Optional</span>
                             </label>
                             <input type="file" id="attachment" name="attachment" class="form-control"
+                                   accept=".pdf,.png,.jpg,.jpeg,.xls,.xlsx,.doc,.docx,.csv"
                                    th:required="${payment.idPayment == null}">
+                            <p class="form-text">PDF, PNG, JPG, Excel, Word or CSV.</p>
                         </div>
                         <div>
                             <label for="note" class="form-label">

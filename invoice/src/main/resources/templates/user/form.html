@@ -82,14 +82,26 @@
                 <div class="form-grid" th:if="${userForm.creation}">
                     <div>
                         <label for="password" class="form-label">Password <span class="required">*</span></label>
-                        <input type="password" id="password" th:field="*{password}" class="form-control"
-                               minlength="8" maxlength="72" autocomplete="new-password" required>
+                        <div class="input-group">
+                            <input type="password" id="password" th:field="*{password}" class="form-control"
+                                   minlength="12" maxlength="72" autocomplete="new-password" required>
+                            <button type="button" class="btn btn-light" title="Generate a password"
+                                    data-password-generate="password confirmPassword">
+                                <i class="bi bi-magic me-2"></i>Generate
+                            </button>
+                            <button type="button" class="btn btn-light" data-password-copy="password"
+                                    title="Copy the password">
+                                <i class="bi bi-clipboard me-2"></i>Copy
+                            </button>
+                        </div>
+                        <p class="form-text">12 to 72 characters. Copy it before saving: it is never shown again.</p>
+                        <p class="field-error" data-password-error hidden></p>
                         <p class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></p>
                     </div>
                     <div>
                         <label for="confirmPassword" class="form-label">Confirm password <span class="required">*</span></label>
                         <input type="password" id="confirmPassword" th:field="*{confirmPassword}" class="form-control"
-                               minlength="8" maxlength="72" autocomplete="new-password" required>
+                               minlength="12" maxlength="72" autocomplete="new-password" required>
                     </div>
                 </div>
 

@@ -14,12 +14,19 @@
             <p>Log in to your account.</p>
         </div>
 
-        <div class="form-alerts" th:if="${param.error != null or param.unavailable != null or param.logout != null}">
+        <div class="form-alerts" th:if="${param.error != null or param.unavailable != null or param.locked != null
+                or param.expired != null or param.logout != null}">
             <div class="alert alert-danger" th:if="${param.error}">
                 You cannot log in: the email or the password is incorrect. Type them again.
             </div>
             <div class="alert alert-danger" th:if="${param.unavailable}">
                 You cannot log in: this account is inactive. Ask an administrator to activate it.
+            </div>
+            <div class="alert alert-danger" th:if="${param.locked}">
+                You cannot log in: too many failed attempts. Wait 15 minutes and try again.
+            </div>
+            <div class="alert alert-warning" th:if="${param.expired}">
+                You are logged out: your account was changed (password, role or status). Log in again.
             </div>
             <div class="alert alert-success" th:if="${param.logout}">
                 You are logged out.

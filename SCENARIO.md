@@ -16,9 +16,13 @@ L'application suit ce rapprochement, paiement par paiement, jusqu'à ce que le t
 | **MEMBER**        | Tout le travail courant : paiements (création, import, édition, suppression), clients, devises, GP invoices (création, modification, suppression des GP non validées), liens GP, notes, liaison de paiements, dashboard |
 | **ADMINISTRATOR** | Tout ce que fait un member, plus :**valider** une GP invoice, supprimer une GP validée, gérer les **utilisateurs**, consulter l'**audit**                                                                                 |
 
-- Un utilisateur **INACTIVE** ne peut plus se connecter (« this account is inactive »).
+- Un utilisateur **INACTIVE** ne peut plus se connecter (« this account is inactive », montré seulement si le mot de
+  passe est juste). Le désactiver, changer son rôle ou son mot de passe ferme ses autres sessions ouvertes.
+- 5 échecs de connexion pour un email (ou 20 depuis une même adresse IP) en 15 minutes bloquent la connexion
+  jusqu'à la fin des 15 minutes.
 - Un administrateur ne peut changer ni son propre rôle ni son propre statut : il reste donc toujours un admin actif.
-- Le mot de passe est choisi à la création (8 à 72 caractères). Ensuite, chacun le change lui-même via
+- Le mot de passe est choisi à la création (12 à 72 caractères ; **Generate** en propose un, **Copy** le copie pour
+  le transmettre). Ensuite, chacun le change lui-même via
   « Change my password » (le mot de passe actuel est demandé).
 
 ## 3. Les objets

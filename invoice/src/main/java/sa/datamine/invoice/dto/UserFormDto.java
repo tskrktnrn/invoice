@@ -37,7 +37,7 @@ public class UserFormDto {
     @Size(max = 1000, message = "Note cannot exceed 1000 characters.")
     private String note;
 
-    /** Registration only. Checked by AppUserService.checkNewPassword (8 to 72 characters, typed twice). */
+    /** Registration only. Checked by AppUserService.checkNewPassword (12 to 72 characters, typed twice). */
     private String password;
 
     private String confirmPassword;

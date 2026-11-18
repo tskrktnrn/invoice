@@ -1,6 +1,7 @@
 package sa.datamine.invoice.service;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -143,6 +144,9 @@ public class PaymentService {
         if (creating && (form.getAttachment() == null || form.getAttachment().isEmpty())) {
             throw new BusinessException("Attachment is required for a new payment.");
         }
+        if (form.getAttachment() != null && !form.getAttachment().isEmpty()) {
+            checkAttachment(form.getAttachment());
+        }
         if (form.getDatePayment() == null) {
             throw new BusinessException("Payment date is required.");
         }
@@ -231,6 +235,24 @@ public class PaymentService {
                     ? runtimeException
                     : new BusinessException("The payment could not be saved: the attachment could not be stored"
                             + " on the server. Try again, and tell an administrator if it continues.", exception);
+        }
+    }
+
+    /** Only the accepted types (AttachmentType), and the content must be of the type its extension gives. */
+    private static void checkAttachment(MultipartFile attachment) {
+        AttachmentType type = AttachmentType.of(attachment.getOriginalFilename()).orElseThrow(() ->
+                new BusinessException("The attachment cannot be saved: its type is not accepted."
+                        + " Choose a " + AttachmentType.ACCEPTED + " file."));
+        byte[] head;
+        try (InputStream content = attachment.getInputStream()) {
+            head = content.readNBytes(AttachmentType.HEAD_LENGTH);
+        } catch (IOException exception) {
+            throw new BusinessException("The attachment cannot be saved: it cannot be read. Choose the file again.",
+                    exception);
+        }
+        if (!type.matches(head)) {
+            throw new BusinessException("The attachment cannot be saved: its content is not a real " + type
+                    + " file. Choose another file.");
         }
     }
 

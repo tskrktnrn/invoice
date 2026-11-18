@@ -1,7 +1,7 @@
 package sa.datamine.invoice.controller;
 
 import java.io.IOException;
-import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDate;
@@ -14,6 +14,7 @@ import java.util.Map;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.data.domain.Page;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -46,6 +47,7 @@ import sa.datamine.invoice.entity.PaymentStatus;
 import sa.datamine.invoice.exception.BusinessException;
 import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.AuditService;
+import sa.datamine.invoice.service.AttachmentType;
 import sa.datamine.invoice.service.AuditSnapshot;
 import sa.datamine.invoice.service.ClientService;
 import sa.datamine.invoice.service.CurrencyService;
@@ -220,6 +222,10 @@ public class PaymentController {
         return uri.build().encode().toUriString();
     }
 
+    /**
+     * An attachment: PDF and images open in the browser, the other types download. Its content type comes from its
+     * extension (never guessed), and the sandbox policy stops any script it may hold from running.
+     */
     @GetMapping("/attachments/{id}")
     public ResponseEntity<Resource> previewAttachment(@PathVariable Integer id) {
         var attachment = paymentService.findAttachment(id);
@@ -231,14 +237,16 @@ public class PaymentController {
                 return ResponseEntity.notFound().build();
             }
 
-            String contentType = Files.probeContentType(path);
-            MediaType mediaType = contentType == null
-                    ? MediaType.APPLICATION_OCTET_STREAM
-                    : MediaType.parseMediaType(contentType);
+            var type = AttachmentType.of(path.getFileName().toString());
+            ContentDisposition disposition = (type.isPresent() && type.get().isInline()
+                    ? ContentDisposition.inline() : ContentDisposition.attachment())
+                    .filename(attachment.getName(), StandardCharsets.UTF_8).build();
 
             return ResponseEntity.ok()
-                    .contentType(mediaType)
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + attachment.getName() + "\"")
+                    .contentType(type.map(known -> MediaType.parseMediaType(known.getContentType()))
+                            .orElse(MediaType.APPLICATION_OCTET_STREAM))
+                    .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                    .header("Content-Security-Policy", "sandbox")
                     .body(resource);
         } catch (IOException exception) {
             return ResponseEntity.internalServerError().build();

@@ -500,14 +500,31 @@ sont stockées en **UTC** et affichées en heure locale. Toute action qui modifi
   non-admin même si l'URL passait). `sec:authorize` n'est qu'un confort d'affichage.
 - `permitAll` : `/login`, `/error`, `/css/**`, `/js/**`, `/images/**`, `/favicon.ico`. **Toute** ressource que la page de
   connexion charge doit y figurer, sinon la redirection après connexion part vers elle (déjà arrivé avec le logo).
-- Un compte inactif a son **message dédié** (« this account is inactive », demandé par l'utilisateur) ; un identifiant
-  inconnu ou un mauvais mot de passe : message **générique** (« the email or the password is incorrect »). Le message
-  dédié révèle qu'un compte existe : accepté pour une application interne (voir P18).
-- Mots de passe : BCrypt, 8 à 72 caractères, saisis deux fois ; jamais en clair dans un journal ; les secrets de
-  `application.properties` ne sont ni affichés ni commités.
+- Connexion (`LoginAuthenticationProvider`), dans cet ordre : blocage anti-force brute, **mot de passe**, puis
+  **statut**. Un compte inactif a son **message dédié** (« this account is inactive », demandé par l'utilisateur),
+  affiché **seulement si le mot de passe est juste** : il ne révèle donc pas l'existence d'un compte à un inconnu.
+  Identifiant inconnu ou mauvais mot de passe : message **générique** (« the email or the password is incorrect »).
+- Force brute (`LoginAttemptService`, en mémoire) : 5 échecs pour un email ou 20 depuis une IP en 15 min bloquent la
+  connexion jusqu'à la fin des 15 min (`/login?locked`). Seuls les mauvais email / mot de passe comptent ; une
+  connexion réussie efface les échecs de l'email. Un redémarrage remet les compteurs à zéro ; chaque serveur compte
+  les siens.
+- Sessions (`UserSessions` + `SessionRegistry`) : un changement de **rôle**, de **statut** ou de **mot de passe** ferme
+  les autres sessions de l'utilisateur ; sa page suivante renvoie à `/login?expired`. Durée de session : 24 h.
+- Mots de passe : BCrypt, **12** à 72 caractères, saisis deux fois ; à la création, **Generate** (16 caractères
+  aléatoires) et **Copy** ; jamais en clair dans un journal ; les secrets de `application.properties` ne sont ni
+  affichés ni commités.
 - CSRF actif : les formulaires utilisent `th:action` ; un `fetch` POST envoie le formulaire (qui porte le jeton).
-- Fichiers joints : nom de stockage en UUID, vérification que le chemin reste dans le dossier d'envoi, limite 20 MB
-  (page 413 dédiée).
+- **Content-Security-Policy** (`SecurityConfig`) : scripts, styles et polices de l'application et des CDN déjà utilisés
+  (jsDelivr, Google Fonts) seulement. **Aucun script ni style inline**, aucun `on…=` : le JS d'une page à part va dans
+  son propre fichier de `/js` (ex. `audit.js`, URL passée par un attribut `data-*`). Un nouveau CDN s'ajoute à la CSP.
+- Fichiers joints (`AttachmentType`) : seulement PDF, PNG, JPG, Excel, Word, CSV ; l'extension doit correspondre au
+  **contenu** (signature des premiers octets). Nom de stockage en UUID, chemin vérifié dans le dossier d'envoi, limite
+  20 MB (page 413 dédiée). Servis avec le type de leur extension (jamais deviné), `inline` pour PDF et images,
+  téléchargés sinon, avec `Content-Security-Policy: sandbox`.
+- Audit : l'IP est `getRemoteAddr()` ; `X-Forwarded-For` n'est **jamais** lu (falsifiable). Derrière un reverse proxy,
+  configurer le `RemoteIpValve` de Tomcat avec ce proxy seul comme `internalProxies`.
+- Dépendances : `mvn org.owasp:dependency-check-maven:check` (rapport `target/dependency-check-report.html`, échec dès
+  un CVSS de 7) avant chaque mise en production ; clé NVD dans la variable `NVD_API_KEY`.
 
 ### 6.8 Import des relevés **[Pratique]**
 - Deux formats, reconnus par l'**en-tête** : **HSBC** (Credit Amount, Debit Amount, Post Date, Narrative ; CSV ou Excel
@@ -676,7 +693,8 @@ Unlink / Unlink all, View table / View chart, Open the Power BI report, Change m
   comportement, les cas limites.
 - Branchement par **attributs `data-*`** : `data-confirm`, `data-dialog-open` / `data-dialog-close`, `data-select-search`,
   `data-combobox`, `data-quick-gp`, `data-sortable`, `data-link-*`, `data-chart`, `data-view`, `data-view-toggle`,
-  `data-href`, `data-group-toggle` / `data-group-child`, `data-import`. Pas de `onclick` inline.
+  `data-href`, `data-group-toggle` / `data-group-child`, `data-import`, `data-password-generate` /
+  `data-password-copy` / `data-password-error`. Pas de `onclick` inline (interdit par la CSP).
 - Pas de framework ; le JS de Bootstrap **n'est pas chargé** (popups = `<dialog>`).
 - Tout accès à `sessionStorage` dans un `try/catch`. Tout `fetch` gère l'erreur avec une phrase complète.
 - Accessibilité : `role`, `aria-expanded`, `aria-label`, `aria-sort`, focus visible, **clavier** (Entrée / Espace / flèches /
@@ -1027,10 +1045,10 @@ Chacune est une idée de l'assistant, **non décidée**. Priorité : A = importa
 | P12 | `date_payment` est `DATETIME2` alors que l'heure n'est plus affichée (hack « garde l'heure si le jour ne change pas ») | passer la colonne en `DATE` (migration + entité + `LocalDate`) | B / M |
 | P13 | Messages dispersés (≈ 70 littéraux) | catalogue `messages.properties` + `MessageSource` ; test qui vérifie le format « quoi : raison. que faire. » | B / L |
 | P14 | Coverage d'audit inégal : certains refus sont audités en `FAILURE`, d'autres non | inventaire des actions qui modifient des données + règle « succès **et** refus » + test | B / M |
-| P15 | Fichiers joints supprimés de la base mais **laissés sur le disque** | tâche de nettoyage des orphelins ou archivage ; limiter les types de fichiers acceptés | B / M |
+| P15 | Fichiers joints supprimés de la base mais **laissés sur le disque** | tâche de nettoyage des orphelins ou archivage | B / M |
 | P16 | Filtre par statut = sous-requêtes corrélées sur l'historique (`LATEST`) | si les volumes montent (> 100 000 paiements) : colonne dénormalisée `current_status_id` tenue par `recordHistory` | C / L |
 | P17 | Pas de verrouillage optimiste | `@Version` sur `Payment` et `GpInvoice` pour les modifications concurrentes | B / M |
-| P18 | Bibliothèques par **CDN sans `integrity`**, pas de CSP, pas de limitation des tentatives de connexion | auto-héberger Bootstrap / Chart.js / icônes, ajouter SRI ou CSP, verrouillage temporaire des comptes | B / M |
+| P18 | Bibliothèques par **CDN sans `integrity`** | auto-héberger Bootstrap / Chart.js / icônes, ou ajouter SRI | B / M |
 | P19 | Aucun contrôle de style automatique | script `check` (CRLF, ≤ 120 colonnes, pas de `<style>`, pas de couleur en dur dans les templates, pas de `alert(`, CSS inutilisé, gabarit des messages) | B / S |
 | P20 | Pas d'intégration continue | GitHub Actions : compilation, tests, `check` | C / M |
 | P21 | Le JS n'est jamais exécuté dans les vérifications | tests de navigateur (Playwright) pour tri, barre de recherche, popups, mode liaison | B / L |
