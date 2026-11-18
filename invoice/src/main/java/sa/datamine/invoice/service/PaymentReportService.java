@@ -28,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.PaymentGroupDto;
+import sa.datamine.invoice.entity.Client;
 import sa.datamine.invoice.entity.GpInvoice;
 import sa.datamine.invoice.entity.Payment;
 import sa.datamine.invoice.entity.PaymentDetails;
@@ -156,7 +157,7 @@ public class PaymentReportService {
                     if (severalClients && payment.getClient() != null) {
                         // Clients linked together: each payment names its own client.
                         cell(row, 2, styles.text).setCellValue(payment.getClient().getName());
-                        cell(row, 3, styles.text).setCellValue(payment.getClient().getCountry().getName());
+                        writeCountry(row, styles.text, payment.getClient());
                     }
                     amount(row, 4, payment.getInvoiceAmount(), styles.money);
                 } else {
@@ -171,6 +172,13 @@ public class PaymentReportService {
             }
         }
         return group.isLinked() ? next + 1 : next;
+    }
+
+    /** The country of the client, left empty when the client has none. */
+    private static void writeCountry(Row row, CellStyle text, Client client) {
+        if (client.getCountry() != null) {
+            cell(row, 3, text).setCellValue(client.getCountry().getName());
+        }
     }
 
     /** Client, country, invoice amount and currency, status and comment: the cells of a payment alone or a group. */
@@ -231,7 +239,7 @@ public class PaymentReportService {
             cell(row, 1, styles.date).setCellValue(payment.getDatePayment().toLocalDate());
             if (payment.getClient() != null) {
                 cell(row, 2, styles.text).setCellValue(payment.getClient().getName());
-                cell(row, 3, styles.text).setCellValue(payment.getClient().getCountry().getName());
+                writeCountry(row, styles.text, payment.getClient());
             }
             amount(row, 4, payment.getReceivedAmount(), styles.money);
             cell(row, 5, styles.text).setCellValue(payment.getReceivedCurrency().getCode());

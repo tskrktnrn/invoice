@@ -35,7 +35,7 @@
                     <span th:if="${client.cid != null}" th:text="${client.cid}">CID001</span>
                     <span th:if="${client.cid == null}" class="no-description">Not entered yet</span>
                 </td>
-                <td th:text="${client.country.name}">Madagascar</td>
+                <td th:text="${client.country != null ? client.country.name : 'Not provided'}">Madagascar</td>
             </tr>
             </tbody>
         </table>

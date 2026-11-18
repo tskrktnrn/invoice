@@ -62,8 +62,10 @@
                                maxlength="500" placeholder="Street, city, postal code">
                     </div>
                     <div>
-                        <label for="country" class="form-label">Country <span class="required">*</span></label>
-                        <select id="country" th:field="*{country}" class="form-select" required>
+                        <label for="country" class="form-label">
+                            Country <span class="optional-label">Optional</span>
+                        </label>
+                        <select id="country" th:field="*{country}" class="form-select">
                             <option value="">Select a country</option>
                             <option th:each="country : ${countries}" th:value="${country.idCountry}"
                                     th:text="${country.name}">Madagascar</option>
@@ -116,7 +118,7 @@
                         <span th:if="${other.cid != null}" th:text="${other.cid}">CID002</span>
                         <span th:if="${other.cid == null}" class="no-description">Not entered yet</span>
                     </td>
-                    <td th:text="${other.country.name}">Madagascar</td>
+                    <td th:text="${other.country != null ? other.country.name : 'Not provided'}">Madagascar</td>
                 </tr>
                 </tbody>
             </table>

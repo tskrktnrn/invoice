@@ -18,6 +18,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import lombok.RequiredArgsConstructor;
@@ -281,16 +283,36 @@ public class PaymentService {
         return target;
     }
 
-    /** A payment linked to others is not deleted: it is unlinked first, in its view. */
+    /**
+     * A payment linked to others is not deleted: it is unlinked first, in its view. The files of its attachments
+     * are deleted from the upload folder once the deletion is committed (a rollback keeps them).
+     */
     public void delete(Integer id) {
         Payment payment = findById(id);
         if (payment.getIdLink() != null) {
             throw new BusinessException("Payment " + payment.getLabel()
                     + " cannot be deleted: it is linked to other payments. Unlink it in its view first.");
         }
+        List<Path> files = attachmentsRepository.findByPayment_IdPaymentInOrderByDateAddDesc(List.of(id)).stream()
+                .map(attachment -> Paths.get(attachment.getPath())).toList();
         historyRepository.deleteByPayment_IdPayment(id);
         attachmentsRepository.deleteByPayment_IdPayment(id);
         detailsRepository.deleteByPayment_IdPayment(id);
         paymentRepository.delete(payment);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                files.forEach(PaymentService::deleteFile);
+            }
+        });
+    }
+
+    /** A file that cannot be deleted (already gone, locked) stays in the upload folder: the payment is deleted. */
+    private static void deleteFile(Path file) {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException exception) {
+            // Nothing else to do: the row of the attachment is already deleted.
+        }
     }
 }

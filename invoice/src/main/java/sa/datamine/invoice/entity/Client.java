@@ -35,9 +35,9 @@ public class Client {
     @Column(name = "cid", length = 100)
     private String cid;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "country_id", nullable = false,
-            foreignKey = @ForeignKey(name = "FK_client_country"))
+    /** Null when not given (a client imported without a country, or with one that is not in the list). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "country_id", foreignKey = @ForeignKey(name = "FK_client_country"))
     private Country country;
 
     /** Shared by the clients linked together (dbo.seq_client_id_link); null for a client alone. */

@@ -61,15 +61,12 @@ public class ClientService {
     }
 
     /**
-     * Name and country are required; the texts fit their columns; a CID belongs to one client. The form does not
-     * carry the link: a client keeps the link it has.
+     * The name is required, the country is optional; the texts fit their columns; a CID belongs to one client. The
+     * form does not carry the link: a client keeps the link it has.
      */
     public Client save(Client client) {
         if (client.getName() == null || client.getName().isBlank()) {
             throw new BusinessException("Client is required.");
-        }
-        if (client.getCountry() == null || client.getCountry().getIdCountry() == null) {
-            throw new BusinessException("Country is required.");
         }
         PaymentService.checkLength(client.getName(), 150, "Client");
         PaymentService.checkLength(client.getCid(), 100, "CID");
