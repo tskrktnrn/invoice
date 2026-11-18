@@ -21,7 +21,7 @@
             <div class="header-icon"><i class="bi bi-person-vcard"></i></div>
             <h1 th:text="${client.idClient == null} ? 'New client' : 'Edit client'">New client</h1>
             <p>Same order as the client list. The client is what the bank gives (name, bank account number...);
-                the account number is the client ID in the internal system and can be entered later.</p>
+                the CID is the client ID in the internal system and can be entered later.</p>
         </div>
 
         <div th:if="${error}" class="form-alerts">
@@ -34,7 +34,7 @@
 
             <div class="form-body">
 
-                <!-- 1. Client | Account number -->
+                <!-- 1. Client | CID -->
                 <div class="form-grid">
                     <div>
                         <label for="name" class="form-label">Client <span class="required">*</span></label>
@@ -43,12 +43,12 @@
                         <p class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
                     </div>
                     <div>
-                        <label for="accountNumber" class="form-label">
-                            Account number <span class="optional-label">Optional</span>
+                        <label for="cid" class="form-label">
+                            CID <span class="optional-label">Optional</span>
                         </label>
-                        <input type="text" id="accountNumber" th:field="*{accountNumber}" class="form-control"
+                        <input type="text" id="cid" th:field="*{cid}" class="form-control"
                                maxlength="100" placeholder="Client ID in the internal system, can be entered later">
-                        <p class="field-error" th:if="${#fields.hasErrors('accountNumber')}" th:errors="*{accountNumber}"></p>
+                        <p class="field-error" th:if="${#fields.hasErrors('cid')}" th:errors="*{cid}"></p>
                     </div>
                 </div>
 
@@ -84,6 +84,43 @@
 
         </form>
 
+    </section>
+
+    <!-- Linked clients: this one can leave the group (the others stay linked); nothing else changes -->
+    <section class="content-card mt-4" th:if="${!#lists.isEmpty(linkedClients)}">
+        <div class="card-toolbar">
+            <h2>
+                <i class="bi bi-link-45deg"></i>Linked clients
+                <span class="record-count" th:text="${#lists.size(linkedClients) + 1}">2</span>
+            </h2>
+            <form th:action="@{/clients/edit/{id}/unlink(id=${client.idClient})}" method="post"
+                  th:attr="data-confirm=|Unlink ${client.name}? It leaves ${#lists.size(linkedClients) == 1 ? 'the group, which is dissolved' : 'the group'}: its payments keep their client.|">
+                <button type="submit" class="btn-action btn-delete">
+                    <i class="bi bi-x-circle"></i>Unlink
+                </button>
+            </form>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-compact">
+                <thead>
+                <tr>
+                    <th>Client</th>
+                    <th>CID</th>
+                    <th>Country</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="other : ${linkedClients}">
+                    <td th:text="${other.name}">Beta</td>
+                    <td>
+                        <span th:if="${other.cid != null}" th:text="${other.cid}">CID002</span>
+                        <span th:if="${other.cid == null}" class="no-description">Not entered yet</span>
+                    </td>
+                    <td th:text="${other.country.name}">Madagascar</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
     </section>
 
 </main>

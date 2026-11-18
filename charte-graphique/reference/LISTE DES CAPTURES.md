@@ -51,7 +51,7 @@ Priorité : ★★★ lot 1 (essentiel) · ★★ lot 2 (utile) · ★ lot 3 (op
 | ☐ | `E19-import-apercu.png` | ★★ | `/payments/import` | Choisir un CSV avec une ligne ignorée, cliquer Preview. | Page entière. | Aperçu des lignes du fichier, ligne IGNORED, deux boutons Import. | §8.16 |
 | ☐ | `E20-liste-gp.png` | ★★★ | `/gp-invoices` (admin) | Avoir des GP en attente, validées, liées et libres. | Page entière. | Filtres sur une ligne, badges, boutons Edit / Validate / Delete (dont un grisé). | §8.6 |
 | ☐ | `E21-formulaire-gp-valide.png` | ★★ | `/gp-invoices/edit/{id}` d'une GP validée et liée | Ouvrir « Edit » depuis la liste. | Page entière. | Bandeaux jaune (payment concerné) et bleu (repasse en attente), historique. | §8.9 |
-| ☐ | `E22-liste-clients.png` | ★★ | `/clients` | Aucun filtre. | Page entière. | Liste avec Account number, Client, pays en texte simple. | §8.6 |
+| ☐ | `E22-liste-clients.png` | ★★ | `/clients` | Aucun filtre. | Page entière. | Liste avec Client, CID, pays en texte simple, et un bloc de clients liés (fond teinté, barre d'accent). | §8.6 |
 | ☐ | `E23-formulaire-client.png` | ★ | `/clients/new` | Aucune saisie. | Page entière. | Formulaire court, placeholders de sémantique. | §8.8 |
 | ☐ | `E24-liste-devises.png` | ★ | `/currencies` | Aucun filtre. | Page entière. | USD sans Edit / Delete. | §8.6 |
 | ☐ | `E25-liste-utilisateurs.png` | ★★ | `/users` (admin) | Aucun filtre. | Page entière. | Statuts ACTIVE / INACTIVE, bouton Activate / Deactivate. | §8.6 |

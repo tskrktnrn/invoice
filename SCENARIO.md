@@ -31,7 +31,7 @@ L'application suit ce rapprochement, paiement par paiement, jusqu'à ce que le t
 | Objet                                     | Ce que c'est                                                                          | Points clés                                                                                                                                                                                                                                         |
 | ----------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Payment**                               | Un paiement reçu en banque                                                           | Date, montant reçu + devise reçue (USD ou ZAR uniquement), client (obligatoire à la création, facultatif en édition), invoice amount + devise (optionnels, toujours ensemble, n'importe quelle devise), WHT (optionnel), **description obligatoire** (NOT NULL, migration 021), pièces jointes (obligatoires à la création, 20 MB max), note |
-| **Client**                                | Celui qui paie                                                                        | Nom (= ce que donne la banque : nom, société, compte),**account number** = ID interne (CID001…), optionnel mais **unique** (migration 020), pays                                                                                                  |
+| **Client**                                | Celui qui paie                                                                        | Nom (= ce que donne la banque : nom, société, compte),**CID** = ID interne (CID001…), optionnel mais **unique** (migrations 020 et 022), pays, **Id link** (clients liés)                                                                                                  |
 | **GP invoice**                            | Facture du système GP                                                                | GP ID unique (sans tenir compte de la casse), montant > 0, devise, date (optionnelle), statut PENDING VALIDATION → VALIDATED                                                                                                                        |
 | **Lien GP** (`payment_details`)           | Une GP invoice rattachée à un paiement                                              | Une GP invoice appartient à**un seul** paiement                                                                                                                                                                                                     |
 | **Historique** (`payment_history`)        | Le statut du paiement dans le temps                                                   | Le statut courant = la dernière ligne ; une ligne par changement de statut, par note, par lien GP créé                                                                                                                                            |
@@ -95,8 +95,10 @@ Le statut se calcule dans cet ordre ; la première règle vraie gagne :
   3. plusieurs groupes sont concernés → ils sont **fusionnés** dans un nouveau groupe (avertissement dans l'aperçu).
 - **Règles** :
   - au moins 2 lignes (un groupe compte pour une) ;
-  - **un seul client** : sinon c'est refusé ;
-  - les paiements sans client reçoivent le client du groupe ;
+  - **un seul client, ou des clients liés entre eux** (voir « Clients liés ») ; des clients non liés : refusé ;
+  - un paiement sans client reçoit le client des autres quand ils n'en ont qu'un ; quand ils ont **plusieurs clients**
+    (liés), c'est refusé : on choisit d'abord son client ;
+  - lier ne change jamais le client d'un paiement qui en a un ;
   - le porteur est le paiement le plus ancien, et tous les liens GP lui sont déplacés.
 - **Affichage** : dans la liste, une ligne « mère » s'ouvre sur ses paiements ; dans la vue, on voit le matching,
   puis la mère, puis les paiements dépliables.
@@ -106,6 +108,27 @@ Le statut se calcule dans cet ordre ; la première règle vraie gagne :
   - dans un groupe de deux, délier l'un dissout le groupe ;
   - « Unlink all » dissout le groupe : **tous les liens GP sont supprimés** et chaque paiement revient en NOT MATCHED.
 - Un paiement lié **ne peut pas être supprimé** : il faut d'abord le délier.
+- **Modifier un paiement lié** : son client change, **celui des autres ne change jamais** ; le nouveau client doit être
+  le même que celui des autres ou lié avec lui, sinon c'est refusé (« choisis un client lié, ou délie le paiement »).
+
+### Clients liés
+
+- **Id link** : colonne `client.id_link` (NULL = client seul), avec **sa propre séquence** `dbo.seq_client_id_link`.
+  Lier ou délier des clients n'écrit que cette colonne : **aucune clé étrangère n'est modifiée**, aucun paiement ne
+  change de client (migration `022`, avec le renommage de la colonne `account_number` en `cid`).
+- **Lier** : dans la liste des clients, « Link clients » fait apparaître des cases à cocher (choix gardé en changeant de
+  page ou de filtre) ; « Link (N) » ouvre une popup d'aperçu, rien n'est enregistré avant « Confirm link ». Mêmes trois
+  cas que les paiements (nouveau groupe, un groupe rejoint, groupes fusionnés avec avertissement), au moins 2 lignes
+  (un groupe compte pour une). **Aucune restriction** : n'importe quels clients (pays, CID présent ou non).
+- **Affichage** : pas de ligne mère ni de pli : les clients liés se suivent dans un **bloc teinté** avec une barre
+  d'accent et une icône de lien. Un groupe n'est jamais coupé par la pagination ; il apparaît si l'un de ses clients
+  correspond à la recherche (Client, CID, Country), avec tous les siens. Le tri se fait par blocs.
+- **Délier** : dans « Edit client », la carte « Linked clients » liste les autres clients et « Unlink » fait sortir ce
+  client du groupe (dans un groupe de deux, le groupe est défait). Autorisé même si des paiements de ces clients sont
+  liés entre eux : ces paiements restent liés.
+- **Paiements** : la liste des paiements filtrée par un client montre aussi les paiements des clients liés avec lui ;
+  des paiements de clients liés entre eux peuvent être liés. Dans un groupe de paiements aux clients différents, chaque
+  paiement garde son client ; la ligne mère (liste, vue, Excel) cite les clients séparés par une virgule.
 
 ## 7. GP invoices
 
@@ -140,8 +163,8 @@ Le statut se calcule dans cet ordre ; la première règle vraie gagne :
 
 ## 9. Le reste
 
-- **Clients** : nom et pays obligatoires, account number unique s'il est saisi. La suppression est refusée si le
-  client a des paiements.
+- **Clients** : nom et pays obligatoires, CID unique s'il est saisi. La suppression est refusée si le
+  client a des paiements ; supprimer un client d'un groupe de deux défait le groupe (voir « Clients liés »).
 - **Devises** : code unique (en majuscules). **USD** ne peut être ni modifiée ni supprimée. La suppression est
   refusée si la devise est utilisée. USD est proposée en premier dans les listes.
 - **Utilisateurs** (admin) : création avec mot de passe ; modification (nom, email unique, rôle, statut) sans mot de
@@ -181,7 +204,7 @@ Le statut se calcule dans cet ordre ; la première règle vraie gagne :
   se placent sur une même ligne, à côté des listes clients et pays, sous Status et Currency received : **Without
   client**, **Without invoice amount** et **Linked payments** (les paiements liés entre eux) ; les boutons (Filter,
   Reset, Link payments) sont juste en dessous, à côté des dates. Un groupe lié apparaît si l'un de ses paiements
-  correspond.
+  correspond. Filtrer par un client montre aussi les paiements des clients liés avec lui.
 - **Lien GP** (Link a GP invoice, Edit d'un lien) : ce n'est pas un filtre mais le choix d'**une** GP, donc une barre
   de recherche avec suggestions (`data-combobox`) : on tape un GP ID ou un montant, la liste de suggestions se
   filtre, un clic (ou flèches + Entrée) met la GP choisie **dans la barre elle-même**. Retaper oublie le choix ; du
@@ -224,9 +247,11 @@ quelle que soit leur devise :
 
 ## 11. État technique à retenir
 
-- **Migrations à lancer** si ce n'est pas fait : `019` (index sur `payment.date_payment`), `020` (account number
-  unique : le script liste les doublons et s'arrête s'il y en a) et `021` (description NOT NULL : le script liste
-  les paiements sans description et s'arrête s'il y en a).
+- **Migrations à lancer** si ce n'est pas fait : `019` (index sur `payment.date_payment`), `020` (CID
+  unique : le script liste les doublons et s'arrête s'il y en a), `021` (description NOT NULL : le script liste
+  les paiements sans description et s'arrête s'il y en a) et `022` (`account_number` renommé `cid`, index
+  `UQ_client_cid`, colonne `client.id_link` et séquence `seq_client_id_link` pour les clients liés ; à lancer
+  **avant** de démarrer la nouvelle version, sinon la validation Hibernate échoue).
 - **Données de test** : `database/staging/fictif.sql` (24 mois, clients africains, 5 devises, tous les statuts ;
   purge en fin de fichier).
 - **Statuts déjà en base** : ceux calculés avant la règle « invoice amount » (11/11) se corrigent à la prochaine
@@ -239,4 +264,4 @@ quelle que soit leur devise :
   - confirmations par la popup de l'application (`data-confirm`).
 - **Vérification** : les règles sont recontrôlées côté service, même quand l'écran les empêche déjà.
 - **Tests** : harnesses dans le scratchpad de la session (repositories, rendus des 54 pages, statuts, liaison, GP,
-  comptes, import, règle invoice amount, account number unique).
+  comptes, import, règle invoice amount, CID unique).

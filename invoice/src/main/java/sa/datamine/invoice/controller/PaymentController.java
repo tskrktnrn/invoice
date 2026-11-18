@@ -128,8 +128,8 @@ public class PaymentController {
             if (clientIds != null && clientIds.contains(client.getIdClient())) {
                 List<Integer> rest = new ArrayList<>(clientIds);
                 rest.remove(client.getIdClient());
-                activeFilters.add(new ActiveFilterDto("Client: " + (client.getAccountNumber() == null
-                        ? client.getName() : client.getName() + " - " + client.getAccountNumber()),
+                activeFilters.add(new ActiveFilterDto("Client: " + (client.getCid() == null
+                        ? client.getName() : client.getName() + " - " + client.getCid()),
                         listUrl(rest, countryIds, currencyId, statusCode,
                                 withoutClient, withoutInvoice, linked, dateFrom, dateTo)));
             }

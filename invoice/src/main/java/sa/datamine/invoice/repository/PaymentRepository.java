@@ -47,10 +47,12 @@ public interface PaymentRepository extends JpaRepository<Payment, Integer> {
     /**
      * Shared filter of the payment list. The client and country lists are only applied when their
      * flag is true (an empty IN list is not valid SQL, so callers pass a dummy id when the flag is false).
+     * A chosen client also brings the payments of the clients linked with it.
      * The status is the current one (latest history entry); a payment without history is NOT MATCHED.
      */
     String SEARCH_FILTER = """
-            where (:filterClients = false or c.idClient in :clientIds)
+            where (:filterClients = false or c.idClient in :clientIds
+                   or c.idLink in (select k.idLink from Client k where k.idClient in :clientIds))
               and (:filterCountries = false or co.idCountry in :countryIds)
               and (:currencyId is null or s.receivedCurrency.idCurrency = :currencyId)
               and (:withoutClient = false or s.client is null)

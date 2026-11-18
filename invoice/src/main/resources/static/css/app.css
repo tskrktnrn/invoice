@@ -942,6 +942,17 @@ a:hover {
     padding-left: 40px;
 }
 
+/* Client list, linked clients: they follow each other in one tinted block with an accent bar on its left. */
+.table > tbody > tr.client-linked {
+    border-left: 3px solid var(--accent);
+    --bs-table-bg: var(--accent-tint);
+}
+
+.client-link-icon {
+    margin-left: 6px;
+    color: var(--accent);
+}
+
 /* Payment list, linking: the check box column appears and the row actions wait (Filter and the pages still work). */
 .select-cell {
     display: none;

@@ -33,8 +33,8 @@
             <div>
                 <dt>Client</dt>
                 <dd>
-                    <span th:if="${group.client != null}" th:text="${group.client.name}">ACC-1001</span>
-                    <span th:if="${group.client == null}" class="no-description">Not assigned</span>
+                    <span th:if="${group.clientNames != null}" th:text="${group.clientNames}">ACC-1001</span>
+                    <span th:if="${group.clientNames == null}" class="no-description">Not assigned</span>
                 </dd>
             </div>
             <div>

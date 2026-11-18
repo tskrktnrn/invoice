@@ -65,12 +65,12 @@
                                 <span class="optional-label" th:if="${payment.idPayment != null}">Optional</span>
                             </label>
                             <input type="search" class="form-control select-search" data-select-search="clientId"
-                                   placeholder="Search a client or an account number..." aria-label="Search a client or an account number">
+                                   placeholder="Search a client or a CID..." aria-label="Search a client or a CID">
                             <select id="clientId" th:field="*{clientId}" class="form-select"
                                     th:required="${payment.idPayment == null}">
                                 <option value="">Select a client</option>
                                 <option th:each="c : ${clients}" th:value="${c.idClient}"
-                                        th:text="${c.accountNumber != null ? c.name + ' - ' + c.accountNumber : c.name}">ACC-1001</option>
+                                        th:text="${c.cid != null ? c.name + ' - ' + c.cid : c.name}">ACC-1001</option>
                             </select>
                             <p class="form-text" th:if="${linked}">
                                 Linked payment: the client is changed for every payment linked with it.

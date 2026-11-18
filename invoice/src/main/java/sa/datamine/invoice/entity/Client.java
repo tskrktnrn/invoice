@@ -32,11 +32,15 @@ public class Client {
     private String billingAddress;
 
     /** Client ID in the internal system (CID001...): optional, entered later; unique when given. */
-    @Column(name = "account_number", length = 100)
-    private String accountNumber;
+    @Column(name = "cid", length = 100)
+    private String cid;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "country_id", nullable = false,
             foreignKey = @ForeignKey(name = "FK_client_country"))
     private Country country;
+
+    /** Shared by the clients linked together (dbo.seq_client_id_link); null for a client alone. */
+    @Column(name = "id_link")
+    private Integer idLink;
 }

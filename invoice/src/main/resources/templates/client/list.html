@@ -39,7 +39,7 @@
         <!-- The search runs in the database, so it covers every page, not only the one shown. -->
         <form class="filter-form" method="get" th:action="@{/clients}">
 
-            <!-- Client | Account number | Country | buttons -->
+            <!-- Client | CID | Country | buttons -->
             <div class="filter-row filter-row-end">
                 <div>
                     <label for="name">Client</label>
@@ -48,8 +48,8 @@
                 </div>
 
                 <div>
-                    <label for="account">Account number</label>
-                    <input id="account" name="account" type="search" th:value="${account}"
+                    <label for="cid">CID</label>
+                    <input id="cid" name="cid" type="search" th:value="${cid}"
                            placeholder="Search internal client IDs...">
                 </div>
 
@@ -72,6 +72,14 @@
                     <a class="reset-button" th:href="@{/clients}">
                         Reset
                     </a>
+                    <!-- Linking: a check box appears on every row; "Link (N)" opens the confirmation -->
+                    <button type="button" class="reset-button" data-link-start>
+                        <i class="bi bi-link-45deg me-1"></i>Link clients
+                    </button>
+                    <button type="button" class="filter-button" data-link-open hidden disabled>
+                        <i class="bi bi-link-45deg me-1"></i>Link (<span data-link-count>0</span>)
+                    </button>
+                    <button type="button" class="reset-button" data-link-cancel hidden>Cancel</button>
                 </div>
             </div>
         </form>
@@ -80,28 +88,38 @@
         <div th:replace="~{fragments/filter :: summary(${page}, ${activeFilters}, '/clients')}"></div>
 
         <div class="table-responsive">
-            <table class="table" data-sortable>
+            <table class="table" data-sortable data-link-table data-link-key="clients"
+                   th:attr="data-preview-url=@{/clients/link/preview}">
                 <thead>
                 <tr>
+                    <th class="select-cell"><span class="visually-hidden">Link</span></th>
                     <th>Client</th>
-                    <th>Account Number</th>
+                    <th>CID</th>
                     <th>Billing Address</th>
                     <th>Country</th>
                     <th>Actions</th>
                 </tr>
                 </thead>
                 <tbody>
-                <tr th:each="client : ${clients}">
+                <!-- Clients linked together follow each other in one tinted block (the pager never splits a group) -->
+                <th:block th:each="group : ${rows}">
+                <tr th:each="client, position : ${group.clients}"
+                    th:classappend="${group.linked} ? (${position.first} ? 'client-linked' : 'client-linked client-linked-next')">
+                    <td class="select-cell">
+                        <input type="checkbox" class="form-check-input" th:value="${client.idClient}"
+                               aria-label="Choose this client">
+                    </td>
                     <td>
                         <div class="client-info">
                             <div class="client-avatar"
                                  th:text="${#strings.isEmpty(client.name) ? '?' : #strings.substring(client.name, 0, 1).toUpperCase()}">C</div>
                             <span class="client-name" th:text="${client.name}">Client name</span>
+                            <i th:if="${group.linked}" class="bi bi-link-45deg client-link-icon" title="Linked client"></i>
                         </div>
                     </td>
                     <td>
-                        <span th:if="${client.accountNumber != null}" th:text="${client.accountNumber}">CID001</span>
-                        <span th:if="${client.accountNumber == null}" class="no-description">Not entered yet</span>
+                        <span th:if="${client.cid != null}" th:text="${client.cid}">CID001</span>
+                        <span th:if="${client.cid == null}" class="no-description">Not entered yet</span>
                     </td>
                     <td>
                         <span th:if="${client.billingAddress != null}" th:text="${client.billingAddress}">Billing address</span>
@@ -124,9 +142,10 @@
                         </div>
                     </td>
                 </tr>
+                </th:block>
 
                 <tr th:if="${page.totalElements == 0 and #lists.isEmpty(activeFilters)}">
-                    <td colspan="5" class="empty-state">
+                    <td colspan="6" class="empty-state">
                         <div class="empty-icon"><i class="bi bi-people"></i></div>
                         <h3>No clients yet</h3>
                         <p>Create the first client.</p>
@@ -137,7 +156,7 @@
                 </tr>
 
                 <tr th:if="${page.totalElements == 0 and !#lists.isEmpty(activeFilters)}">
-                    <td colspan="5" class="empty-state">
+                    <td colspan="6" class="empty-state">
                         <div class="empty-icon"><i class="bi bi-search"></i></div>
                         <h3>No results</h3>
                         <p>No clients match your filters.</p>
@@ -149,6 +168,26 @@
 
         <div th:replace="~{fragments/pagination :: pager(${page}, ${pageBase}, 'page', '')}"></div>
     </section>
+
+    <!-- Linking: the group the chosen clients will make; nothing is saved before Confirm -->
+    <dialog id="link-dialog" class="dialog">
+        <form th:action="@{/clients/link}" method="post" data-link-form>
+            <div class="form-header">
+                <div class="header-icon"><i class="bi bi-link-45deg"></i></div>
+                <h1>Link clients</h1>
+                <p>Check what linking changes, then confirm.</p>
+            </div>
+            <div class="form-body" data-link-preview></div>
+            <div class="form-footer">
+                <button type="button" class="btn btn-light" data-dialog-close>
+                    <i class="bi bi-x-circle me-2"></i>Cancel
+                </button>
+                <button type="submit" class="btn btn-primary" data-link-submit>
+                    <i class="bi bi-link-45deg me-2"></i>Confirm link
+                </button>
+            </div>
+        </form>
+    </dialog>
 </main>
 </body>
 </html>

@@ -73,7 +73,7 @@ Fichiers voisins, à ne pas confondre :
 25. **[Règle]** **Ne pas sur-généraliser** : un fragment Thymeleaf seulement pour un bloc répété qui doit rester
     identique (messages, résumé de filtres, pagination, tuiles de matching). Sinon répéter le code, mais **de façon
     cohérente** partout.
-26. **[Pratique]** **Vocabulaire fixe** (chapitre 10.3) : Payment, GP invoice, Account number, Invoice amount, Amount
+26. **[Pratique]** **Vocabulaire fixe** (chapitre 10.3) : Payment, GP invoice, CID, Invoice amount, Amount
     received, Unallocated…
 27. **[Règle]** Un blocage d'outil ou de permission : **ne pas contourner**, expliquer et laisser l'utilisateur décider.
 28. **[Règle]** Dataviz : **forme d'abord, couleur ensuite**, une table jumelle pour chaque graphique, un clic ouvre la
@@ -133,7 +133,7 @@ supprime **jamais** un utilisateur, on change son statut). Le fichier Power BI e
 (authentifié).
 
 ### 1.5 Scripts de base de données
-`database/migrations/NNN-migration_<description>.sql` (000 à 021 à ce jour) pour **faire évoluer une base existante** ;
+`database/migrations/NNN-migration_<description>.sql` (000 à 022 à ce jour) pour **faire évoluer une base existante** ;
 `database/staging/` pour **(re)créer** : `init.sql` (base, login, utilisateur, droits), `table.sql` (tout le schéma),
 `data.sql` (référentiels : statuts, rôles, pays, USD/ZAR, utilisateurs), `fictif.sql` (données de test sur 24 mois,
 avec purge commentée), `reset.sql` (vide les paiements et leurs dépendances). **Les deux dossiers évoluent ensemble.**
@@ -177,6 +177,10 @@ request dans `dev`). `main`, `spreadsheet` (ancien nom du module), `features/imp
   requêtes ; **matching sur l'invoice amount** ; camembert ; séparateurs de milliers ; dates sans heure ; tri par
   colonne ; **standardisation des messages** (chapitre 8) ; `SCENARIO.md`, `DOCUMENTATION.docx`, `fictif.sql` ;
   description NOT NULL ; huit KPI ; pastilles de filtre ; barre de recherche à suggestions pour la GP.
+- **18/11** : `account_number` devient **CID** partout (colonne, champ, URL, libellés : migration `022`) ; **clients
+  liés** (`client.id_link`, séquence propre, liste des clients en blocs teintés, « Unlink » dans Edit client) ;
+  filtre des paiements par client étendu aux clients liés ; paiements de clients liés acceptés ; **aucune mise à jour
+  de clé étrangère** (« pas de update de FK cette fois-ci »).
 
 ### 2.2 Renversements à connaître (la dernière décision gagne)
 | Sujet | Avant | Maintenant |
@@ -192,6 +196,7 @@ request dans `dev`). `main`, `spreadsheet` (ancien nom du module), `features/imp
 | Suppression d'utilisateur | prévue | **supprimée** : statut seulement |
 | Invoice currency | USD seulement | **toute devise** |
 | Montant minimum / maximum en filtre | présent | retiré (« l'affichage est plus beau et aligné ») |
+| Client d'un groupe de paiements | un seul client, propagé aux paiements liés à l'édition (11/11) | un client **ou des clients liés entre eux** ; l'édition d'un paiement **ne change jamais** le client des autres (18/11) |
 | `GP ID` comme libellé de colonne | `GP ID` | « GP invoice » dans les libellés, **GP ID** gardé pour l'identifiant saisi (colonne `reference`) |
 
 ---
@@ -326,7 +331,7 @@ info-bulle `ⓘ` si la définition n'est pas évidente.
 | Index unique | `UX_` + table + colonne | `UX_payment_details_gp_invoice_id` |
 | Index filtré | index avec `WHERE col IS NOT NULL` pour une colonne nullable | `IX_payment_id_link` |
 
-Écart connu : l'index `UQ_client_account_number` (migration 020) est un **index unique filtré** nommé avec le préfixe
+Écart connu : l'index `UQ_client_cid` (migrations 020 et 022) est un **index unique filtré** nommé avec le préfixe
 `UQ_` alors que la convention donne `UX_` aux index uniques. Ne pas le renommer sans migration (voir chapitre 18).
 
 ### 5.2 Types et valeurs
@@ -341,8 +346,8 @@ info-bulle `ⓘ` si la définition n'est pas évidente.
 
 ### 5.3 Contraintes utilisées
 Paire invoice amount / devise (`CK_payment_invoice_pair`), montants `>= 0`, `received_amount` et sa devise `NOT NULL`,
-`description` `NOT NULL` (021), `client_id` nullable (paiement importé), account number **unique s'il est renseigné**
-(index filtré, 020), une GP invoice appartient à **un seul** paiement (`UX_payment_details_gp_invoice_id`), codes de
+`description` `NOT NULL` (021), `client_id` nullable (paiement importé), CID **unique s'il est renseigné**
+(index filtré, 020 et 022), une GP invoice appartient à **un seul** paiement (`UX_payment_details_gp_invoice_id`), codes de
 statut uniques, `reference` de GP unique **sans tenir compte de la casse** (contrôlé côté service aussi).
 
 ### 5.4 Scripts de migration (`database/migrations`)
@@ -355,7 +360,10 @@ statut uniques, `reference` de GP unique **sans tenir compte de la casse** (cont
 - **Données en conflit** (passage à `NOT NULL`, à `UNIQUE`) : le script **liste les lignes fautives** (`SELECT`) puis
   `THROW 50<NNN>, N'…', 1;` sans rien modifier. Il n'invente jamais de valeurs. Codes `THROW` : `50` + numéro de
   migration (50020, 50021) ; `501xx` pour `fictif.sql`.
-- Un `ALTER COLUMN` est **bloqué par un index dépendant** (erreur 5074) : supprimer puis recréer l'index.
+- Un `ALTER COLUMN` **ou un renommage de colonne** (`sp_rename`) est **bloqué par un index dépendant** (erreurs 5074 et
+  4922), notamment un **index filtré** dont le `WHERE` cite la colonne : supprimer l'index, modifier la colonne, puis le
+  recréer, dans une transaction avec `SET XACT_ABORT ON`. Un lot `GO` qui échoue **n'arrête pas les suivants** : chaque
+  lot teste l'état réel (le script se relance après n'importe quel arrêt). Exemple : migration 022.
 - `GO` sépare les lots : les variables `DECLARE` ne passent pas d'un lot à l'autre.
 - Une **séquence** demande `GRANT UPDATE ON OBJECT::dbo.seq_… TO invoice_app`. Le compte applicatif ne fait que lire /
   écrire les tables (aucun DDL).
@@ -371,7 +379,7 @@ statut uniques, `reference` de GP unique **sans tenir compte de la casse** (cont
   purge : GP `GPF-…`, comptes `CID-F…`, première note d'historique « Created (fictitious data) » ou « Imported from
   FIC-… ». Toute nouvelle contrainte de base doit être respectée par ce jeu de test.
 - Les noms de clients de démonstration suivent la sémantique réelle : **Client** = ce que donne la banque (nom,
-  société, numéro de compte bancaire) ; **Account number** = identifiant interne `CID001`, saisi plus tard.
+  société, numéro de compte bancaire) ; **CID** = identifiant interne `CID001`, saisi plus tard.
 
 ### 5.6 Cascade d'une contrainte « base → métier → affichage » **[Règle]**
 Quand une colonne devient `NOT NULL`, `UNIQUE`, plus courte, ou d'un autre type, **tout** suit dans le même changement :
@@ -479,7 +487,7 @@ service ; il reste obligatoire là où la règle le veut (création).
 | Exception | Quand | Effet |
 |---|---|---|
 | `BusinessException` | refus ou échec que l'utilisateur peut corriger | message affiché tel quel |
-| `FieldException(champ, message)` | le refus concerne **un champ** (email déjà pris, rôle propre, account number déjà pris) | affiché sous le champ |
+| `FieldException(champ, message)` | le refus concerne **un champ** (email déjà pris, rôle propre, CID déjà pris) | affiché sous le champ |
 | `NotFoundException("Payment")` | l'enregistrement de la page ou de l'action n'existe pas | page **404** avec la raison (`GlobalExceptionHandler`) ; ou message de page si l'action est attrapée |
 | `GpAlreadyUsedException` (sous-classe) | la GP appartient déjà à un autre paiement | message + lien « Open … » vers ce paiement |
 | autre exception | **bug** | page 500 générique ; détails dans les logs |
@@ -551,10 +559,12 @@ sont stockées en **UTC** et affichées en heure locale. Toute action qui modifi
 - **GP invoice** : créée `PENDING VALIDATION` ; validation **admin seulement** ; on ne « dévalide » pas ; une GP validée
   qui change réellement repasse en attente et recalcule son paiement ; suppression refusée si utilisée ; une GP
   validée ne se supprime que par un admin.
-- **Paiements liés** : au moins 2 lignes, **un seul client**, le plus ancien porte les liens GP, fusion de groupes avec
+- **Paiements liés** : au moins 2 lignes, **un seul client ou des clients liés entre eux**, le plus ancien porte les liens GP, fusion de groupes avec
   avertissement, délier = le paiement revient `NOT MATCHED`, « Unlink all » supprime les liens GP du groupe ; un paiement
   lié ne se supprime pas.
-- **Clients** : suppression refusée s'ils ont des paiements ; account number unique.
+- **Clients** : suppression refusée s'ils ont des paiements ; CID unique ; **clients liés** (`id_link`, séquence
+  `seq_client_id_link`) : lier / délier n'écrit que `id_link`, jamais une clé étrangère ; les paiements liés ont un client
+  ou des clients liés entre eux ; filtrer les paiements par un client inclut les clients liés avec lui.
 - **Devises** : USD ni modifiable ni supprimable ; devise utilisée non supprimable ; devise reçue USD / ZAR seulement.
 - **Utilisateurs** : on ne change jamais son propre rôle ni son propre statut ; pas de suppression ; changement de
   statut historisé.
@@ -658,7 +668,7 @@ actions **Edit** dans le bloc concerné. **Popup** : `<dialog class="dialog">` n
   payments » ; ligne 2 = Payment date from | to |
   boutons Filter / Reset / Link payments sur deux colonnes).
 - **Requêtes en base**, bouton **Filter** et **Reset** ; jamais de recherche déclenchée par Entrée en JS.
-- Recherche client : **nom ou account number**, affichés `nom - account number` ; sélections multiples avec **boîte de
+- Recherche client : **nom ou CID**, affichés `nom - CID` ; sélections multiples avec **boîte de
   recherche** (`data-select-search`), un clic sur une option bascule la sélection.
 - Un filtre actif = une **chip** qu'on retire d'un clic ; les filtres sont **conservés** d'une page à l'autre.
 - Pas de filtre inutile (le min / max de montant a été retiré).
@@ -671,7 +681,7 @@ actions **Edit** dans le bloc concerné. **Popup** : `<dialog class="dialog">` n
 ### 9.5 Formulaires **[Règle]**
 Compacts, fluides, faciles à remplir. Montant et devise **sur une ligne** (`input-group`). USD **proposé en premier**
 dans les listes de devises. Champs obligatoires `*`, facultatifs « Optional ». Zone de note **sur une seule ligne**.
-Placeholders cohérents : client « Name or bank account number, as given by the bank » ; account number « Client ID in the
+Placeholders cohérents : client « Name or bank account number, as given by the bank » ; CID « Client ID in the
 internal system, can be entered later » ; montants `0.00`. Le **choix d'un seul enregistrement** (une GP invoice) se
 fait par une **barre de recherche à suggestions** (`data-combobox`) qui **affiche le choix dans la barre** ; un **filtre**
 utilise la sélection multiple avec recherche. Le formulaire refusé est réaffiché avec la saisie et la raison.
@@ -752,7 +762,7 @@ fragments dans `templates/fragments/` ; classes CSS en kebab-case ; attributs `d
 | Facture du système interne | **GP invoice** (identifiant saisi : **GP ID**) | GP, invoice (seul) |
 | Lien paiement / GP | **GP invoice link** | GP details |
 | Nom donné par la banque | **Client** | Customer |
-| Identifiant interne du client | **Account number** (CID001) | Client ID |
+| Identifiant interne du client | **CID** (CID001) | Client ID, Account number |
 | Montant facturé | **Invoice amount** | Invoice |
 | Montant reçu | **Amount received** (devise : **Currency received**) | Received (seul) |
 | Retenue | **WHT** | Tax |
@@ -1041,7 +1051,7 @@ Chacune est une idée de l'assistant, **non décidée**. Priorité : A = importa
 | P8 | Les statuts sont des **chaînes** dans les services (`"NOT MATCHED"`) | enums `PaymentStatusCode`, `GpInvoiceStatusCode` (valeur = code de base), couleur CSS générée / vérifiée | B / M |
 | P9 | `UserFormDto` utilise Bean Validation, les autres formulaires non | une seule approche : contrôles dans les services (garder `@Valid` seulement si on l'étend partout) | B / S |
 | P10 | `PaymentController` (434 lignes) mélange liste, vue, enregistrement, import, pièces jointes | extraire `PaymentImportController` et `PaymentAttachmentController` | B / M |
-| P11 | Nommage des index uniques : `UQ_client_account_number` vs `UX_payment_details_gp_invoice_id` | renommer par une migration `022` (à lancer par l'utilisateur) ou documenter l'écart | C / S |
+| P11 | Nommage des index uniques : `UQ_client_cid` vs `UX_payment_details_gp_invoice_id` | `UQ_client_cid` a été renommé par la migration `022` mais garde `UQ_` ; renommer en `UX_` par une migration (à lancer par l'utilisateur) ou documenter l'écart | C / S |
 | P12 | `date_payment` est `DATETIME2` alors que l'heure n'est plus affichée (hack « garde l'heure si le jour ne change pas ») | passer la colonne en `DATE` (migration + entité + `LocalDate`) | B / M |
 | P13 | Messages dispersés (≈ 70 littéraux) | catalogue `messages.properties` + `MessageSource` ; test qui vérifie le format « quoi : raison. que faire. » | B / L |
 | P14 | Coverage d'audit inégal : certains refus sont audités en `FAILURE`, d'autres non | inventaire des actions qui modifient des données + règle « succès **et** refus » + test | B / M |

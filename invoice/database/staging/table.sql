@@ -96,8 +96,9 @@ BEGIN
         id_client       INT IDENTITY(1,1) NOT NULL,
         name            NVARCHAR(150)     NOT NULL,  -- what the bank gives: client or company name, bank account number...
         billing_address NVARCHAR(500)     NULL,
-        account_number  NVARCHAR(100)     NULL,      -- client ID in the internal system (CID001...), entered later, unique
+        cid             NVARCHAR(100)     NULL,      -- client ID in the internal system (CID001...), entered later, unique
         country_id      INT               NOT NULL,
+        id_link         INT               NULL,      -- clients linked together share it (dbo.seq_client_id_link); NULL = alone
         CONSTRAINT PK_client PRIMARY KEY CLUSTERED (id_client),
         CONSTRAINT FK_client_country FOREIGN KEY (country_id)
             REFERENCES dbo.country (id_country)
@@ -105,10 +106,21 @@ BEGIN
 
     CREATE NONCLUSTERED INDEX IX_client_country_id ON dbo.client (country_id);
     CREATE NONCLUSTERED INDEX IX_client_name       ON dbo.client (name);
-    -- Unique when given: any number of clients can still have no account number (NULL).
-    CREATE UNIQUE NONCLUSTERED INDEX UQ_client_account_number ON dbo.client (account_number)
-        WHERE account_number IS NOT NULL;
+    -- Unique when given: any number of clients can still have no CID (NULL).
+    CREATE UNIQUE NONCLUSTERED INDEX UQ_client_cid ON dbo.client (cid)
+        WHERE cid IS NOT NULL;
+    CREATE NONCLUSTERED INDEX IX_client_id_link    ON dbo.client (id_link)
+        WHERE id_link IS NOT NULL;
 END;
+GO
+
+-- One value per group of linked clients (client.id_link). Granted to the application account like seq_id_link.
+IF OBJECT_ID(N'dbo.seq_client_id_link', N'SO') IS NULL
+    CREATE SEQUENCE dbo.seq_client_id_link AS INT START WITH 1 INCREMENT BY 1;
+GO
+
+IF DATABASE_PRINCIPAL_ID(N'invoice_app') IS NOT NULL
+    GRANT UPDATE ON OBJECT::dbo.seq_client_id_link TO invoice_app;
 GO
 
 IF OBJECT_ID(N'dbo.app_user', N'U') IS NULL

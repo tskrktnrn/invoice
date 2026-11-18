@@ -198,9 +198,14 @@ public class PaymentService {
         payment.setDatePayment(current != null && current.toLocalDate().equals(form.getDatePayment())
             ? current : form.getDatePayment().atStartOfDay());
         if (payment.getIdLink() != null) {
-            // The payments linked together share their client.
-            paymentRepository.findByIdLinkOrderByDatePaymentAscIdPaymentAsc(payment.getIdLink())
-                    .forEach(linked -> linked.setClient(payment.getClient()));
+            // The payments linked together have one client, or clients linked together: the others never change.
+            PaymentGroupDto group = new PaymentGroupDto(payment.getIdLink(),
+                    paymentRepository.findByIdLinkOrderByDatePaymentAscIdPaymentAsc(payment.getIdLink()));
+            if (!group.isClientsCompatible()) {
+                throw new BusinessException("Payment not saved: its client is not linked with the clients of the "
+                        + "payments linked with it (" + group.getClientNames() + "). "
+                        + "Choose a linked client, or unlink the payment first.");
+            }
         }
 
         Payment savedPayment = paymentRepository.save(payment);

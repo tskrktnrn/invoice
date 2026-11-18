@@ -341,17 +341,19 @@ document.addEventListener("click", function (event) {
 });
 
 /*
- * Payment list, linking: "Link payments" shows a check box on every row (linked payments have one for their group);
- * the row actions wait. The choice is kept while filtering and changing page (session storage of the tab).
- * "Link (N)" opens the confirmation dialog, filled by the server with the group the payments will make.
+ * Payment and client lists, linking: "Link payments" / "Link clients" shows a check box on every row (linked payments
+ * have one for their group); the row actions wait. The choice is kept while filtering and changing page (session
+ * storage of the tab, one per list: data-link-key). "Link (N)" opens the confirmation dialog, filled by the server
+ * with the group the chosen rows will make.
  */
 (function () {
     const table = document.querySelector("[data-link-table]");
     if (!table) {
         return;
     }
-    const MODE = "payments.linking";
-    const CHOSEN = "payments.linkChosen";
+    const KEY = table.dataset.linkKey || "payments";
+    const MODE = KEY + ".linking";
+    const CHOSEN = KEY + ".linkChosen";
     function read(key) {
         try {
             return sessionStorage.getItem(key);
@@ -592,7 +594,8 @@ document.addEventListener("click", function (event) {
 /*
  * Sort by column (lists and dashboard tables with data-sortable): a click on a header sorts the rows of the page by
  * that column, ascending then descending; one column at a time. Empty values ("None", "Not provided") go last.
- * The rows that belong to a row move with it (payments of a linked group, opened audit details).
+ * The rows that belong to a row move with it (payments of a linked group, the clients that follow the first one
+ * of a block of linked clients, opened audit details).
  */
 (function () {
     const EMPTY = new Set(["", "None", "Not provided", "-"]);
@@ -624,7 +627,8 @@ document.addEventListener("click", function (event) {
         return String(a).localeCompare(String(b), "en", { numeric: true, sensitivity: "base" });
     }
     function attached(row) {
-        return row.classList.contains("group-child") || row.classList.contains("audit-detail-row");
+        return row.classList.contains("group-child") || row.classList.contains("client-linked-next")
+            || row.classList.contains("audit-detail-row");
     }
 
     document.querySelectorAll("table[data-sortable] thead th").forEach(function (th) {

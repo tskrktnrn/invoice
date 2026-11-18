@@ -1,0 +1,50 @@
+<!--
+  Content of the "Link clients" dialog of the client list (GET /clients/link/preview): the group the chosen clients
+  will make. Nothing is saved before "Confirm link"; no payment changes client.
+-->
+<div xmlns:th="http://www.thymeleaf.org" th:remove="tag">
+
+    <div th:if="${plan.error}" class="alert alert-danger mb-0" data-link-error>
+        <span th:text="${plan.error}">Error</span>
+    </div>
+
+    <th:block th:unless="${plan.error}">
+
+        <div th:if="${plan.merging}" class="alert alert-warning">
+            Some of these clients are already linked, in different groups. All these groups are merged into one:
+            <ul class="mb-0 mt-1">
+                <li th:each="existing : ${plan.existingGroups}" th:text="${existing.names}">A, B</li>
+            </ul>
+        </div>
+        <div th:if="${#lists.size(plan.existingGroups) == 1}" class="alert alert-info">
+            They join the clients already linked: <span th:text="${plan.existingGroups[0].names}">A, B</span>.
+        </div>
+
+        <table class="table table-compact">
+            <thead>
+            <tr>
+                <th>Client</th>
+                <th>CID</th>
+                <th>Country</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="client : ${plan.group.clients}">
+                <td th:text="${client.name}">Acme</td>
+                <td>
+                    <span th:if="${client.cid != null}" th:text="${client.cid}">CID001</span>
+                    <span th:if="${client.cid == null}" class="no-description">Not entered yet</span>
+                </td>
+                <td th:text="${client.country.name}">Madagascar</td>
+            </tr>
+            </tbody>
+        </table>
+
+        <ul class="link-consequences">
+            <li>Payments of any of these clients can then be linked together.</li>
+            <li>The payments of one of them also show when you filter the payment list by another one.</li>
+        </ul>
+
+    </th:block>
+
+</div>

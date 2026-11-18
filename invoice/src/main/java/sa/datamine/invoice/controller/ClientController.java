@@ -39,44 +39,44 @@ public class ClientController {
     @GetMapping
     public String list(
             @RequestParam(required = false) String name,
-            @RequestParam(required = false) String account,
+            @RequestParam(required = false) String cid,
             @RequestParam(required = false) Integer countryId,
             @RequestParam(defaultValue = "0") int page,
             Model model) {
-        var result = clientService.findPage(name, account, countryId, page);
+        var result = clientService.findPage(name, cid, countryId, page);
         var countries = clientService.getCountries();
 
         model.addAttribute("page", result);
-        model.addAttribute("clients", result.getContent());
+        model.addAttribute("rows", result.getContent());
         model.addAttribute("name", name);
-        model.addAttribute("account", account);
+        model.addAttribute("cid", cid);
         model.addAttribute("countryId", countryId);
         model.addAttribute("countries", countries);
 
         // Pager links keep every filter.
-        String base = listUrl(name, account, countryId);
+        String base = listUrl(name, cid, countryId);
         model.addAttribute("pageBase", base + (base.contains("?") ? "&" : "?"));
 
         // One removable chip per active filter.
         List<ActiveFilterDto> activeFilters = new ArrayList<>();
         if (hasText(name)) {
-            activeFilters.add(new ActiveFilterDto("Client: " + name.trim(), listUrl(null, account, countryId)));
+            activeFilters.add(new ActiveFilterDto("Client: " + name.trim(), listUrl(null, cid, countryId)));
         }
-        if (hasText(account)) {
-            activeFilters.add(new ActiveFilterDto("Account number: " + account.trim(), listUrl(name, null, countryId)));
+        if (hasText(cid)) {
+            activeFilters.add(new ActiveFilterDto("CID: " + cid.trim(), listUrl(name, null, countryId)));
         }
         countries.stream().filter(country -> country.getIdCountry().equals(countryId)).findFirst()
                 .ifPresent(country -> activeFilters.add(
-                        new ActiveFilterDto("Country: " + country.getName(), listUrl(name, account, null))));
+                        new ActiveFilterDto("Country: " + country.getName(), listUrl(name, cid, null))));
         model.addAttribute("activeFilters", activeFilters);
         return "client/list";
     }
 
     /** URL of the client list with the given filters (and no page number). */
-    private String listUrl(String name, String account, Integer countryId) {
+    private String listUrl(String name, String cid, Integer countryId) {
         return UriComponentsBuilder.fromPath("/clients")
                 .queryParamIfPresent("name", Optional.ofNullable(name).filter(this::hasText).map(String::trim))
-                .queryParamIfPresent("account", Optional.ofNullable(account).filter(this::hasText).map(String::trim))
+                .queryParamIfPresent("cid", Optional.ofNullable(cid).filter(this::hasText).map(String::trim))
                 .queryParamIfPresent("countryId", Optional.ofNullable(countryId))
                 .build().encode().toUriString();
     }
@@ -97,9 +97,11 @@ public class ClientController {
         return form(model);
     }
 
-    /** The client form (its client is in the model) with the countries to choose from. */
+    /** The client form (its client is in the model) with the countries to choose from and the clients linked with it. */
     private String form(Model model) {
         model.addAttribute("countries", clientService.getCountries());
+        Client client = (Client) model.getAttribute("client");
+        model.addAttribute("linkedClients", clientService.findLinkedWith(client.getIdClient()));
         return "client/form";
     }
 
@@ -127,7 +129,7 @@ public class ClientController {
             RedirectAttributes redirectAttributes) {
         // Stored without surrounding spaces; an optional field left blank is stored as NULL, never as "".
         client.setName(client.getName() == null ? null : client.getName().trim());
-        client.setAccountNumber(hasText(client.getAccountNumber()) ? client.getAccountNumber().trim() : null);
+        client.setCid(hasText(client.getCid()) ? client.getCid().trim() : null);
         client.setBillingAddress(hasText(client.getBillingAddress()) ? client.getBillingAddress().trim() : null);
         if (result.hasErrors()) {
             return form(model);
@@ -140,7 +142,7 @@ public class ClientController {
         try {
             saved = clientService.save(client);
         } catch (FieldException exception) {
-            // Account number already used: shown under its field.
+            // CID already used: shown under its field.
             result.rejectValue(exception.getField(), "invalid", exception.getMessage());
             return form(model);
         } catch (BusinessException exception) {

@@ -28,7 +28,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.PaymentGroupDto;
-import sa.datamine.invoice.entity.Client;
 import sa.datamine.invoice.entity.GpInvoice;
 import sa.datamine.invoice.entity.Payment;
 import sa.datamine.invoice.entity.PaymentDetails;
@@ -146,6 +145,7 @@ public class PaymentReportService {
             cell(mother, 0, styles.mother).setCellValue("The next " + payments.size() + " are linked");
             writeGroupCells(mother, styles.mother, styles.motherMoney, group, status, comment);
         }
+        boolean severalClients = group.getClients().size() > 1;
         for (int line = 0; line < Math.max(payments.size(), gps.size()); line++) {
             Row row = sheet.createRow(next++);
             if (line < payments.size()) {
@@ -153,6 +153,11 @@ public class PaymentReportService {
                 cell(row, 0, styles.text).setCellValue(payment.getDescription());
                 cell(row, 1, styles.date).setCellValue(payment.getDatePayment().toLocalDate());
                 if (group.isLinked()) {
+                    if (severalClients && payment.getClient() != null) {
+                        // Clients linked together: each payment names its own client.
+                        cell(row, 2, styles.text).setCellValue(payment.getClient().getName());
+                        cell(row, 3, styles.text).setCellValue(payment.getClient().getCountry().getName());
+                    }
                     amount(row, 4, payment.getInvoiceAmount(), styles.money);
                 } else {
                     writeGroupCells(row, styles.text, styles.money, group, status, comment);
@@ -171,10 +176,9 @@ public class PaymentReportService {
     /** Client, country, invoice amount and currency, status and comment: the cells of a payment alone or a group. */
     private static void writeGroupCells(Row row, CellStyle text, CellStyle money, PaymentGroupDto group,
                                         String status, String comment) {
-        Client client = group.getClient();
-        if (client != null) {
-            cell(row, 2, text).setCellValue(client.getName());
-            cell(row, 3, text).setCellValue(client.getCountry().getName());
+        if (group.getClientNames() != null) {
+            cell(row, 2, text).setCellValue(group.getClientNames());
+            cell(row, 3, text).setCellValue(group.getCountryNames());
         }
         amount(row, 4, group.getInvoiceTotal(), money);
         if (group.getInvoiceCurrency() != null) {

@@ -66,17 +66,17 @@
 
             <form class="filter-form" method="get" th:action="@{/payments}">
 
-                <!-- Row 1: Clients (client - account number) | Countries | Status | Currency received, and under the
+                <!-- Row 1: Clients (client - CID) | Countries | Status | Currency received, and under the
                      last two the toggles (Without client, Without invoice amount, Linked payments) on one line -->
                 <div class="filter-row">
                     <div>
                         <label for="clientIds">Clients</label>
                         <input type="search" class="select-search" data-select-search="clientIds"
-                               placeholder="Search clients or account numbers..." aria-label="Search clients or account numbers">
+                               placeholder="Search clients or CIDs..." aria-label="Search clients or CIDs">
                         <select id="clientIds" name="clientIds" multiple size="4">
                             <option th:each="c : ${clients}"
                                     th:value="${c.idClient}"
-                                    th:text="${c.accountNumber != null ? c.name + ' - ' + c.accountNumber : c.name}"
+                                    th:text="${c.cid != null ? c.name + ' - ' + c.cid : c.name}"
                                     th:selected="${#lists.contains(selectedClientIds, c.idClient)}">
                             </option>
                         </select>
@@ -225,11 +225,11 @@
                         </td>
                         <td th:text="${#temporals.format(row.datePayment, 'yyyy-MM-dd')}">2026-01-01</td>
                         <td>
-                            <span th:if="${row.client != null}" class="client-name"
-                                  th:title="${row.client.accountNumber}" th:text="${row.client.name}">ACC-1001</span>
-                            <span th:unless="${row.client != null}" class="no-description">Not assigned</span>
+                            <span th:if="${row.clientNames != null}" class="client-name"
+                                  th:title="${row.cids}" th:text="${row.clientNames}">ACC-1001</span>
+                            <span th:unless="${row.clientNames != null}" class="no-description">Not assigned</span>
                         </td>
-                        <td th:text="${row.client != null ? row.client.country.name : 'Not provided'}">Country</td>
+                        <td th:text="${row.countryNames != null ? row.countryNames : 'Not provided'}">Country</td>
                         <td class="num">
                             <div class="money" th:if="${row.receivedTotal != null}">
                                 <span class="amount" th:text="${#numbers.formatDecimal(row.receivedTotal, 1, 'COMMA', 2, 'POINT')}">1000.00</span>
@@ -306,11 +306,11 @@
                         <!-- Payment date -->
                         <td th:text="${#temporals.format(s.datePayment, 'yyyy-MM-dd')}">2026-01-01</td>
 
-                        <!-- Client name (its account number appears on hover) -->
+                        <!-- Client name (its CID appears on hover) -->
                         <td>
                             <span th:if="${s.client != null}"
                                   class="client-name"
-                                  th:title="${s.client.accountNumber}"
+                                  th:title="${s.client.cid}"
                                   th:text="${s.client.name}">ACC-1001</span>
                             <!-- An imported payment has no client until one is selected -->
                             <span th:unless="${s.client != null}" class="no-description">Not assigned</span>

@@ -1,5 +1,7 @@
 package sa.datamine.invoice.repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -14,27 +16,52 @@ import sa.datamine.invoice.entity.Client;
 public interface ClientRepository extends JpaRepository<Client, Integer> {
 
     /**
+     * Key of a row of the client list: a client alone is its own row (its id), the clients linked together make one
+     * row (minus their link id, so that both kinds of keys never meet).
+     */
+    String ROW_KEY = "coalesce(-c.idLink, c.idClient)";
+
+    /**
      * Filter of the client list: no pattern = every client; otherwise a client matches when its name
-     * OR its account number matches (a null pattern, from an empty search bar, never matches).
+     * OR its CID matches (a null pattern, from an empty search bar, never matches).
      * The country (null = any country) applies on top. Patterns come from PageSupport.containsPattern.
      */
     String SEARCH_FILTER = """
-            where ((:namePattern is null and :accountPattern is null)
+            where ((:namePattern is null and :cidPattern is null)
                    or lower(c.name) like :namePattern escape '!'
-                   or lower(c.accountNumber) like :accountPattern escape '!')
+                   or lower(c.cid) like :cidPattern escape '!')
               and (:countryId is null or c.country.idCountry = :countryId)
             """;
 
-    /** One page of the clients that match the search (country loaded in the same query), alphabetical. */
-    @EntityGraph(attributePaths = "country")
-    @Query(value = "select c from Client c " + SEARCH_FILTER + " order by c.name asc",
-           countQuery = "select count(c) from Client c " + SEARCH_FILTER)
-    Page<Client> search(
+    /**
+     * One page of rows of the client list: a row (a client alone or a group of linked clients) is shown when one of
+     * its clients matches the search. Alphabetical, a group by its first client.
+     */
+    @Query(value = "select " + ROW_KEY + " from Client c " + SEARCH_FILTER
+            + " group by " + ROW_KEY + " order by min(c.name), min(c.idClient)",
+           countQuery = "select count(distinct " + ROW_KEY + ") from Client c " + SEARCH_FILTER)
+    Page<Integer> searchRowKeys(
             @Param("namePattern") String namePattern,
-            @Param("accountPattern") String accountPattern,
+            @Param("cidPattern") String cidPattern,
             @Param("countryId") Integer countryId,
             Pageable pageable);
 
-    /** The client that has this account number, whatever its case (the unique index ignores the case too). */
-    Optional<Client> findFirstByAccountNumberIgnoreCase(String accountNumber);
+    /** Every client of the given rows (all the clients of a group), country loaded, alphabetical. */
+    @Query("select c from Client c join fetch c.country where " + ROW_KEY + " in :keys order by c.name, c.idClient")
+    List<Client> findByRowKeys(@Param("keys") Collection<Integer> keys);
+
+    /** The clients linked together, alphabetical. */
+    @EntityGraph(attributePaths = "country")
+    List<Client> findByIdLinkOrderByNameAscIdClientAsc(Integer idLink);
+
+    /** The given clients with their country (the link confirmation shows it). */
+    @EntityGraph(attributePaths = "country")
+    List<Client> findByIdClientIn(Collection<Integer> idClients);
+
+    /** The client that has this CID, whatever its case (the unique index ignores the case too). */
+    Optional<Client> findFirstByCidIgnoreCase(String cid);
+
+    /** Link id of a new group of linked clients. */
+    @Query(value = "SELECT NEXT VALUE FOR dbo.seq_client_id_link", nativeQuery = true)
+    Integer nextLinkId();
 }

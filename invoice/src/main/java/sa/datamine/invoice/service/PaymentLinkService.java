@@ -4,9 +4,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.TreeMap;
-import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +27,9 @@ import sa.datamine.invoice.repository.PaymentRepository;
  *   <li>Linking needs two rows at least (a payment alone, or a group of linked payments). None linked yet: a new
  *       link id (dbo.seq_id_link). One group among them: the others join it. Several groups: they are merged
  *       under a new link id.</li>
- *   <li>Linked payments have one client: a payment without client receives it; two different clients are refused.</li>
+ *   <li>Linked payments have one client, or clients linked together (see ClientLinkService). A payment without
+ *       client receives the client of the others when they have one only; with several clients it is refused (the
+ *       client is chosen first). Clients that are not linked together are refused.</li>
  *   <li>The GP invoice links of a group are carried by its oldest payment (smallest id): the others' move to it.</li>
  *   <li>Unlinking one payment of three or more: it keeps no GP invoice link (it becomes NOT MATCHED); when it carried
  *       the links, they move to the oldest payment still linked. In a group of two, or "unlink all": the group is
@@ -77,16 +77,17 @@ public class PaymentLinkService {
                 .sorted(Comparator.comparing(PaymentDetails::getDateAdd).thenComparing(PaymentDetails::getIdPaymentDetails))
                 .toList();
 
-        Collection<Client> clients = payments.stream().map(Payment::getClient).filter(Objects::nonNull)
-                .collect(Collectors.toMap(Client::getIdClient, client -> client, (first, same) -> first, TreeMap::new))
-                .values();
+        PaymentGroupDto chosen = new PaymentGroupDto(null, payments);
+        List<Client> clients = chosen.getClients();
         String error = null;
         if (rows < 2) {
             error = atLeastTwo;
-        } else if (clients.size() > 1) {
-            error = "These payments cannot be linked: they belong to different clients ("
-                    + String.join(", ", clients.stream().map(Client::getName).toList())
-                    + "). Choose payments of one client.";
+        } else if (!chosen.isClientsCompatible()) {
+            error = "These payments cannot be linked: they belong to different clients that are not linked together ("
+                    + chosen.getClientNames() + "). Choose payments of one client, or link the clients first.";
+        } else if (clients.size() > 1 && payments.stream().anyMatch(payment -> payment.getClient() == null)) {
+            error = "These payments cannot be linked: some have no client while the others belong to several clients ("
+                    + chosen.getClientNames() + "). Choose a client for them first.";
         }
 
         PaymentMatchingDto matching = matchingService.summarize(payments, details);

@@ -67,11 +67,11 @@
                 </dd>
             </div>
             <div>
-                <dt>Account number</dt>
+                <dt>CID</dt>
                 <dd>
-                    <span th:if="${payment.client != null and payment.client.accountNumber != null}"
-                          th:text="${payment.client.accountNumber}">CID001</span>
-                    <span th:if="${payment.client == null or payment.client.accountNumber == null}"
+                    <span th:if="${payment.client != null and payment.client.cid != null}"
+                          th:text="${payment.client.cid}">CID001</span>
+                    <span th:if="${payment.client == null or payment.client.cid == null}"
                           class="no-description">Not entered yet</span>
                 </dd>
             </div>
@@ -158,17 +158,15 @@
                 <div>
                     <dt>Client</dt>
                     <dd>
-                        <span th:if="${group.client != null}" th:text="${group.client.name}">ACC-1001</span>
-                        <span th:if="${group.client == null}" class="no-description">Not assigned</span>
+                        <span th:if="${group.clientNames != null}" th:text="${group.clientNames}">ACC-1001</span>
+                        <span th:if="${group.clientNames == null}" class="no-description">Not assigned</span>
                     </dd>
                 </div>
                 <div>
-                    <dt>Account number</dt>
+                    <dt>CID</dt>
                     <dd>
-                        <span th:if="${group.client != null and group.client.accountNumber != null}"
-                              th:text="${group.client.accountNumber}">CID001</span>
-                        <span th:if="${group.client == null or group.client.accountNumber == null}"
-                              class="no-description">Not entered yet</span>
+                        <span th:if="${group.cids != null}" th:text="${group.cids}">CID001</span>
+                        <span th:if="${group.cids == null}" class="no-description">Not entered yet</span>
                     </dd>
                 </div>
                 <div>
