@@ -4,9 +4,13 @@ import java.util.List;
 import java.util.Set;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+import sa.datamine.invoice.entity.GpInvoice;
 import sa.datamine.invoice.entity.Payment;
 
-/** What an imported file contains (shown as it is in the preview) and the payments it gives (saved at import). */
+/**
+ * What an imported file contains (shown as it is in the preview), and the payments and GP invoices (debits of an
+ * unallocated file) it gives, saved at import.
+ */
 @Getter
 @AllArgsConstructor
 public class PaymentImportDto {
@@ -22,7 +26,7 @@ public class PaymentImportDto {
     /** Data rows read, as they are in the file (the header and the empty rows are not included). */
     private final List<List<String>> rows;
 
-    /** Positions (in rows) of the rows ignored: no date, or no credit amount (HSBC and unallocated files). */
+    /** Positions (in rows) of the rows ignored: no date, no credit (HSBC), neither credit nor debit (unallocated). */
     private final Set<Integer> ignoredRows;
 
     /** Positions (in rows) of the rows whose client name is not the name of one client (unallocated file). */
@@ -34,6 +38,18 @@ public class PaymentImportDto {
     /** The finance comment of each payment (same order), null when none: written in its first history row. */
     private final List<String> comments;
 
+    /** Positions (in rows) of the debits that give a GP invoice (unallocated file). */
+    private final Set<Integer> gpInvoiceRows;
+
+    /** Positions (in rows) of the debits skipped: their GP ID (journal entry) already exists. */
+    private final Set<Integer> gpExistingRows;
+
+    /** One GP invoice per debit taken, not saved during the preview (its status is given at import). */
+    private final List<GpInvoice> gpInvoices;
+
+    /** The finance comment of each GP invoice (same order), null when none: written in its first history row. */
+    private final List<String> gpComments;
+
     public int getRowsRead() {
         return rows.size();
     }
@@ -44,5 +60,18 @@ public class PaymentImportDto {
 
     public int getIgnored() {
         return ignoredRows.size();
+    }
+
+    public int getGpImported() {
+        return gpInvoices.size();
+    }
+
+    public int getGpExisting() {
+        return gpExistingRows.size();
+    }
+
+    /** Something to save: a payment or a GP invoice. */
+    public boolean isReady() {
+        return !payments.isEmpty() || !gpInvoices.isEmpty();
     }
 }

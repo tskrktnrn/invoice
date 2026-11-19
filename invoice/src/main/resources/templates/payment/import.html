@@ -22,8 +22,8 @@
                 Import payments
             </h1>
             <p class="page-description">
-                Create payments from a bank file or the unallocated transactions (CSV or Excel): preview the rows,
-                then import them.
+                Create payments from a bank file or the unallocated transactions (CSV or Excel), and GP invoices from
+                the debits of the unallocated transactions: preview the rows, then import them.
             </p>
         </div>
         <a th:href="@{/payments}" class="btn btn-light">
@@ -50,7 +50,7 @@
                 <i class="bi bi-eye me-2"></i>Preview
             </button>
             <button type="submit" class="btn btn-primary" th:formaction="@{/payments/import}" formnovalidate
-                    th:with="ready=${preview != null and preview.imported > 0}"
+                    th:with="ready=${preview != null and preview.ready}"
                     th:attr="data-import=${ready} ? 'previewed' : 'none'" th:disabled="${!ready}">
                 <i class="bi bi-check-lg me-2"></i>Import
             </button>
@@ -70,9 +70,13 @@
             <strong th:text="${preview.fileName}">bank.csv</strong>
             (<span th:text="${preview.format}">Standard CSV</span>):
             <span th:text="|${preview.rowsRead} row${preview.rowsRead == 1 ? '' : 's'} read|">3 rows read</span>,
-            <strong th:text="|${#numbers.formatInteger(preview.imported, 1, 'COMMA')} payment${preview.imported == 1 ? '' : 's'} to import|">2 payments to import</strong>,
+            <strong th:text="|${#numbers.formatInteger(preview.imported, 1, 'COMMA')} payment${preview.imported == 1 ? '' : 's'} to import|">2 payments to import</strong>,<th:block
+                th:if="${preview.gpImported + preview.gpExisting > 0}">
+            <strong th:text="|${#numbers.formatInteger(preview.gpImported, 1, 'COMMA')} GP invoice${preview.gpImported == 1 ? '' : 's'} to import|">1 GP invoice to import</strong><th:block
+                th:if="${preview.gpExisting > 0}">
+            (<span th:text="|${preview.gpExisting} skipped|">1 skipped</span>: GP ID already exists)</th:block>,</th:block>
             <span th:text="|${preview.ignored} row${preview.ignored == 1 ? '' : 's'} ignored|">1 row ignored</span>
-            (no date, or no credit amount in an HSBC or unallocated file)<th:block
+            (no date, no credit amount in an HSBC file, or neither credit nor debit, or a debit without journal entry, in an unallocated file)<th:block
                 th:if="${!preview.clientNotFoundRows.isEmpty()}">,
             <span th:text="|${preview.clientNotFoundRows.size()} without client|">1 without client</span>
             (client name not found)</th:block>.
@@ -100,6 +104,8 @@
                     <td>
                         <span th:if="${preview.ignoredRows.contains(row.index)}" class="status-badge" data-status="IGNORED">Ignored</span>
                         <span th:if="${preview.clientNotFoundRows.contains(row.index)}" class="no-description">Client not found: left empty</span>
+                        <span th:if="${preview.gpInvoiceRows.contains(row.index)}" class="no-description">Debit: GP invoice</span>
+                        <span th:if="${preview.gpExistingRows.contains(row.index)}" class="status-badge" data-status="IGNORED">GP ID already exists: skipped</span>
                     </td>
                 </tr>
                 </tbody>
@@ -108,10 +114,10 @@
 
         <div class="form-footer">
             <a th:href="@{/payments/import}" class="btn btn-light">Cancel</a>
-            <form th:if="${preview.imported > 0}" th:action="@{/payments/import}" method="post" class="m-0">
+            <form th:if="${preview.ready}" th:action="@{/payments/import}" method="post" class="m-0">
                 <button type="submit" class="btn btn-primary">
                     <i class="bi bi-check-lg me-2"></i>
-                    <span th:text="|Import ${#numbers.formatInteger(preview.imported, 1, 'COMMA')} payment${preview.imported == 1 ? '' : 's'}|">Import 2 payments</span>
+                    <span th:text="|Import ${#numbers.formatInteger(preview.imported, 1, 'COMMA')} payment${preview.imported == 1 ? '' : 's'}${preview.gpImported > 0 ? ' and ' + #numbers.formatInteger(preview.gpImported, 1, 'COMMA') + ' GP invoice' + (preview.gpImported == 1 ? '' : 's') : ''}|">Import 2 payments</span>
                 </button>
             </form>
         </div>
@@ -168,16 +174,18 @@
                     <tr><th>Header</th><th>Required</th><th>Format</th><th>Saved in</th></tr>
                     </thead>
                     <tbody>
-                    <tr><td>TRX Date</td><td>Yes</td><td>Date, or M/d/yyyy (11/3/2026)</td><td>Payment date</td></tr>
-                    <tr><td>Journal Entry</td><td>One of Reference, Journal Entry</td><td>Text</td><td>Description, after the reference: "Reference - Journal Entry"</td></tr>
+                    <tr><td>TRX Date</td><td>Yes</td><td>Date, or M/d/yyyy (11/3/2026)</td><td>Payment date; GP invoice date for a debit</td></tr>
+                    <tr><td>Journal Entry</td><td>One of Reference, Journal Entry; a debit without it is ignored</td><td>Text, 50 characters maximum for a debit</td><td>Description, after the reference: "Reference - Journal Entry"; GP ID for a debit</td></tr>
                     <tr><td>Reference</td><td>One of Reference, Journal Entry</td><td>Text</td><td>Description</td></tr>
                     <tr><td>Client Name</td><td>No</td><td>The exact name of a client</td><td>Client (left empty when no client, or several, have that name)</td></tr>
                     <tr><td>Originating Credit Amount</td><td>Yes</td><td>1250.50, 1,250.50 or 1.250,50</td><td>Amount received</td></tr>
-                    <tr><td>Finance Comments</td><td>No</td><td>Text</td><td>Note of the first history row</td></tr>
+                    <tr><td>Originating Debit Amount</td><td>No (without it the debits are ignored)</td><td>1250.50, 1,250.50 or 1.250,50</td><td>Amount of the GP invoice, for a row without credit</td></tr>
+                    <tr><td>Finance Comments</td><td>No</td><td>Text</td><td>Note of the first history row (payment or GP invoice)</td></tr>
                     </tbody>
                 </table>
             </div>
-            <p class="form-text">Received in ZAR. Rows without a credit amount (the debits) are ignored.</p>
+            <p class="form-text">In ZAR. A credit gives a payment; a debit (row without credit) gives a GP invoice
+                VALIDATED at once, skipped when its GP ID already exists. Rows with neither, and debits without journal entry, are ignored.</p>
 
             <p class="form-text">In every layout the invoice amount and its currency are left empty, and so is the client of the bank layouts: enter them afterwards with Edit payment.</p>
         </div>

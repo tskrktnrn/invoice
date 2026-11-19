@@ -380,6 +380,10 @@ public class PaymentController {
                     "SUCCESS", null);
             Flash.success(redirectAttributes, "Import done: " + count(result.getRowsRead(), "row")
                     + " read, " + count(result.getImported(), "payment") + " imported, "
+                    + (result.getGpImported() + result.getGpExisting() > 0
+                            ? count(result.getGpImported(), "GP invoice") + " imported, "
+                              + count(result.getGpExisting(), "GP invoice") + " skipped (GP ID already exists), "
+                            : "")
                     + count(result.getIgnored(), "row") + " ignored.");
             return "redirect:/payments";
         } catch (IOException | RuntimeException exception) {
@@ -401,6 +405,8 @@ public class PaymentController {
         summary.put("rowsRead", result.getRowsRead());
         summary.put("imported", result.getImported());
         summary.put("ignored", result.getIgnored());
+        summary.put("gpInvoicesImported", result.getGpImported());
+        summary.put("gpInvoicesSkipped", result.getGpExisting());
         return summary;
     }
 
