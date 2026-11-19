@@ -546,6 +546,9 @@ sont stockées en **UTC** et affichées en heure locale. Toute action qui modifi
 - Les paiements importés : sans client ni invoice amount, statut **NOT MATCHED** (une ligne d'historique « Imported from
   <fichier> » est écrite), journal d'audit `IMPORT`.
 - Le fichier choisi est gardé en **session** entre l'aperçu et l'import.
+- Troisième format **unallocated** (Excel, reconnu par ses six en-têtes sur n'importe quelle feuille, testé avant
+  HSBC / standard) : ZAR, description « Reference - Journal Entry », client trouvé par son **nom exact** (sinon vide),
+  Finance Comments dans la note d'historique « Imported from <fichier>. Finance comments: … » (décision du 18/11).
 - **Import des clients** (`/clients/import`, `ClientImportService`) : même page et même déroulé ; feuille reconnue par
   ses huit en-têtes ; CID existant → mise à jour, sinon création ; ligne sans nom ignorée ; pays inconnu → `NULL`
   (décision du 18/11).
