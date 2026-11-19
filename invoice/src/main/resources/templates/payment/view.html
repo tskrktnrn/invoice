@@ -518,6 +518,79 @@
         </div>
     </details>
 
+    <!-- Money history: every credit (a payment of the group, its amount received) and every debit (a GP invoice
+         linked, its amount), by date, with the net after each line. js/money-history.js sorts the rows and computes
+         the net and the totals, per currency (no exchange rate yet: amounts of different currencies never add up). -->
+    <section class="content-card mt-3" id="money-history">
+        <div class="card-toolbar">
+            <h2>
+                <i class="bi bi-cash-stack"></i>Money history
+                <span class="record-count"
+                      th:text="${#lists.size(matching.payments) + #lists.size(matching.details)}">0</span>
+            </h2>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-compact" data-money-history>
+                <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>Reference</th>
+                    <th class="num">Debit</th>
+                    <th class="num">Credit</th>
+                    <th class="num">Net</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="credit : ${matching.payments}"
+                    th:with="day=${#temporals.format(credit.datePayment, 'yyyy-MM-dd')}"
+                    th:data-date="${day}" data-kind="credit"
+                    th:data-amount="${credit.receivedAmount.toPlainString()}"
+                    th:data-currency="${credit.receivedCurrency.code}">
+                    <td th:text="${day}">2026-11-03</td>
+                    <td><span class="money-kind" data-kind="credit"><i class="bi bi-arrow-down-left"></i>Credit</span></td>
+                    <td>
+                        <a th:href="@{/payments/view/{id}(id=${credit.idPayment})}"
+                           th:title="${credit.description}"
+                           th:text="${credit.description != null ? #strings.abbreviate(credit.description, 40) : credit.label}">Payment</a>
+                    </td>
+                    <td class="num"></td>
+                    <td class="num">
+                        <div class="money">
+                            <span class="amount" th:text="${#numbers.formatDecimal(credit.receivedAmount, 1, 'COMMA', 2, 'POINT')}">1,000.00</span>
+                            <span class="currency-badge" th:text="${credit.receivedCurrency.code}">ZAR</span>
+                        </div>
+                    </td>
+                    <td class="num" data-net></td>
+                </tr>
+                <tr th:each="debit : ${matching.details}"
+                    th:with="day=${debit.gpInvoice.dateInvoice != null
+                                   ? #temporals.format(debit.gpInvoice.dateInvoice, 'yyyy-MM-dd')
+                                   : #temporals.format(debit.dateAdd, 'yyyy-MM-dd')}"
+                    th:data-date="${day}" data-kind="debit"
+                    th:data-amount="${debit.amount.toPlainString()}"
+                    th:data-currency="${debit.currency.code}">
+                    <td th:text="${day}">2026-11-03</td>
+                    <td><span class="money-kind" data-kind="debit"><i class="bi bi-arrow-up-right"></i>Debit</span></td>
+                    <td>
+                        <span th:replace="~{fragments/matching :: gpChip(${debit.gpId}, ${matching.colorClass(debit.gpId)})}"></span>
+                    </td>
+                    <td class="num">
+                        <div class="money">
+                            <span class="amount" th:text="${#numbers.formatDecimal(debit.amount, 1, 'COMMA', 2, 'POINT')}">1,000.00</span>
+                            <span class="currency-badge" th:text="${debit.currency.code}">ZAR</span>
+                        </div>
+                    </td>
+                    <td class="num"></td>
+                    <td class="num" data-net></td>
+                </tr>
+                </tbody>
+                <!-- One row per currency, written by js/money-history.js -->
+                <tfoot data-money-totals></tfoot>
+            </table>
+        </div>
+    </section>
+
     <!-- History (5 per page) -->
     <section class="content-card mt-3" id="history">
         <div class="card-toolbar">
@@ -563,5 +636,6 @@
     </section>
 
 </main>
+<script th:src="@{/js/money-history.js}" defer></script>
 </body>
 </html>

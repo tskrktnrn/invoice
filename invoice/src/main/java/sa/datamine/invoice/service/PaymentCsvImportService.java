@@ -12,9 +12,13 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.apache.poi.ss.usermodel.Cell;
@@ -31,13 +35,21 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.PaymentImportDto;
 import sa.datamine.invoice.entity.AppUser;
+import sa.datamine.invoice.entity.Client;
 import sa.datamine.invoice.entity.Currency;
+import sa.datamine.invoice.entity.GpInvoice;
+import sa.datamine.invoice.entity.GpInvoiceStatus;
+import sa.datamine.invoice.entity.GpInvoiceStatusHistory;
 import sa.datamine.invoice.entity.Payment;
 import sa.datamine.invoice.entity.PaymentHistory;
 import sa.datamine.invoice.entity.PaymentStatus;
 import sa.datamine.invoice.exception.BusinessException;
 import sa.datamine.invoice.repository.AppUserRepository;
+import sa.datamine.invoice.repository.ClientRepository;
 import sa.datamine.invoice.repository.CurrencyRepository;
+import sa.datamine.invoice.repository.GpInvoiceRepository;
+import sa.datamine.invoice.repository.GpInvoiceStatusHistoryRepository;
+import sa.datamine.invoice.repository.GpInvoiceStatusRepository;
 import sa.datamine.invoice.repository.PaymentHistoryRepository;
 import sa.datamine.invoice.repository.PaymentRepository;
 import sa.datamine.invoice.repository.PaymentStatusRepository;
@@ -47,10 +59,17 @@ import sa.datamine.invoice.repository.PaymentStatusRepository;
  * <ul>
  *   <li>standard: Date, Amount, DESCRIPTION, REFERENCE, received in ZAR (rows without a date are ignored);</li>
  *   <li>HSBC: Credit Amount, Debit Amount, Post Date, Narrative, received in USD (rows without a date or
- *       without a credit amount are ignored).</li>
+ *       without a credit amount are ignored);</li>
+ *   <li>unallocated (Excel export of the unallocated transactions, FNB): the first sheet that has the headers
+ *       TRX Date, Journal Entry, Reference, Client Name, Originating Credit Amount and Finance Comments (in any
+ *       order), received in ZAR. A credit gives a payment: the description is "Reference - Journal Entry"; the client
+ *       is the one with that exact name (none when no client, or several, have it). A debit (column Originating
+ *       Debit Amount, optional) gives a GP invoice VALIDATED at once: GP ID = Journal Entry, amount = the debit,
+ *       date = TRX Date; a debit without journal entry, or whose GP ID already exists, is skipped. In both cases the finance comment goes into the
+ *       note of the first history row. Rows without a date, or with neither credit nor debit, are ignored.</li>
  * </ul>
- * A payment gets its date, its amount received with its currency and its description (null when the file gives
- * none). The client, the invoice amount and currency and the WHT stay null until entered with Edit payment.
+ * A payment gets its date, its amount received with its currency and its description. The client (except in an
+ * unallocated file), the invoice amount and currency and the WHT stay null until entered with Edit payment.
  * Like a payment created with the form, an imported payment starts NOT MATCHED (first row of its history).
  * {@link #preview} reads the file without saving anything; {@link #importFile} reads it the same way and saves.
  */
@@ -65,6 +84,13 @@ public class PaymentCsvImportService {
     /** Column names of the two layouts: the HSBC one recognises an HSBC file; both name the preview of an Excel file. */
     private static final List<String> STANDARD_HEADERS = List.of("Date", "Amount", "DESCRIPTION", "REFERENCE");
     private static final List<String> HSBC_HEADERS = List.of("Credit Amount", "Debit Amount", "Post Date", "Narrative");
+    private static final List<String> UNALLOCATED_HEADERS = List.of("TRX Date", "Journal Entry", "Reference",
+            "Client Name", "Originating Credit Amount", "Finance Comments");
+    /** Optional column of an unallocated sheet: a row with a debit gives a GP invoice. */
+    private static final String UNALLOCATED_DEBIT_HEADER = "Originating Debit Amount";
+
+    /** Length of the reference (GP ID) column of a GP invoice. */
+    private static final int GP_REFERENCE_MAX = 50;
 
     /** Length of the description column. */
     private static final int DESCRIPTION_MAX = 500;
@@ -74,6 +100,10 @@ public class PaymentCsvImportService {
     private final PaymentStatusRepository statusRepository;
     private final PaymentHistoryRepository historyRepository;
     private final AppUserRepository appUserRepository;
+    private final ClientRepository clientRepository;
+    private final GpInvoiceRepository gpInvoiceRepository;
+    private final GpInvoiceStatusRepository gpInvoiceStatusRepository;
+    private final GpInvoiceStatusHistoryRepository gpInvoiceHistoryRepository;
 
     /** Reads a CSV (.csv) or Excel (.xls, .xlsx) file and returns the payments it gives, without saving them. */
     public PaymentImportDto preview(String fileName, byte[] content) throws IOException {
@@ -93,7 +123,8 @@ public class PaymentCsvImportService {
 
     /**
      * Reads the file exactly like the preview, then saves every payment it gives with its first history row,
-     * NOT MATCHED, written by the given user (all or nothing).
+     * NOT MATCHED, and every GP invoice it gives (debits of an unallocated file) with its first history row,
+     * VALIDATED (the import validates it at once); both written by the given user, with the finance comment of the row if any (all or nothing).
      */
     @Transactional
     public PaymentImportDto importFile(String fileName, byte[] content, Integer userId) throws IOException {
@@ -104,15 +135,43 @@ public class PaymentCsvImportService {
                 .orElseThrow(() -> new IllegalStateException("Payment status not found: " + PaymentMatchingService.NOT_MATCHED));
         AppUser user = appUserRepository.getReferenceById(userId);
         String note = "Imported from " + fileName;
-        historyRepository.saveAll(result.getPayments().stream().map(payment -> {
+        List<PaymentHistory> histories = new ArrayList<>();
+        for (int index = 0; index < result.getPayments().size(); index++) {
+            String comment = result.getComments().get(index);
             PaymentHistory history = new PaymentHistory();
-            history.setPayment(payment);
+            history.setPayment(result.getPayments().get(index));
             history.setPaymentStatus(notMatched);
             history.setUser(user);
-            history.setNote(note);
-            return history;
-        }).toList());
+            history.setNote(note(note, comment));
+            histories.add(history);
+        }
+        historyRepository.saveAll(histories);
+
+        if (!result.getGpInvoices().isEmpty()) {
+            GpInvoiceStatus validated = gpInvoiceStatusRepository.findByCode(GpInvoiceStatus.VALIDATED)
+                    .orElseThrow(() -> new IllegalStateException(
+                            "GP invoice status not found: " + GpInvoiceStatus.VALIDATED));
+            for (GpInvoice gpInvoice : result.getGpInvoices()) {
+                gpInvoice.setStatus(validated);
+            }
+            gpInvoiceRepository.saveAll(result.getGpInvoices());
+            List<GpInvoiceStatusHistory> gpHistories = new ArrayList<>();
+            for (int index = 0; index < result.getGpInvoices().size(); index++) {
+                GpInvoiceStatusHistory history = new GpInvoiceStatusHistory();
+                history.setGpInvoice(result.getGpInvoices().get(index));
+                history.setStatus(validated);
+                history.setChangedBy(user);
+                history.setNote(note(note, result.getGpComments().get(index)));
+                gpHistories.add(history);
+            }
+            gpInvoiceHistoryRepository.saveAll(gpHistories);
+        }
         return result;
+    }
+
+    /** "Imported from <file>", followed by the finance comment of the row when it has one. */
+    private static String note(String imported, String comment) {
+        return comment == null ? imported : imported + ". Finance comments: " + comment;
     }
 
     private PaymentImportDto parseCsv(String fileName, byte[] content) throws IOException {
@@ -128,7 +187,7 @@ public class PaymentCsvImportService {
             List<String> headers = firstFour(columns);
             boolean hsbc = isHsbcHeader(headers);
             PaymentImportDto result = emptyResult(fileName, hsbc ? "HSBC CSV" : "Standard CSV", headers);
-            Currency currency = currency(hsbc);
+            Currency currency = currency(hsbc ? "USD" : "ZAR");
 
             String line;
             int lineNumber = 1;
@@ -147,12 +206,19 @@ public class PaymentCsvImportService {
     private PaymentImportDto parseExcel(String fileName, byte[] content) throws IOException {
         DataFormatter formatter = new DataFormatter();
         try (Workbook workbook = WorkbookFactory.create(new ByteArrayInputStream(content))) {
+            // Unallocated: the first sheet whose header has its columns (the other sheets are not read).
+            for (Sheet sheet : workbook) {
+                int[] columns = columns(firstRow(sheet), formatter, UNALLOCATED_HEADERS);
+                if (columns != null) {
+                    return parseUnallocated(fileName, sheet, columns, formatter);
+                }
+            }
             // HSBC: one sheet, recognised by its header. Standard: the first sheet is not read.
             boolean hsbc = workbook.getNumberOfSheets() == 1
                     && isHsbcHeader(cells(firstRow(workbook.getSheetAt(0)), formatter, HSBC_DATE_FORMAT));
             List<String> headers = hsbc ? HSBC_HEADERS : STANDARD_HEADERS;
             PaymentImportDto result = emptyResult(fileName, hsbc ? "HSBC Excel" : "Standard Excel", headers);
-            Currency currency = currency(hsbc);
+            Currency currency = currency(hsbc ? "USD" : "ZAR");
             DateTimeFormatter dateFormat = hsbc ? HSBC_DATE_FORMAT : STANDARD_DATE_FORMAT;
             int dateIndex = hsbc ? 2 : 0;
 
@@ -172,8 +238,153 @@ public class PaymentCsvImportService {
         }
     }
 
+    /** The rows of an unallocated sheet, its columns in the order of UNALLOCATED_HEADERS. */
+    private PaymentImportDto parseUnallocated(String fileName, Sheet sheet, int[] columns, DataFormatter formatter) {
+        // The debit column is optional: without it the debits are ignored, like before.
+        int[] debit = columns(firstRow(sheet), formatter, List.of(UNALLOCATED_DEBIT_HEADER));
+        if (debit != null) {
+            columns = Arrays.copyOf(columns, columns.length + 1);
+            columns[columns.length - 1] = debit[0];
+        }
+        List<String> headers = new ArrayList<>(UNALLOCATED_HEADERS);
+        if (debit != null) {
+            headers.add(UNALLOCATED_DEBIT_HEADER);
+        }
+        PaymentImportDto result = emptyResult(fileName, "Unallocated Excel", headers);
+        Currency currency = currency("ZAR");
+        Map<String, Client> clients = clientsByName();
+        // GP IDs already used, whatever their case: those in the database, then those given earlier in the file.
+        Set<String> references = debit == null ? Set.of() : new HashSet<>(gpInvoiceRepository.findAllReferencesLowerCase());
+        for (Row row : sheet) {
+            if (row.getRowNum() == sheet.getFirstRowNum()) {
+                continue;
+            }
+            List<String> values = new ArrayList<>();
+            for (int column : columns) {
+                Cell cell = row.getCell(column);
+                values.add(cell == null ? "" : cellValue(cell, formatter, STANDARD_DATE_FORMAT));
+            }
+            // An empty row is not counted as read.
+            if (String.join("", values).isEmpty()) {
+                continue;
+            }
+            result.getRows().add(values);
+            int index = result.getRows().size() - 1;
+            String date = values.get(0);
+            String amount = values.get(4);
+            String debitAmount = debit == null ? "" : values.get(6);
+            String comment = values.get(5).isEmpty() ? null : values.get(5);
+            boolean credit = hasAmount(amount);
+            // A debit without journal entry has no GP ID: skipped like a row without amount.
+            if (date.isEmpty() || (!credit && (!hasAmount(debitAmount) || values.get(1).isEmpty()))) {
+                result.getIgnoredRows().add(index);
+                continue;
+            }
+            String position = "Excel row " + (row.getRowNum() + 1) + " in sheet " + sheet.getSheetName();
+            if (!credit) {
+                addGpInvoice(result, values, debitAmount, comment, currency, references, index, position);
+                continue;
+            }
+            try {
+                Payment payment = new Payment();
+                payment.setDatePayment(parseStandardDate(date));
+                payment.setReceivedAmount(parseAmount(amount));
+                payment.setReceivedCurrency(currency);
+                payment.setDescription(description(values.get(2), values.get(1)));
+                if (payment.getDescription() == null) {
+                    throw new BusinessException("no reference and no journal entry");
+                }
+                payment.setClient(clients.get(normalize(values.get(3))));
+                if (payment.getClient() == null) {
+                    result.getClientNotFoundRows().add(index);
+                }
+                result.getPayments().add(payment);
+                result.getComments().add(comment);
+            } catch (BusinessException exception) {
+                throw rowError(position, exception);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * A debit of an unallocated sheet: a GP invoice whose GP ID is the journal entry, its amount the debit and its
+     * date the TRX date (a debit without journal entry never comes here: it is ignored). A GP ID already used (in the database or earlier in the file) is skipped, not imported.
+     */
+    private static void addGpInvoice(PaymentImportDto result, List<String> values, String debitAmount, String comment,
+            Currency currency, Set<String> references, int index, String position) {
+        try {
+            String reference = values.get(1);
+            if (reference.length() > GP_REFERENCE_MAX) {
+                throw new BusinessException("a journal entry longer than " + GP_REFERENCE_MAX + " characters ("
+                        + reference + ")");
+            }
+            GpInvoice gpInvoice = new GpInvoice();
+            gpInvoice.setReference(reference);
+            gpInvoice.setAmount(parseAmount(debitAmount));
+            gpInvoice.setCurrency(currency);
+            gpInvoice.setDateInvoice(parseStandardDate(values.get(0)).toLocalDate());
+            if (!references.add(reference.toLowerCase(Locale.ROOT))) {
+                result.getGpExistingRows().add(index);
+                return;
+            }
+            result.getGpInvoiceRows().add(index);
+            result.getGpInvoices().add(gpInvoice);
+            result.getGpComments().add(comment);
+        } catch (BusinessException exception) {
+            throw rowError(position, exception);
+        }
+    }
+
+    /** An amount is given: not empty, and not a zero written "- 0" or "-" by the accounting format. */
+    private static boolean hasAmount(String amount) {
+        return amount.matches(".*[1-9].*");
+    }
+
+    /**
+     * The clients by name, whatever its case and its spaces; a name that several clients have is left out (the
+     * payment gets no client rather than a wrong one).
+     */
+    private Map<String, Client> clientsByName() {
+        Map<String, Client> clients = new HashMap<>();
+        Map<String, Integer> counts = new HashMap<>();
+        for (Client client : clientRepository.findAll()) {
+            String key = normalize(client.getName());
+            clients.put(key, client);
+            counts.merge(key, 1, Integer::sum);
+        }
+        counts.forEach((key, count) -> {
+            if (count > 1) {
+                clients.remove(key);
+            }
+        });
+        return clients;
+    }
+
+    /** Position of each of the headers in this header row; null when one is missing. */
+    private static int[] columns(Row header, DataFormatter formatter, List<String> headers) {
+        if (header == null) {
+            return null;
+        }
+        Map<String, Integer> found = new HashMap<>();
+        for (Cell cell : header) {
+            found.putIfAbsent(normalize(formatter.formatCellValue(cell)), cell.getColumnIndex());
+        }
+        int[] columns = new int[headers.size()];
+        for (int index = 0; index < columns.length; index++) {
+            Integer column = found.get(normalize(headers.get(index)));
+            if (column == null) {
+                return null;
+            }
+            columns[index] = column;
+        }
+        return columns;
+    }
+
     private static PaymentImportDto emptyResult(String fileName, String format, List<String> headers) {
-        return new PaymentImportDto(fileName, format, headers, new ArrayList<>(), new LinkedHashSet<>(), new ArrayList<>());
+        return new PaymentImportDto(fileName, format, headers, new ArrayList<>(), new LinkedHashSet<>(),
+                new LinkedHashSet<>(), new ArrayList<>(), new ArrayList<>(),
+                new LinkedHashSet<>(), new LinkedHashSet<>(), new ArrayList<>(), new ArrayList<>());
     }
 
     /**
@@ -199,6 +410,7 @@ public class PaymentCsvImportService {
                 throw new BusinessException(hsbc ? "no narrative" : "no description and no reference");
             }
             result.getPayments().add(payment);
+            result.getComments().add(null);
         } catch (BusinessException exception) {
             throw rowError(position, exception);
         }
@@ -210,9 +422,8 @@ public class PaymentCsvImportService {
                 + ". Fix the file and import it again.", cause);
     }
 
-    /** The currency of the layout: USD for an HSBC file, ZAR for a standard file. */
-    private Currency currency(boolean hsbc) {
-        String code = hsbc ? "USD" : "ZAR";
+    /** The currency received of the layout: USD for an HSBC file, ZAR for a standard or an unallocated file. */
+    private Currency currency(String code) {
         return currencyRepository.findByCode(code)
                 .orElseThrow(() -> new IllegalStateException("Currency " + code + " not found"));
     }
@@ -273,6 +484,7 @@ public class PaymentCsvImportService {
                 .equals(HSBC_HEADERS.stream().map(PaymentCsvImportService::normalize).toList());
     }
 
+    /** A header or a client name compared whatever its case and its spaces. */
     private static String normalize(String header) {
         return header.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
     }

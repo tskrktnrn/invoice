@@ -21,9 +21,14 @@
             </h1>
             <p class="page-description">Browse, search and manage the clients.</p>
         </div>
-        <a th:href="@{/clients/new}" class="btn btn-new">
-            <i class="bi bi-plus-lg me-2"></i>New client
-        </a>
+        <div class="header-actions">
+            <a th:href="@{/clients/import}" class="btn btn-new">
+                <i class="bi bi-upload me-2"></i>Import
+            </a>
+            <a th:href="@{/clients/new}" class="btn btn-new">
+                <i class="bi bi-plus-lg me-2"></i>New client
+            </a>
+        </div>
     </div>
 
     <th:block th:replace="~{fragments/messages :: flash}"></th:block>
@@ -125,7 +130,7 @@
                         <span th:if="${client.billingAddress != null}" th:text="${client.billingAddress}">Billing address</span>
                         <span th:if="${client.billingAddress == null}" class="no-description">Not provided</span>
                     </td>
-                    <td th:text="${client.country.name}">Madagascar</td>
+                    <td th:text="${client.country != null ? client.country.name : 'Not provided'}">Madagascar</td>
                     <td>
                         <div class="action-buttons">
                             <a th:href="@{/clients/edit/{id}(id=${client.idClient})}"

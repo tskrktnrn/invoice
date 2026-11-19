@@ -12,7 +12,7 @@ import sa.datamine.invoice.entity.PaymentAttachments;
 
 public interface PaymentAttachmentsRepository extends JpaRepository<PaymentAttachments, Integer> {
 
-    /** One statement for every attachment of the payment (the files stay in the upload folder). */
+    /** One statement for every attachment of the payment (PaymentService.delete deletes their files). */
     @Modifying(flushAutomatically = true)
     @Query("delete from PaymentAttachments a where a.payment.idPayment = :idPayment")
     void deleteByPayment_IdPayment(@Param("idPayment") Integer idPayment);

@@ -13,6 +13,7 @@ import java.util.stream.Stream;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import sa.datamine.invoice.entity.Client;
+import sa.datamine.invoice.entity.Country;
 import sa.datamine.invoice.entity.Currency;
 import sa.datamine.invoice.entity.Payment;
 
@@ -73,9 +74,10 @@ public class PaymentGroupDto {
         return join(getClients().stream().map(Client::getCid).filter(Objects::nonNull));
     }
 
-    /** Countries of the clients, each once; null when no payment has a client. */
+    /** Countries of the clients that have one, each once; null when none. */
     public String getCountryNames() {
-        return join(getClients().stream().map(client -> client.getCountry().getName()).distinct());
+        return join(getClients().stream().map(Client::getCountry).filter(Objects::nonNull).map(Country::getName)
+                .distinct());
     }
 
     private static String join(Stream<String> texts) {

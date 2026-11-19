@@ -317,7 +317,7 @@
                         </td>
 
                         <!-- Client country: plain text -->
-                        <td th:text="${s.client != null ? s.client.country.name : 'Not provided'}">Country</td>
+                        <td th:text="${s.client != null and s.client.country != null ? s.client.country.name : 'Not provided'}">Country</td>
 
                         <!-- Received amount -->
                         <td class="num">

@@ -46,8 +46,8 @@ public interface ClientRepository extends JpaRepository<Client, Integer> {
             @Param("countryId") Integer countryId,
             Pageable pageable);
 
-    /** Every client of the given rows (all the clients of a group), country loaded, alphabetical. */
-    @Query("select c from Client c join fetch c.country where " + ROW_KEY + " in :keys order by c.name, c.idClient")
+    /** Every client of the given rows (all the clients of a group), country loaded (if any), alphabetical. */
+    @Query("select c from Client c left join fetch c.country where " + ROW_KEY + " in :keys order by c.name, c.idClient")
     List<Client> findByRowKeys(@Param("keys") Collection<Integer> keys);
 
     /** The clients linked together, alphabetical. */

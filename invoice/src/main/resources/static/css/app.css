@@ -524,6 +524,17 @@ a:hover {
     --status-icon: "\F567";
 }
 
+/* Client import: a row creates a client, or updates the client that has its CID. */
+.status-badge[data-status="CREATE"] {
+    --status-color: var(--status-done);
+    --status-icon: "\F26A";
+}
+
+.status-badge[data-status="UPDATE"] {
+    --status-color: var(--status-progress);
+    --status-icon: "\F288";
+}
+
 /* GP invoice chip: its colour (fixed order, set by PaymentMatchingDto) sits on the border and the dot. */
 .gp-c0, .gp-c2, .gp-c4, .gp-c6 { --gp: #608BA6; }
 .gp-c1, .gp-c3, .gp-c5, .gp-c7, .gp-other { --gp: #313030; }
@@ -1615,6 +1626,27 @@ textarea.form-control {
 }
 
 /* ---------- Responsive ---------- */
+
+
+/* ---------- Money history (payment view) ---------- */
+.money-kind {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 600;
+}
+
+.money-kind[data-kind="credit"] {
+    color: var(--status-done);
+}
+
+.money-kind[data-kind="debit"] {
+    color: var(--status-problem);
+}
+
+.amount.is-negative {
+    color: var(--status-problem);
+}
 
 @media (max-width: 992px) {
     .top-grid {

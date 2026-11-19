@@ -133,7 +133,7 @@ supprime **jamais** un utilisateur, on change son statut). Le fichier Power BI e
 (authentifié).
 
 ### 1.5 Scripts de base de données
-`database/migrations/NNN-migration_<description>.sql` (000 à 022 à ce jour) pour **faire évoluer une base existante** ;
+`database/migrations/NNN-migration_<description>.sql` (000 à 023 à ce jour) pour **faire évoluer une base existante** ;
 `database/staging/` pour **(re)créer** : `init.sql` (base, login, utilisateur, droits), `table.sql` (tout le schéma),
 `data.sql` (référentiels : statuts, rôles, pays, USD/ZAR, utilisateurs), `fictif.sql` (données de test sur 24 mois,
 avec purge commentée), `reset.sql` (vide les paiements et leurs dépendances). **Les deux dossiers évoluent ensemble.**
@@ -546,6 +546,16 @@ sont stockées en **UTC** et affichées en heure locale. Toute action qui modifi
 - Les paiements importés : sans client ni invoice amount, statut **NOT MATCHED** (une ligne d'historique « Imported from
   <fichier> » est écrite), journal d'audit `IMPORT`.
 - Le fichier choisi est gardé en **session** entre l'aperçu et l'import.
+- Troisième format **unallocated** (Excel, reconnu par ses six en-têtes sur n'importe quelle feuille, testé avant
+  HSBC / standard) : ZAR, description « Reference - Journal Entry », client trouvé par son **nom exact** (sinon vide),
+  Finance Comments dans la note d'historique « Imported from <fichier>. Finance comments: … » (décision du 18/11).
+  Les **débits** (colonne facultative Originating Debit Amount, ligne sans crédit) deviennent des **factures GP**
+  (`gp_invoice`) **VALIDATED** dès l'import (une seule ligne d'historique, décision du 19/11) : GP ID = Journal Entry (50 caractères max ; débit sans Journal Entry → ligne ignorée), montant = débit, date =
+  TRX Date, Finance Comments dans la note de leur 1re ligne d'historique ; un GP ID déjà existant (base ou plus haut
+  dans le fichier) est sauté et signalé à l'aperçu (décision du 19/11).
+- **Import des clients** (`/clients/import`, `ClientImportService`) : même page et même déroulé ; feuille reconnue par
+  ses huit en-têtes ; CID existant → mise à jour, sinon création ; ligne sans nom ignorée ; pays inconnu → `NULL`
+  (décision du 18/11).
 
 ---
 
@@ -562,7 +572,7 @@ sont stockées en **UTC** et affichées en heure locale. Toute action qui modifi
 - **Paiements liés** : au moins 2 lignes, **un seul client ou des clients liés entre eux**, le plus ancien porte les liens GP, fusion de groupes avec
   avertissement, délier = le paiement revient `NOT MATCHED`, « Unlink all » supprime les liens GP du groupe ; un paiement
   lié ne se supprime pas.
-- **Clients** : suppression refusée s'ils ont des paiements ; CID unique ; **clients liés** (`id_link`, séquence
+- **Clients** : pays facultatif (migration `023`) ; suppression refusée s'ils ont des paiements ; CID unique ; **clients liés** (`id_link`, séquence
   `seq_client_id_link`) : lier / délier n'écrit que `id_link`, jamais une clé étrangère ; les paiements liés ont un client
   ou des clients liés entre eux ; filtrer les paiements par un client inclut les clients liés avec lui.
 - **Devises** : USD ni modifiable ni supprimable ; devise utilisée non supprimable ; devise reçue USD / ZAR seulement.
@@ -1055,7 +1065,7 @@ Chacune est une idée de l'assistant, **non décidée**. Priorité : A = importa
 | P12 | `date_payment` est `DATETIME2` alors que l'heure n'est plus affichée (hack « garde l'heure si le jour ne change pas ») | passer la colonne en `DATE` (migration + entité + `LocalDate`) | B / M |
 | P13 | Messages dispersés (≈ 70 littéraux) | catalogue `messages.properties` + `MessageSource` ; test qui vérifie le format « quoi : raison. que faire. » | B / L |
 | P14 | Coverage d'audit inégal : certains refus sont audités en `FAILURE`, d'autres non | inventaire des actions qui modifient des données + règle « succès **et** refus » + test | B / M |
-| P15 | Fichiers joints supprimés de la base mais **laissés sur le disque** | tâche de nettoyage des orphelins ou archivage | B / M |
+| P15 | Fichiers joints : supprimés du disque avec leur paiement depuis le 18/11, mais les anciens orphelins et ceux de `reset.sql` restent | tâche de nettoyage des orphelins ou archivage | C / S |
 | P16 | Filtre par statut = sous-requêtes corrélées sur l'historique (`LATEST`) | si les volumes montent (> 100 000 paiements) : colonne dénormalisée `current_status_id` tenue par `recordHistory` | C / L |
 | P17 | Pas de verrouillage optimiste | `@Version` sur `Payment` et `GpInvoice` pour les modifications concurrentes | B / M |
 | P18 | Bibliothèques par **CDN sans `integrity`** | auto-héberger Bootstrap / Chart.js / icônes, ou ajouter SRI | B / M |

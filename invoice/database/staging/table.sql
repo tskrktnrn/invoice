@@ -97,7 +97,7 @@ BEGIN
         name            NVARCHAR(150)     NOT NULL,  -- what the bank gives: client or company name, bank account number...
         billing_address NVARCHAR(500)     NULL,
         cid             NVARCHAR(100)     NULL,      -- client ID in the internal system (CID001...), entered later, unique
-        country_id      INT               NOT NULL,
+        country_id      INT               NULL,      -- NULL: not given (or not found) by the client import
         id_link         INT               NULL,      -- clients linked together share it (dbo.seq_client_id_link); NULL = alone
         CONSTRAINT PK_client PRIMARY KEY CLUSTERED (id_client),
         CONSTRAINT FK_client_country FOREIGN KEY (country_id)

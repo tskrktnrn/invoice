@@ -31,7 +31,7 @@ L'application suit ce rapprochement, paiement par paiement, jusqu'à ce que le t
 | Objet                                     | Ce que c'est                                                                          | Points clés                                                                                                                                                                                                                                         |
 | ----------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Payment**                               | Un paiement reçu en banque                                                           | Date, montant reçu + devise reçue (USD ou ZAR uniquement), client (obligatoire à la création, facultatif en édition), invoice amount + devise (optionnels, toujours ensemble, n'importe quelle devise), WHT (optionnel), **description obligatoire** (NOT NULL, migration 021), pièces jointes (obligatoires à la création, 20 MB max), note |
-| **Client**                                | Celui qui paie                                                                        | Nom (= ce que donne la banque : nom, société, compte),**CID** = ID interne (CID001…), optionnel mais **unique** (migrations 020 et 022), pays, **Id link** (clients liés)                                                                                                  |
+| **Client**                                | Celui qui paie                                                                        | Nom (= ce que donne la banque : nom, société, compte),**CID** = ID interne (CID001…), optionnel mais **unique** (migrations 020 et 022), pays (**optionnel**, migration 023), **Id link** (clients liés)                                                                                                  |
 | **GP invoice**                            | Facture du système GP                                                                | GP ID unique (sans tenir compte de la casse), montant > 0, devise, date (optionnelle), statut PENDING VALIDATION → VALIDATED                                                                                                                        |
 | **Lien GP** (`payment_details`)           | Une GP invoice rattachée à un paiement                                              | Une GP invoice appartient à**un seul** paiement                                                                                                                                                                                                     |
 | **Historique** (`payment_history`)        | Le statut du paiement dans le temps                                                   | Le statut courant = la dernière ligne ; une ligne par changement de statut, par note, par lien GP créé                                                                                                                                            |
@@ -108,6 +108,8 @@ Le statut se calcule dans cet ordre ; la première règle vraie gagne :
   - dans un groupe de deux, délier l'un dissout le groupe ;
   - « Unlink all » dissout le groupe : **tous les liens GP sont supprimés** et chaque paiement revient en NOT MATCHED.
 - Un paiement lié **ne peut pas être supprimé** : il faut d'abord le délier.
+- **Supprimer un paiement** supprime aussi son historique, ses liens GP, ses pièces jointes **et leurs fichiers** dans le
+  dossier d'upload (une fois la suppression validée en base ; un fichier verrouillé reste sur le disque).
 - **Modifier un paiement lié** : son client change, **celui des autres ne change jamais** ; le nouveau client doit être
   le même que celui des autres ou lié avec lui, sinon c'est refusé (« choisis un client lié, ou délie le paiement »).
 
@@ -150,6 +152,7 @@ Le statut se calcule dans cet ordre ; la première règle vraie gagne :
 | ------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------ |
 | **HSBC** (CSV, ou Excel à une feuille)                 | Son en-tête (Credit Amount, Debit Amount, Post Date, Narrative) | Montant = Credit Amount, date dd/MM/yyyy, description = Narrative                                     | **USD**       | Sans montant crédit (ce sont les débits) |
 | **Standard** (CSV, ou Excel à partir de la 2e feuille) | Tout autre en-tête                                              | Date M/d/yyyy ou M/d/yy, montant, DESCRIPTION, REFERENCE → description « DESCRIPTION - REFERENCE » | **ZAR**       | Sans date                                  |
+| **Unallocated** (Excel, export FNB des transactions non allouées) | La 1re feuille qui a les en-têtes TRX Date, Journal Entry, Reference, Client Name, Originating Credit Amount, Finance Comments (ordre libre) | Date = TRX Date, montant = Originating Credit Amount, description « Reference - Journal Entry », **client** = celui qui a exactement ce nom (aucun si aucun ou plusieurs clients l'ont), Finance Comments → note de la 1re ligne d'historique. **Débit** (colonne facultative Originating Debit Amount, ligne sans crédit) → **facture GP** **VALIDATED** dès l'import : GP ID = Journal Entry, montant = débit, date = TRX Date, Finance Comments → note de sa 1re ligne d'historique ; GP ID déjà existant → ligne sautée | **ZAR** | Sans date, ni crédit ni débit, ou débit sans Journal Entry |
 
 - Montants acceptés : `1250.50`, `1,250.50` ou `1.250,50`. Un montant négatif est refusé.
 - **Description obligatoire** : en HSBC la Narrative, en standard DESCRIPTION ou REFERENCE (au moins l'une). Une ligne
@@ -161,9 +164,28 @@ Le statut se calcule dans cet ordre ; la première règle vraie gagne :
   exemple « CSV row 5 has an invalid amount (abc) ».
 - Les valeurs vides sont enregistrées en **NULL** (jamais 0 ni "").
 
+### Import des clients (Clients > Import)
+
+La **customer list** du système interne (Excel). La feuille lue est celle dont la première ligne porte les huit
+en-têtes, dans n'importe quel ordre ; les autres feuilles ne sont pas lues.
+
+| En-tête                                       | Enregistré dans                                                                        |
+| --------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Customer Number                               | **CID** (obligatoire, une seule fois dans le fichier)                                  |
+| Customer Name                                 | **Client** (une ligne sans nom est **ignorée**)                                        |
+| Address 1, Address 2, Address 3, City, State  | **Billing address** : les textes présents, joints par « , » (NULL si aucun)            |
+| Country                                       | **Pays** de la liste du même nom (casse et accents ignorés) ; sinon **NULL**           |
+
+- Un CID qu'un client a déjà **met à jour** ce client (nom, billing address, pays remplacés ; ses liens restent) ;
+  un autre CID **crée** un client.
+- Un pays absent ou inconnu (« DRC », « Congo (DRC) », numéro de TVA écrit dans la colonne…) laisse le pays **vide** ;
+  l'aperçu le signale (« Country not found: left empty »).
+- Aperçu puis Import, comme les relevés ; une ligne sans CID, un CID en double ou un texte trop long arrête tout l'import.
+  Journal d'audit `IMPORT` (module `Client`).
+
 ## 9. Le reste
 
-- **Clients** : nom et pays obligatoires, CID unique s'il est saisi. La suppression est refusée si le
+- **Clients** : nom obligatoire, pays facultatif (« Not provided »), CID unique s'il est saisi. La suppression est refusée si le
   client a des paiements ; supprimer un client d'un groupe de deux défait le groupe (voir « Clients liés »).
 - **Devises** : code unique (en majuscules). **USD** ne peut être ni modifiée ni supprimée. La suppression est
   refusée si la devise est utilisée. USD est proposée en premier dans les listes.
@@ -214,6 +236,7 @@ Le statut se calcule dans cet ordre ; la première règle vraie gagne :
   seulement), clic sur une ligne pour ouvrir.
 - **Affichage** : montants `1,234.56`, compteurs `1,234`, dates `yyyy-MM-dd` sans heure (affichages et formulaires),
   statuts en MAJUSCULES et en couleur avec icône.
+- **Money history** (vue paiement, décision du 19/11) : chaque paiement du groupe = **crédit** (montant reçu), chaque GP liée = **débit** (montant GP, date de la GP sinon date du lien), triés par date, avec le **net** (crédits − débits) après chaque ligne et une ligne de total **par devise** (pas de taux de change : deux devises ne s'additionnent jamais). Calculé dans le navigateur (`js/money-history.js`).
 - **Vocabulaire du matching** (tuiles de la vue) : Invoice total, Allocated, **Unallocated**, Over-allocated by.
 
 ## 10. Les devises : ce qui n'est PAS encore appliqué
