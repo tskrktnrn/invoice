@@ -553,6 +553,10 @@ sont stockées en **UTC** et affichées en heure locale. Toute action qui modifi
   (`gp_invoice`) **VALIDATED** dès l'import (une seule ligne d'historique, décision du 19/11) : GP ID = Journal Entry (50 caractères max ; débit sans Journal Entry → ligne ignorée), montant = débit, date =
   TRX Date, Finance Comments dans la note de leur 1re ligne d'historique ; un GP ID déjà existant (base ou plus haut
   dans le fichier) est sauté et signalé à l'aperçu (décision du 19/11).
+  Deux fichiers unallocated, reconnus par leurs en-têtes : **ZAR** (feuille FNB : Client Name, Finance Comments) et
+  **USD** (feuille Data : Originating Master Name comme nom client, Finance comment) ; montants Originating en ZAR
+  ou en USD. `Finance comment` est exigé côté USD : il distingue la feuille Data de ses copies (Data (2), Detail1)
+  (décision du 19/11).
 - **Import des clients** (`/clients/import`, `ClientImportService`) : même page et même déroulé ; feuille reconnue par
   ses huit en-têtes ; CID existant → mise à jour, sinon création ; ligne sans nom ignorée ; pays inconnu → `NULL`
   (décision du 18/11).

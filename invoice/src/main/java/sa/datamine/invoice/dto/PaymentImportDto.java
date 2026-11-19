@@ -17,7 +17,7 @@ public class PaymentImportDto {
 
     private final String fileName;
 
-    /** "Standard CSV", "HSBC CSV", "Standard Excel", "HSBC Excel" or "Unallocated Excel". */
+    /** "Standard CSV", "HSBC CSV", "Standard Excel", "HSBC Excel", "Unallocated ZAR Excel" or "Unallocated USD Excel". */
     private final String format;
 
     /** The columns read, with the names of the file. */

@@ -60,9 +60,11 @@ import sa.datamine.invoice.repository.PaymentStatusRepository;
  *   <li>standard: Date, Amount, DESCRIPTION, REFERENCE, received in ZAR (rows without a date are ignored);</li>
  *   <li>HSBC: Credit Amount, Debit Amount, Post Date, Narrative, received in USD (rows without a date or
  *       without a credit amount are ignored);</li>
- *   <li>unallocated (Excel export of the unallocated transactions, FNB): the first sheet that has the headers
- *       TRX Date, Journal Entry, Reference, Client Name, Originating Credit Amount and Finance Comments (in any
- *       order), received in ZAR. A credit gives a payment: the description is "Reference - Journal Entry"; the client
+ *   <li>unallocated (Excel export of the unallocated transactions), two kinds recognised by the headers of a
+ *       sheet (the first sheet that has them; the other sheets are not read):
+ *       ZAR (FNB): TRX Date, Journal Entry, Reference, Client Name, Originating Credit Amount, Finance Comments;
+ *       USD: TRX Date, Journal Entry, Reference, Originating Master Name (the client name), Originating Credit
+ *       Amount, Finance comment. Headers in any order; amounts in ZAR or in USD. A credit gives a payment: the description is "Reference - Journal Entry"; the client
  *       is the one with that exact name (none when no client, or several, have it). A debit (column Originating
  *       Debit Amount, optional) gives a GP invoice VALIDATED at once: GP ID = Journal Entry, amount = the debit,
  *       date = TRX Date; a debit without journal entry, or whose GP ID already exists, is skipped. In both cases the finance comment goes into the
@@ -84,8 +86,19 @@ public class PaymentCsvImportService {
     /** Column names of the two layouts: the HSBC one recognises an HSBC file; both name the preview of an Excel file. */
     private static final List<String> STANDARD_HEADERS = List.of("Date", "Amount", "DESCRIPTION", "REFERENCE");
     private static final List<String> HSBC_HEADERS = List.of("Credit Amount", "Debit Amount", "Post Date", "Narrative");
-    private static final List<String> UNALLOCATED_HEADERS = List.of("TRX Date", "Journal Entry", "Reference",
-            "Client Name", "Originating Credit Amount", "Finance Comments");
+    /**
+     * The two unallocated layouts: their headers, always in this order (date, journal entry, reference, client name,
+     * credit, finance comment), and the currency of their amounts. The ZAR one (FNB) is tried first.
+     */
+    private record UnallocatedLayout(String format, String currencyCode, List<String> headers) {
+    }
+
+    private static final List<UnallocatedLayout> UNALLOCATED_LAYOUTS = List.of(
+            new UnallocatedLayout("Unallocated ZAR Excel", "ZAR", List.of("TRX Date", "Journal Entry", "Reference",
+                    "Client Name", "Originating Credit Amount", "Finance Comments")),
+            // "Finance comment" is required: it tells the Data sheet from its copies (Data (2), Detail1) that lack it.
+            new UnallocatedLayout("Unallocated USD Excel", "USD", List.of("TRX Date", "Journal Entry", "Reference",
+                    "Originating Master Name", "Originating Credit Amount", "Finance comment")));
     /** Optional column of an unallocated sheet: a row with a debit gives a GP invoice. */
     private static final String UNALLOCATED_DEBIT_HEADER = "Originating Debit Amount";
 
@@ -206,11 +219,13 @@ public class PaymentCsvImportService {
     private PaymentImportDto parseExcel(String fileName, byte[] content) throws IOException {
         DataFormatter formatter = new DataFormatter();
         try (Workbook workbook = WorkbookFactory.create(new ByteArrayInputStream(content))) {
-            // Unallocated: the first sheet whose header has its columns (the other sheets are not read).
+            // Unallocated: the first sheet whose header has the columns of a layout (the other sheets are not read).
             for (Sheet sheet : workbook) {
-                int[] columns = columns(firstRow(sheet), formatter, UNALLOCATED_HEADERS);
-                if (columns != null) {
-                    return parseUnallocated(fileName, sheet, columns, formatter);
+                for (UnallocatedLayout layout : UNALLOCATED_LAYOUTS) {
+                    int[] columns = columns(firstRow(sheet), formatter, layout.headers());
+                    if (columns != null) {
+                        return parseUnallocated(fileName, sheet, layout, columns, formatter);
+                    }
                 }
             }
             // HSBC: one sheet, recognised by its header. Standard: the first sheet is not read.
@@ -238,20 +253,21 @@ public class PaymentCsvImportService {
         }
     }
 
-    /** The rows of an unallocated sheet, its columns in the order of UNALLOCATED_HEADERS. */
-    private PaymentImportDto parseUnallocated(String fileName, Sheet sheet, int[] columns, DataFormatter formatter) {
+    /** The rows of an unallocated sheet, its columns in the order of the headers of its layout. */
+    private PaymentImportDto parseUnallocated(String fileName, Sheet sheet, UnallocatedLayout layout, int[] columns,
+            DataFormatter formatter) {
         // The debit column is optional: without it the debits are ignored, like before.
         int[] debit = columns(firstRow(sheet), formatter, List.of(UNALLOCATED_DEBIT_HEADER));
         if (debit != null) {
             columns = Arrays.copyOf(columns, columns.length + 1);
             columns[columns.length - 1] = debit[0];
         }
-        List<String> headers = new ArrayList<>(UNALLOCATED_HEADERS);
+        List<String> headers = new ArrayList<>(layout.headers());
         if (debit != null) {
             headers.add(UNALLOCATED_DEBIT_HEADER);
         }
-        PaymentImportDto result = emptyResult(fileName, "Unallocated Excel", headers);
-        Currency currency = currency("ZAR");
+        PaymentImportDto result = emptyResult(fileName, layout.format(), headers);
+        Currency currency = currency(layout.currencyCode());
         Map<String, Client> clients = clientsByName();
         // GP IDs already used, whatever their case: those in the database, then those given earlier in the file.
         Set<String> references = debit == null ? Set.of() : new HashSet<>(gpInvoiceRepository.findAllReferencesLowerCase());
