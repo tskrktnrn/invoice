@@ -236,6 +236,7 @@ en-têtes, dans n'importe quel ordre ; les autres feuilles ne sont pas lues.
   seulement), clic sur une ligne pour ouvrir.
 - **Affichage** : montants `1,234.56`, compteurs `1,234`, dates `yyyy-MM-dd` sans heure (affichages et formulaires),
   statuts en MAJUSCULES et en couleur avec icône.
+- **Money history** (vue paiement, décision du 19/11) : chaque paiement du groupe = **crédit** (montant reçu), chaque GP liée = **débit** (montant GP, date de la GP sinon date du lien), triés par date, avec le **net** (crédits − débits) après chaque ligne et une ligne de total **par devise** (pas de taux de change : deux devises ne s'additionnent jamais). Calculé dans le navigateur (`js/money-history.js`).
 - **Vocabulaire du matching** (tuiles de la vue) : Invoice total, Allocated, **Unallocated**, Over-allocated by.
 
 ## 10. Les devises : ce qui n'est PAS encore appliqué

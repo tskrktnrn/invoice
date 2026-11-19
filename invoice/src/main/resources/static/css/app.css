@@ -1627,6 +1627,27 @@ textarea.form-control {
 
 /* ---------- Responsive ---------- */
 
+
+/* ---------- Money history (payment view) ---------- */
+.money-kind {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 600;
+}
+
+.money-kind[data-kind="credit"] {
+    color: var(--status-done);
+}
+
+.money-kind[data-kind="debit"] {
+    color: var(--status-problem);
+}
+
+.amount.is-negative {
+    color: var(--status-problem);
+}
+
 @media (max-width: 992px) {
     .top-grid {
         grid-template-columns: 1fr;
