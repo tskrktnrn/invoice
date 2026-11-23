@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Set;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+import sa.datamine.invoice.entity.Client;
 import sa.datamine.invoice.entity.GpInvoice;
 import sa.datamine.invoice.entity.Payment;
 
@@ -50,6 +51,12 @@ public class PaymentImportDto {
     /** The finance comment of each GP invoice (same order), null when none: written in its first history row. */
     private final List<String> gpComments;
 
+    /** The client of each GP invoice (same order), found by the client name of its row; null when not found. */
+    private final List<Client> gpClients;
+
+    /** Positions (in rows) of the debits linked at import to the payments of their client in the file. */
+    private final Set<Integer> gpLinkedRows;
+
     public int getRowsRead() {
         return rows.size();
     }
@@ -64,6 +71,10 @@ public class PaymentImportDto {
 
     public int getGpImported() {
         return gpInvoices.size();
+    }
+
+    public int getGpLinked() {
+        return gpLinkedRows.size();
     }
 
     public int getGpExisting() {

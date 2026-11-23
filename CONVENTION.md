@@ -557,6 +557,10 @@ sont stockées en **UTC** et affichées en heure locale. Toute action qui modifi
   **USD** (feuille Data : Originating Master Name comme nom client, Finance comment) ; montants Originating en ZAR
   ou en USD. `Finance comment` est exigé côté USD : il distingue la feuille Data de ses copies (Data (2), Detail1)
   (décision du 19/11).
+  **Liaison des débits** : à l'import, les débits d'un client trouvé par son nom sont liés à ses crédits du même
+  fichier : ses paiements sont liés ensemble s'il y en a plusieurs (`PaymentLinkService`), puis chaque GP est liée
+  au groupe (`payment_details` sur le paiement porteur), avec une ligne d'historique. Client non trouvé ou sans
+  crédit dans le fichier → GP non liée (décision du 23/11).
 - **Import des clients** (`/clients/import`, `ClientImportService`) : même page et même déroulé ; feuille reconnue par
   ses huit en-têtes ; CID existant → mise à jour, sinon création ; ligne sans nom ignorée ; pays inconnu → `NULL`
   (décision du 18/11).

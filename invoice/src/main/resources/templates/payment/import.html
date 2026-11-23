@@ -72,7 +72,8 @@
             <span th:text="|${preview.rowsRead} row${preview.rowsRead == 1 ? '' : 's'} read|">3 rows read</span>,
             <strong th:text="|${#numbers.formatInteger(preview.imported, 1, 'COMMA')} payment${preview.imported == 1 ? '' : 's'} to import|">2 payments to import</strong>,<th:block
                 th:if="${preview.gpImported + preview.gpExisting > 0}">
-            <strong th:text="|${#numbers.formatInteger(preview.gpImported, 1, 'COMMA')} GP invoice${preview.gpImported == 1 ? '' : 's'} to import|">1 GP invoice to import</strong><th:block
+            <strong th:text="|${#numbers.formatInteger(preview.gpImported, 1, 'COMMA')} GP invoice${preview.gpImported == 1 ? '' : 's'} to import|">1 GP invoice to import</strong>
+            (<span th:text="|${#numbers.formatInteger(preview.gpLinked, 1, 'COMMA')} linked to the payments of their client|">1 linked to the payments of their client</span>)<th:block
                 th:if="${preview.gpExisting > 0}">
             (<span th:text="|${preview.gpExisting} skipped|">1 skipped</span>: GP ID already exists)</th:block>,</th:block>
             <span th:text="|${preview.ignored} row${preview.ignored == 1 ? '' : 's'} ignored|">1 row ignored</span>
@@ -104,7 +105,8 @@
                     <td>
                         <span th:if="${preview.ignoredRows.contains(row.index)}" class="status-badge" data-status="IGNORED">Ignored</span>
                         <span th:if="${preview.clientNotFoundRows.contains(row.index)}" class="no-description">Client not found: left empty</span>
-                        <span th:if="${preview.gpInvoiceRows.contains(row.index)}" class="no-description">Debit: GP invoice</span>
+                        <span th:if="${preview.gpInvoiceRows.contains(row.index)}" class="no-description"
+                              th:text="${preview.gpLinkedRows.contains(row.index)} ? 'Debit: GP invoice, linked to the payments of its client' : 'Debit: GP invoice, not linked (client not found, or no credit of the client in the file)'">Debit: GP invoice</span>
                         <span th:if="${preview.gpExistingRows.contains(row.index)}" class="status-badge" data-status="IGNORED">GP ID already exists: skipped</span>
                     </td>
                 </tr>
@@ -185,6 +187,8 @@
                     </tbody>
                 </table>
             </div>
+            <p class="form-text">A debit whose client is found is linked to the credits of that client in the same file: those
+                payments are linked together when there are several, and the GP invoice is linked to them.</p>
             <p class="form-text">In ZAR or in USD, by the kind of file. A credit gives a payment; a debit (row without credit) gives a GP invoice
                 VALIDATED at once, skipped when its GP ID already exists. Rows with neither, and debits without journal entry, are ignored.</p>
 
