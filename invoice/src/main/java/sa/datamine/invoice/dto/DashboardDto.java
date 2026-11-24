@@ -3,6 +3,7 @@ package sa.datamine.invoice.dto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -52,6 +53,9 @@ public class DashboardDto {
 
     /** The clients with the most payments. */
     private final List<Part> topClients;
+
+    /** Unallocated money (net amount, whatever the period) of each top client, by its key (client id as text). */
+    private final Map<String, List<AmountDto>> topClientsUnallocated;
 
     @Getter
     @AllArgsConstructor

@@ -239,6 +239,7 @@ en-têtes, dans n'importe quel ordre ; les autres feuilles ne sont pas lues.
   seulement), clic sur une ligne pour ouvrir.
 - **Affichage** : montants `1,234.56`, compteurs `1,234`, dates `yyyy-MM-dd` sans heure (affichages et formulaires),
   statuts en MAJUSCULES et en couleur avec icône.
+- **Unallocated d'un client** (décision du 24/11) : son **net amount** = montants reçus sur ses paiements − montants des GP liées à ces paiements, toutes dates, **par devise** (une devise à 0 n'est pas affichée ; positif = argent reçu non alloué, négatif = plus de GP que d'argent reçu). Affiché dans la liste des clients (colonnes CID, Client, Country, Unallocated ; un clic sur la ligne ouvre la liste des paiements filtrée sur ce client), dans le Top clients du dashboard (toutes dates, pas seulement la période) et dans le rapport Excel (colonnes Amount received et Net amount, sur la ligne du paiement seul ou du groupe).
 - **Money history** (vue paiement, décision du 19/11) : chaque paiement du groupe = **crédit** (montant reçu), chaque GP liée = **débit** (montant GP, date de la GP sinon date du lien), triés par date, avec le **net** (crédits − débits) après chaque ligne et une ligne de total **par devise** (pas de taux de change : deux devises ne s'additionnent jamais). Calculé dans le navigateur (`js/money-history.js`).
 - **Vocabulaire du matching** (tuiles de la vue) : Invoice total, Allocated, **Unallocated**, Over-allocated by.
 

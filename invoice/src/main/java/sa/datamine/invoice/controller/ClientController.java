@@ -32,6 +32,7 @@ import sa.datamine.invoice.entity.Client;
 import sa.datamine.invoice.exception.BusinessException;
 import sa.datamine.invoice.exception.FieldException;
 import sa.datamine.invoice.service.AuditService;
+import sa.datamine.invoice.service.ClientBalanceService;
 import sa.datamine.invoice.service.AuditSnapshot;
 import sa.datamine.invoice.service.ClientImportService;
 import sa.datamine.invoice.service.ClientService;
@@ -46,6 +47,7 @@ public class ClientController {
     private final ClientService clientService;
     private final ClientImportService importService;
     private final AuditService auditService;
+    private final ClientBalanceService balanceService;
 
     @GetMapping
     public String list(
@@ -59,6 +61,9 @@ public class ClientController {
 
         model.addAttribute("page", result);
         model.addAttribute("rows", result.getContent());
+        // Unallocated money (net amount) of each client of the page.
+        model.addAttribute("unallocatedByClient", balanceService.netByClient(result.getContent().stream()
+                .flatMap(group -> group.getClients().stream()).map(Client::getIdClient).toList()));
         model.addAttribute("name", name);
         model.addAttribute("cid", cid);
         model.addAttribute("countryId", countryId);

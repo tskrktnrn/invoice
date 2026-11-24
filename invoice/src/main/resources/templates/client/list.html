@@ -98,21 +98,28 @@
                 <thead>
                 <tr>
                     <th class="select-cell"><span class="visually-hidden">Link</span></th>
-                    <th>Client</th>
                     <th>CID</th>
-                    <th>Billing Address</th>
+                    <th>Client</th>
                     <th>Country</th>
+                    <th class="num" title="Net amount: money received minus the GP invoices linked, per currency">Unallocated</th>
                     <th>Actions</th>
                 </tr>
                 </thead>
                 <tbody>
                 <!-- Clients linked together follow each other in one tinted block (the pager never splits a group) -->
                 <th:block th:each="group : ${rows}">
+                <!-- A click on the row opens the payment list filtered on this client -->
                 <tr th:each="client, position : ${group.clients}"
+                    th:data-href="@{/payments(clientIds=${client.idClient})}"
+                    th:title="|Open the payments of ${client.name}|"
                     th:classappend="${group.linked} ? (${position.first} ? 'client-linked' : 'client-linked client-linked-next')">
                     <td class="select-cell">
                         <input type="checkbox" class="form-check-input" th:value="${client.idClient}"
                                aria-label="Choose this client">
+                    </td>
+                    <td>
+                        <span th:if="${client.cid != null}" th:text="${client.cid}">CID001</span>
+                        <span th:if="${client.cid == null}" class="no-description">Not entered yet</span>
                     </td>
                     <td>
                         <div class="client-info">
@@ -122,15 +129,10 @@
                             <i th:if="${group.linked}" class="bi bi-link-45deg client-link-icon" title="Linked client"></i>
                         </div>
                     </td>
-                    <td>
-                        <span th:if="${client.cid != null}" th:text="${client.cid}">CID001</span>
-                        <span th:if="${client.cid == null}" class="no-description">Not entered yet</span>
-                    </td>
-                    <td>
-                        <span th:if="${client.billingAddress != null}" th:text="${client.billingAddress}">Billing address</span>
-                        <span th:if="${client.billingAddress == null}" class="no-description">Not provided</span>
-                    </td>
                     <td th:text="${client.country != null ? client.country.name : 'Not provided'}">Madagascar</td>
+                    <td class="num">
+                        <div th:replace="~{fragments/matching :: netAmounts(${unallocatedByClient[client.idClient]})}"></div>
+                    </td>
                     <td>
                         <div class="action-buttons">
                             <a th:href="@{/clients/edit/{id}(id=${client.idClient})}"

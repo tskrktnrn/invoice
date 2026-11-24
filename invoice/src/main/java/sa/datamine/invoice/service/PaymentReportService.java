@@ -57,12 +57,16 @@ public class PaymentReportService {
     private record Column(String title, int width) {
     }
 
-    private static final int STATUS_COLUMN = 9;
+    private static final int RECEIVED_COLUMN = 9;
+    private static final int NET_COLUMN = 11;
+    private static final int STATUS_COLUMN = 13;
 
     private static final List<Column> PAYMENT_COLUMNS = List.of(new Column("Description", 44), new Column("Date", 12),
             new Column("Client", 24), new Column("Country", 18), new Column("Invoice amount", 16),
             new Column("Currency", 10), new Column("Gp Id", 14), new Column("Gp amount", 14),
-            new Column("Currency", 10), new Column("STATUS", 22), new Column("Comment", 60));
+            new Column("Currency", 10), new Column("Amount received", 16), new Column("Currency", 10),
+            new Column("Net amount", 16), new Column("Currency", 10), new Column("STATUS", 22),
+            new Column("Comment", 60));
     private static final List<Column> WITHOUT_INVOICE_COLUMNS = List.of(new Column("Description", 44),
             new Column("Date", 12), new Column("Client", 24), new Column("Country", 18),
             new Column("Amount received", 16), new Column("Currency", 10));
@@ -137,6 +141,7 @@ public class PaymentReportService {
                                   List<PaymentDetails> gps, String status) {
         List<Payment> payments = group.getPayments();
         String comment = comment(group, gps, status);
+        Map<String, BigDecimal> net = net(payments, gps);
         int next = first;
         if (group.isLinked()) {
             Row mother = sheet.createRow(next++);
@@ -144,7 +149,7 @@ public class PaymentReportService {
                 cell(mother, column, styles.mother);
             }
             cell(mother, 0, styles.mother).setCellValue("The next " + payments.size() + " are linked");
-            writeGroupCells(mother, styles.mother, styles.motherMoney, group, status, comment);
+            writeGroupCells(mother, styles.mother, styles.motherMoney, group, status, comment, net);
         }
         boolean severalClients = group.getClients().size() > 1;
         for (int line = 0; line < Math.max(payments.size(), gps.size()); line++) {
@@ -160,8 +165,10 @@ public class PaymentReportService {
                         writeCountry(row, styles.text, payment.getClient());
                     }
                     amount(row, 4, payment.getInvoiceAmount(), styles.money);
+                    amount(row, RECEIVED_COLUMN, payment.getReceivedAmount(), styles.money);
+                    cell(row, RECEIVED_COLUMN + 1, styles.text).setCellValue(payment.getReceivedCurrency().getCode());
                 } else {
-                    writeGroupCells(row, styles.text, styles.money, group, status, comment);
+                    writeGroupCells(row, styles.text, styles.money, group, status, comment, net);
                 }
             }
             if (line < gps.size()) {
@@ -183,7 +190,7 @@ public class PaymentReportService {
 
     /** Client, country, invoice amount and currency, status and comment: the cells of a payment alone or a group. */
     private static void writeGroupCells(Row row, CellStyle text, CellStyle money, PaymentGroupDto group,
-                                        String status, String comment) {
+                                        String status, String comment, Map<String, BigDecimal> net) {
         if (group.getClientNames() != null) {
             cell(row, 2, text).setCellValue(group.getClientNames());
             cell(row, 3, text).setCellValue(group.getCountryNames());
@@ -191,6 +198,21 @@ public class PaymentReportService {
         amount(row, 4, group.getInvoiceTotal(), money);
         if (group.getInvoiceCurrency() != null) {
             cell(row, 5, text).setCellValue(group.getInvoiceCurrency());
+        }
+        // Received in one currency: its total; in several: each total in the net amount below.
+        if (!"Mixed".equals(group.getReceivedCurrency())) {
+            amount(row, RECEIVED_COLUMN, group.getReceivedTotal(), money);
+            cell(row, RECEIVED_COLUMN + 1, text).setCellValue(group.getReceivedCurrency());
+        }
+        // Net amount: one currency gives a number; several give a text, one amount per currency (no exchange rate).
+        if (net.size() == 1) {
+            Map.Entry<String, BigDecimal> only = net.entrySet().iterator().next();
+            amount(row, NET_COLUMN, only.getValue(), money);
+            cell(row, NET_COLUMN + 1, text).setCellValue(only.getKey());
+        } else {
+            cell(row, NET_COLUMN, text).setCellValue(net.entrySet().stream()
+                    .map(entry -> money(entry.getValue()) + " " + entry.getKey()).collect(Collectors.joining("; ")));
+            cell(row, NET_COLUMN + 1, text).setCellValue("Mixed");
         }
         cell(row, STATUS_COLUMN, text).setCellValue(status);
         if (comment != null) {
@@ -222,6 +244,21 @@ public class PaymentReportService {
             }
             default -> null;
         };
+    }
+
+    /**
+     * The net amount of a payment or a group, per currency: the amounts received minus the GP invoices linked
+     * (positive: money not allocated yet; negative: more GP invoices than money received).
+     */
+    private static Map<String, BigDecimal> net(List<Payment> payments, List<PaymentDetails> gps) {
+        Map<String, BigDecimal> net = new java.util.TreeMap<>();
+        for (Payment payment : payments) {
+            net.merge(payment.getReceivedCurrency().getCode(), payment.getReceivedAmount(), BigDecimal::add);
+        }
+        for (PaymentDetails gp : gps) {
+            net.merge(gp.getCurrency().getCode(), gp.getAmount().negate(), BigDecimal::add);
+        }
+        return net;
     }
 
     private static String money(BigDecimal amount) {

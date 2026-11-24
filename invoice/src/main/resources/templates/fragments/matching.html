@@ -71,5 +71,15 @@
 
 </div>
 
+
+<!-- Unallocated money of a client: one amount per currency (red when negative), "None" when nothing is left -->
+<div th:fragment="netAmounts(amounts)" class="net-amounts">
+    <div class="money" th:each="net : ${amounts}">
+        <span class="amount" th:classappend="${net.negative} ? 'is-negative'"
+              th:text="${#numbers.formatDecimal(net.amount, 1, 'COMMA', 2, 'POINT')}">1,000.00</span>
+        <span class="currency-badge" th:text="${net.currency}">ZAR</span>
+    </div>
+    <span th:if="${amounts == null or #lists.isEmpty(amounts)}" class="no-description">None</span>
+</div>
 </body>
 </html>

@@ -49,6 +49,7 @@ public class DashboardService {
 
     private final PaymentRepository paymentRepository;
     private final PaymentHistoryRepository historyRepository;
+    private final ClientBalanceService balanceService;
     private final PaymentDetailsRepository detailsRepository;
     private final PaymentService paymentService;
     private final CurrencyService currencyService;
@@ -89,7 +90,10 @@ public class DashboardService {
                 statuses(start, end, payments),
                 unit,
                 timeline(from, to, unit, start, end),
-                topClients);
+                topClients,
+                balanceService.netByClient(topClients.stream().map(client -> Integer.valueOf(client.getKey())).toList())
+                        .entrySet().stream().collect(Collectors.toMap(entry -> String.valueOf(entry.getKey()),
+                                Map.Entry::getValue)));
     }
 
     /** Every status with its payments. A payment without history yet is NOT MATCHED, as in the payment list. */
