@@ -3,9 +3,9 @@
  *
  * Each row carries data-date (yyyy-MM-dd), data-kind (credit or debit), data-amount (plain number) and
  * data-currency. The rows are sorted by date (credits first on the same day, then the order of the page), and the
- * net after each row is written: credits minus debits so far, in the currency of the row. There is no exchange rate
+ * net after each row is written: debits minus credits so far (the Net Amount of GP), in the currency of the row. There is no exchange rate
  * yet, so each currency has its own net and its own total row in the footer; amounts of two currencies never add up.
- * A positive net means more money received than invoiced in GP; a negative one, more invoiced than received.
+ * A negative net means money received not allocated yet; a positive one, more invoiced in GP than received.
  */
 (function () {
     const table = document.querySelector("table[data-money-history]");
@@ -30,7 +30,8 @@
         box.className = "money";
         const amount = document.createElement("span");
         amount.className = "amount";
-        if (signed && amountInCents < 0) {
+        // A positive net (more invoiced in GP than received) is the one to look at.
+        if (signed && amountInCents > 0) {
             amount.classList.add("is-negative");
         }
         amount.textContent = format.format(amountInCents / 100);
@@ -63,7 +64,7 @@
         }
         const total = totals.get(currency);
         total[row.dataset.kind === "credit" ? "credit" : "debit"] += cents(row.dataset.amount);
-        row.querySelector("[data-net]").replaceChildren(money(total.credit - total.debit, currency, true));
+        row.querySelector("[data-net]").replaceChildren(money(total.debit - total.credit, currency, true));
         body.append(row);
     });
 
@@ -79,6 +80,6 @@
         });
         const net = row.insertCell();
         net.className = "num";
-        net.append(money(total.credit - total.debit, currency, true));
+        net.append(money(total.debit - total.credit, currency, true));
     });
 })();

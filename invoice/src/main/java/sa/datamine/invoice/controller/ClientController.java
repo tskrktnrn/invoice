@@ -61,8 +61,8 @@ public class ClientController {
 
         model.addAttribute("page", result);
         model.addAttribute("rows", result.getContent());
-        // Unallocated money (net amount) of each client of the page.
-        model.addAttribute("unallocatedByClient", balanceService.netByClient(result.getContent().stream()
+        // Net amount (sum of the debits and credits) of each client of the page.
+        model.addAttribute("netAmountByClient", balanceService.netByClient(result.getContent().stream()
                 .flatMap(group -> group.getClients().stream()).map(Client::getIdClient).toList()));
         model.addAttribute("name", name);
         model.addAttribute("cid", cid);

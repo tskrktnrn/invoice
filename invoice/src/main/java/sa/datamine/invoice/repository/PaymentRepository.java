@@ -162,6 +162,14 @@ public interface PaymentRepository extends JpaRepository<Payment, Integer> {
             + IN_PERIOD + "group by c.idClient, c.name order by count(s) desc, c.name")
     List<ClientCount> countByClient(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to, Pageable top);
 
+    /** Date of the oldest payment; null when there is none. */
+    @Query("select min(s.datePayment) from Payment s")
+    LocalDateTime findFirstPaymentDate();
+
+    /** Date of the newest payment; null when there is none. */
+    @Query("select max(s.datePayment) from Payment s")
+    LocalDateTime findLastPaymentDate();
+
     @Query("select count(distinct s.client) from Payment s where" + IN_PERIOD)
     long countClients(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 

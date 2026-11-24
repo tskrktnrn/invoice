@@ -247,16 +247,16 @@ public class PaymentReportService {
     }
 
     /**
-     * The net amount of a payment or a group, per currency: the amounts received minus the GP invoices linked
-     * (positive: money not allocated yet; negative: more GP invoices than money received).
+     * The net amount of a payment or a group, per currency, as in GP: the GP invoices linked minus the amounts
+     * received (negative: money not allocated yet; positive: more GP invoices than money received).
      */
     private static Map<String, BigDecimal> net(List<Payment> payments, List<PaymentDetails> gps) {
         Map<String, BigDecimal> net = new java.util.TreeMap<>();
         for (Payment payment : payments) {
-            net.merge(payment.getReceivedCurrency().getCode(), payment.getReceivedAmount(), BigDecimal::add);
+            net.merge(payment.getReceivedCurrency().getCode(), payment.getReceivedAmount().negate(), BigDecimal::add);
         }
         for (PaymentDetails gp : gps) {
-            net.merge(gp.getCurrency().getCode(), gp.getAmount().negate(), BigDecimal::add);
+            net.merge(gp.getCurrency().getCode(), gp.getAmount(), BigDecimal::add);
         }
         return net;
     }

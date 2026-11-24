@@ -543,7 +543,7 @@ sont stockées en **UTC** et affichées en heure locale. Toute action qui modifi
 - **Aperçu = les lignes du fichier telles quelles** (pas le résultat) ; deux boutons **Import** (en haut et à côté de
   Preview) ; le bouton Import est **toujours visible** mais inactif tant qu'aucun fichier n'est choisi.
 - Une ligne invalide **arrête tout** et n'enregistre rien ; le message donne **la position** et la raison.
-- Les paiements importés : sans client ni invoice amount, statut **NOT MATCHED** (une ligne d'historique « Imported from
+- Les paiements importés : invoice amount = montant reçu, dans la devise reçue (décision du 24/11), sans client (sauf unallocated), statut **NOT MATCHED** (une ligne d'historique « Imported from
   <fichier> » est écrite), journal d'audit `IMPORT`.
 - Le fichier choisi est gardé en **session** entre l'aperçu et l'import.
 - Troisième format **unallocated** (Excel, reconnu par ses six en-têtes sur n'importe quelle feuille, testé avant

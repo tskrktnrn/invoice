@@ -17,10 +17,11 @@ import sa.datamine.invoice.repository.PaymentDetailsRepository;
 import sa.datamine.invoice.repository.PaymentRepository;
 
 /**
- * The unallocated money of a client: its net amount, the amounts received on its payments (credits) minus the
- * amounts of the GP invoices linked to them (debits), whatever their date. One amount per currency (no exchange
- * rate yet: two currencies never add up); a currency whose net is zero is left out. Positive: money received not
- * yet allocated to a GP invoice; negative: more GP invoices than money received.
+ * The net amount of a client, as the Net Amount of the unallocated files (GP): the sum of its debits (the GP
+ * invoices linked to its payments, positive) and of its credits (the amounts received on its payments, negative),
+ * whatever their date. One amount per currency (no exchange rate yet: two currencies never add up); a currency whose net is
+ * zero is left out. Negative: money received not yet allocated to a GP invoice; positive: more GP invoices than
+ * money received.
  */
 @Service
 @RequiredArgsConstructor
@@ -37,10 +38,10 @@ public class ClientBalanceService {
         }
         Map<Integer, Map<String, BigDecimal>> nets = new HashMap<>();
         for (PaymentRepository.ClientCurrencyTotal credit : paymentRepository.sumReceivedByClient(clientIds)) {
-            add(nets, credit.getIdClient(), credit.getCode(), credit.getAmount());
+            add(nets, credit.getIdClient(), credit.getCode(), credit.getAmount().negate());
         }
         for (PaymentRepository.ClientCurrencyTotal debit : detailsRepository.sumGpByClient(clientIds)) {
-            add(nets, debit.getIdClient(), debit.getCode(), debit.getAmount().negate());
+            add(nets, debit.getIdClient(), debit.getCode(), debit.getAmount());
         }
         Map<Integer, List<AmountDto>> result = new HashMap<>();
         nets.forEach((clientId, byCurrency) -> {

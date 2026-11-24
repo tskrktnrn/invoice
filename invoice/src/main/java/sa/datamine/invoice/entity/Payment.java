@@ -71,4 +71,18 @@ public class Payment {
         String who = client == null ? "Not assigned" : client.getName();
         return who + " \u00b7 " + datePayment.toLocalDate();
     }
+
+    /**
+     * The journal entry found in the description, for display only (not a column): an unallocated import writes
+     * "Reference - Journal Entry", or the journal entry alone. Its last part when it is a number; null otherwise
+     * (a payment typed in the form or imported from a bank statement).
+     */
+    public String getJournalEntry() {
+        if (description == null) {
+            return null;
+        }
+        int separator = description.lastIndexOf(" - ");
+        String last = (separator < 0 ? description : description.substring(separator + 3)).trim();
+        return last.matches("\\d+") ? last : null;
+    }
 }

@@ -101,7 +101,7 @@
                     <th>CID</th>
                     <th>Client</th>
                     <th>Country</th>
-                    <th class="num" title="Net amount: money received minus the GP invoices linked, per currency">Unallocated</th>
+                    <th class="num" title="Sum of the debits (GP invoices linked) and of the credits (money received, negative), per currency">Net amount</th>
                     <th>Actions</th>
                 </tr>
                 </thead>
@@ -131,7 +131,7 @@
                     </td>
                     <td th:text="${client.country != null ? client.country.name : 'Not provided'}">Madagascar</td>
                     <td class="num">
-                        <div th:replace="~{fragments/matching :: netAmounts(${unallocatedByClient[client.idClient]})}"></div>
+                        <div th:replace="~{fragments/matching :: netAmounts(${netAmountByClient[client.idClient]})}"></div>
                     </td>
                     <td>
                         <div class="action-buttons">

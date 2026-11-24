@@ -77,8 +77,9 @@ import sa.datamine.invoice.repository.PaymentStatusRepository;
  *       file: its payments are linked together when there are several (PaymentLinkService), then each of its GP
  *       invoices is linked to the group (payment_details on the payment that carries the links).</li>
  * </ul>
- * A payment gets its date, its amount received with its currency and its description. The client (except in an
- * unallocated file), the invoice amount and currency and the WHT stay null until entered with Edit payment.
+ * A payment gets its date, its amount received with its currency, its description, and an invoice amount equal to
+ * the amount received, in the same currency. The client (except in an unallocated file) and the WHT stay null until
+ * entered with Edit payment.
  * Like a payment created with the form, an imported payment starts NOT MATCHED (first row of its history).
  * {@link #preview} reads the file without saving anything; {@link #importFile} reads it the same way and saves.
  */
@@ -355,6 +356,9 @@ public class PaymentCsvImportService {
                 payment.setDatePayment(parseStandardDate(date));
                 payment.setReceivedAmount(parseAmount(amount));
                 payment.setReceivedCurrency(currency);
+                // The invoice amount is the amount received, in the same currency.
+                payment.setInvoiceAmount(payment.getReceivedAmount());
+                payment.setInvoiceCurrency(currency);
                 payment.setDescription(description(values.get(2), values.get(1)));
                 if (payment.getDescription() == null) {
                     throw new BusinessException("no reference and no journal entry");
@@ -486,6 +490,9 @@ public class PaymentCsvImportService {
             payment.setDatePayment(hsbc ? parseDate(date, HSBC_DATE_FORMAT) : parseStandardDate(date));
             payment.setReceivedAmount(parseAmount(amount));
             payment.setReceivedCurrency(currency);
+            // The invoice amount is the amount received, in the same currency.
+            payment.setInvoiceAmount(payment.getReceivedAmount());
+            payment.setInvoiceCurrency(currency);
             // Standard: "DESCRIPTION - REFERENCE". HSBC: the narrative.
             payment.setDescription(hsbc ? description(values.get(3)) : description(values.get(2), values.get(3)));
             if (payment.getDescription() == null) {
