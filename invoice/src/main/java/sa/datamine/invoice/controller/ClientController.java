@@ -1,5 +1,6 @@
 package sa.datamine.invoice.controller;
 
+import java.math.BigDecimal;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -54,9 +55,11 @@ public class ClientController {
             @RequestParam(required = false) String name,
             @RequestParam(required = false) String cid,
             @RequestParam(required = false) Integer countryId,
+            @RequestParam(required = false) BigDecimal minNet,
+            @RequestParam(required = false) BigDecimal maxNet,
             @RequestParam(defaultValue = "0") int page,
             Model model) {
-        var result = clientService.findPage(name, cid, countryId, page);
+        var result = clientService.findPage(name, cid, countryId, minNet, maxNet, page);
         var countries = clientService.getCountries();
 
         model.addAttribute("page", result);
@@ -67,33 +70,45 @@ public class ClientController {
         model.addAttribute("name", name);
         model.addAttribute("cid", cid);
         model.addAttribute("countryId", countryId);
+        model.addAttribute("minNet", minNet);
+        model.addAttribute("maxNet", maxNet);
         model.addAttribute("countries", countries);
 
         // Pager links keep every filter.
-        String base = listUrl(name, cid, countryId);
+        String base = listUrl(name, cid, countryId, minNet, maxNet);
         model.addAttribute("pageBase", base + (base.contains("?") ? "&" : "?"));
 
         // One removable chip per active filter.
         List<ActiveFilterDto> activeFilters = new ArrayList<>();
         if (hasText(name)) {
-            activeFilters.add(new ActiveFilterDto("Client: " + name.trim(), listUrl(null, cid, countryId)));
+            activeFilters.add(new ActiveFilterDto("Client: " + name.trim(), listUrl(null, cid, countryId, minNet, maxNet)));
         }
         if (hasText(cid)) {
-            activeFilters.add(new ActiveFilterDto("CID: " + cid.trim(), listUrl(name, null, countryId)));
+            activeFilters.add(new ActiveFilterDto("CID: " + cid.trim(), listUrl(name, null, countryId, minNet, maxNet)));
         }
         countries.stream().filter(country -> country.getIdCountry().equals(countryId)).findFirst()
                 .ifPresent(country -> activeFilters.add(
-                        new ActiveFilterDto("Country: " + country.getName(), listUrl(name, cid, null))));
+                        new ActiveFilterDto("Country: " + country.getName(), listUrl(name, cid, null, minNet, maxNet))));
+        if (minNet != null) {
+            activeFilters.add(new ActiveFilterDto("Net amount min: " + minNet.toPlainString(),
+                    listUrl(name, cid, countryId, null, maxNet)));
+        }
+        if (maxNet != null) {
+            activeFilters.add(new ActiveFilterDto("Net amount max: " + maxNet.toPlainString(),
+                    listUrl(name, cid, countryId, minNet, null)));
+        }
         model.addAttribute("activeFilters", activeFilters);
         return "client/list";
     }
 
     /** URL of the client list with the given filters (and no page number). */
-    private String listUrl(String name, String cid, Integer countryId) {
+    private String listUrl(String name, String cid, Integer countryId, BigDecimal minNet, BigDecimal maxNet) {
         return UriComponentsBuilder.fromPath("/clients")
                 .queryParamIfPresent("name", Optional.ofNullable(name).filter(this::hasText).map(String::trim))
                 .queryParamIfPresent("cid", Optional.ofNullable(cid).filter(this::hasText).map(String::trim))
                 .queryParamIfPresent("countryId", Optional.ofNullable(countryId))
+                .queryParamIfPresent("minNet", Optional.ofNullable(minNet).map(BigDecimal::toPlainString))
+                .queryParamIfPresent("maxNet", Optional.ofNullable(maxNet).map(BigDecimal::toPlainString))
                 .build().encode().toUriString();
     }
 

@@ -44,7 +44,7 @@
         <!-- The search runs in the database, so it covers every page, not only the one shown. -->
         <form class="filter-form" method="get" th:action="@{/clients}">
 
-            <!-- Client | CID | Country | buttons -->
+            <!-- Client | CID | Country | Net amount min | Net amount max | buttons -->
             <div class="filter-row filter-row-end">
                 <div>
                     <label for="name">Client</label>
@@ -67,6 +67,20 @@
                                 th:text="${country.name}"
                                 th:selected="${country.idCountry == countryId}">Madagascar</option>
                     </select>
+                </div>
+
+                <!-- Net amount (debits + credits, credits negative): a client matches when one of its currencies is
+                     within the bounds; a client without payment nor GP invoice never matches -->
+                <div>
+                    <label for="minNet">Net amount min</label>
+                    <input id="minNet" name="minNet" type="number" step="0.01" th:value="${minNet}"
+                           placeholder="e.g. -100000">
+                </div>
+
+                <div>
+                    <label for="maxNet">Net amount max</label>
+                    <input id="maxNet" name="maxNet" type="number" step="0.01" th:value="${maxNet}"
+                           placeholder="e.g. 0">
                 </div>
 
                 <div class="filter-actions">

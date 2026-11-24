@@ -1,5 +1,6 @@
 package sa.datamine.invoice.service;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -35,13 +36,16 @@ public class ClientService {
     /**
      * One page of the rows of the client list: the clients whose name contains the first text OR whose CID contains
      * the second one (a blank text is ignored; both blank = all clients), in the given country (null = any). A row is
-     * a client alone, or the clients linked together: shown when one of them matches, with all of them.
+     * a client alone, or the clients linked together: shown when one of them matches, with all of them. The net
+     * amount bounds (null = none) keep the clients whose net amount in one of their currencies is within them.
      */
-    public Page<ClientGroupDto> findPage(String name, String cid, Integer countryId, int page) {
+    public Page<ClientGroupDto> findPage(String name, String cid, Integer countryId, BigDecimal minNet,
+                                         BigDecimal maxNet, int page) {
         String namePattern = PageSupport.containsPattern(name);
         String cidPattern = PageSupport.containsPattern(cid);
         Page<Integer> keys = PageSupport.query(page, LIST_PAGE_SIZE,
-                pageable -> clientRepository.searchRowKeys(namePattern, cidPattern, countryId, pageable));
+                pageable -> clientRepository.searchRowKeys(namePattern, cidPattern, countryId, minNet, maxNet,
+                        pageable));
         Map<Integer, List<Client>> rows = keys.isEmpty() ? Map.of()
                 : clientRepository.findByRowKeys(keys.getContent()).stream().collect(Collectors.groupingBy(
                         client -> client.getIdLink() == null ? client.getIdClient() : -client.getIdLink()));

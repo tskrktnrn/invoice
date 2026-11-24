@@ -19,8 +19,8 @@ import sa.datamine.invoice.repository.PaymentRepository;
 /**
  * The net amount of a client, as the Net Amount of the unallocated files (GP): the sum of its debits (the GP
  * invoices linked to its payments, positive) and of its credits (the amounts received on its payments, negative),
- * whatever their date. One amount per currency (no exchange rate yet: two currencies never add up); a currency whose net is
- * zero is left out. Negative: money received not yet allocated to a GP invoice; positive: more GP invoices than
+ * whatever their date. One amount per currency used by its payments or GP invoices (no exchange rate yet: two
+ * currencies never add up), 0.00 included; a client with no payment and no GP invoice has none. Negative: money received not yet allocated to a GP invoice; positive: more GP invoices than
  * money received.
  */
 @Service
@@ -47,13 +47,9 @@ public class ClientBalanceService {
         nets.forEach((clientId, byCurrency) -> {
             List<AmountDto> amounts = new ArrayList<>();
             byCurrency.forEach((code, amount) -> {
-                if (amount.signum() != 0) {
-                    amounts.add(new AmountDto(code, amount));
-                }
+                amounts.add(new AmountDto(code, amount));
             });
-            if (!amounts.isEmpty()) {
-                result.put(clientId, amounts);
-            }
+            result.put(clientId, amounts);
         });
         return result;
     }
