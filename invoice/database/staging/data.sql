@@ -129,7 +129,7 @@ GO
 -- The first administrator: ACTIVE, with the first row of its history.
 INSERT INTO dbo.app_user (email, name, password, role_id, user_status_id)
 SELECT N'admin@dataminesoftware.com', N'admin',
-       N'$2a$10$YJyOE4l4ip2GJkL6GXmvTOL8mykSHOQJtJMyhRPLm6BKe/iuyg2E2',   -- BCrypt hash of: Datamine@2026
+       N'$2a$10$YJyOE4l4ip2GJkL6GXmvTOL8mykSHOQJtJMyhRPLm6BKe/iuyg2E2',   
        r.id_role,
        s.id_user_status
 FROM dbo.role r

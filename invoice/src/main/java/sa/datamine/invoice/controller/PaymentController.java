@@ -327,8 +327,8 @@ public class PaymentController {
     }
 
     /** Session keys of the file waiting between its preview and its import. */
-    private static final String IMPORT_FILE = "paymentImportFile";
-    private static final String IMPORT_NAME = "paymentImportName";
+    static final String IMPORT_FILE = "paymentImportFile";
+    static final String IMPORT_NAME = "paymentImportName";
 
     /** Import page: choose a CSV or Excel file. Opening it forgets a file previewed earlier. */
     @GetMapping("/import")

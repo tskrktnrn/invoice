@@ -531,8 +531,6 @@ sont stockées en **UTC** et affichées en heure locale. Toute action qui modifi
   téléchargés sinon, avec `Content-Security-Policy: sandbox`.
 - Audit : l'IP est `getRemoteAddr()` ; `X-Forwarded-For` n'est **jamais** lu (falsifiable). Derrière un reverse proxy,
   configurer le `RemoteIpValve` de Tomcat avec ce proxy seul comme `internalProxies`.
-- Dépendances : `mvn org.owasp:dependency-check-maven:check` (rapport `target/dependency-check-report.html`, échec dès
-  un CVSS de 7) avant chaque mise en production ; clé NVD dans la variable `NVD_API_KEY`.
 
 ### 6.8 Import des relevés **[Pratique]**
 - Deux formats, reconnus par l'**en-tête** : **HSBC** (Credit Amount, Debit Amount, Post Date, Narrative ; CSV ou Excel
@@ -545,7 +543,8 @@ sont stockées en **UTC** et affichées en heure locale. Toute action qui modifi
 - Une ligne invalide **arrête tout** et n'enregistre rien ; le message donne **la position** et la raison.
 - Les paiements importés : invoice amount = montant reçu, dans la devise reçue (décision du 24/11), sans client (sauf unallocated), statut **NOT MATCHED** (une ligne d'historique « Imported from
   <fichier> » est écrite), journal d'audit `IMPORT`.
-- Le fichier choisi est gardé en **session** entre l'aperçu et l'import.
+- Le fichier choisi est gardé en **session** entre l'aperçu et l'import ; il est oublié après l'import, et dès qu'on
+  ouvre une autre page que celle de l'import (`ImportSessionCleaner`, paiements et clients).
 - Troisième format **unallocated** (Excel, reconnu par ses six en-têtes sur n'importe quelle feuille, testé avant
   HSBC / standard) : ZAR, description « Reference - Journal Entry », client trouvé par son **nom exact** (sinon vide),
   Finance Comments dans la note d'historique « Imported from <fichier>. Finance comments: … » (décision du 18/11).

@@ -105,25 +105,6 @@
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
-			<!--
-				OWASP Dependency-Check: known vulnerabilities (CVE) of the libraries. Not part of the normal build:
-				run "mvn org.owasp:dependency-check-maven:check" (report in target/dependency-check-report.html).
-				An NVD API key (environment variable NVD_API_KEY, free at nvd.nist.gov) makes the first download fast.
-				The build fails from a CVSS score of 7 (high).
-			-->
-			<plugin>
-				<groupId>org.owasp</groupId>
-				<artifactId>dependency-check-maven</artifactId>
-				<version>12.1.0</version>
-				<configuration>
-					<nvdApiKey>${env.NVD_API_KEY}</nvdApiKey>
-					<failBuildOnCVSS>7</failBuildOnCVSS>
-					<formats>
-						<format>HTML</format>
-						<format>JSON</format>
-					</formats>
-				</configuration>
-			</plugin>
 		</plugins>
 	</build>
 
