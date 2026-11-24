@@ -85,4 +85,16 @@ public class Payment {
         String last = (separator < 0 ? description : description.substring(separator + 3)).trim();
         return last.matches("\\d+") ? last : null;
     }
+
+    /**
+     * The description without its journal entry, for display only: "Reference - Journal Entry" gives "Reference";
+     * the journal entry alone gives an empty text; any other description is returned as it is.
+     */
+    public String getDescriptionWithoutJournalEntry() {
+        if (getJournalEntry() == null) {
+            return description;
+        }
+        int separator = description.lastIndexOf(" - ");
+        return separator < 0 ? "" : description.substring(0, separator).trim();
+    }
 }
