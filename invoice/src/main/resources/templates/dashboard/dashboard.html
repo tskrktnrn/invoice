@@ -209,6 +209,7 @@
                             <th>Client</th>
                             <th class="num">Payments</th>
                             <th class="num">Share</th>
+                            <th class="num" title="Sum of the debits (GP invoices linked) and of the credits (money received, negative), whatever the period">Net amount</th>
                             <th></th>
                         </tr>
                         </thead>
@@ -221,6 +222,9 @@
                             <td class="num" th:text="${#numbers.formatInteger(client.payments, 1, 'COMMA')}">0</td>
                             <td class="num" th:text="|${client.share} %|">0 %</td>
                             <td class="num">
+                                <div th:replace="~{fragments/matching :: netAmounts(${dashboard.topClientsNetAmount[client.key]})}"></div>
+                            </td>
+                            <td class="num">
                                 <a class="open-link" th:href="${href}">Open payments<i class="bi bi-arrow-right"></i></a>
                             </td>
                         </tr>
@@ -230,7 +234,7 @@
             </th:block>
             <p class="empty-state" th:if="${#lists.isEmpty(dashboard.topClients)}">No client on the payments of this period.</p>
             <div class="table-footer">
-                <span>Clients with the most payments.</span>
+                <span>Clients with the most payments. Net amount: the sum of their debits (GP invoices linked) and credits (money received, negative), whatever the period.</span>
                 <span th:if="${dashboard.withoutClientCount > 0}"
                       th:text="|${#numbers.formatInteger(dashboard.withoutClientCount, 1, 'COMMA')} ${dashboard.withoutClientCount == 1 ? 'payment has' : 'payments have'} no client yet.|">2 payments have no client yet.</span>
             </div>

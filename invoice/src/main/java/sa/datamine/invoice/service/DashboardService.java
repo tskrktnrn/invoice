@@ -49,9 +49,18 @@ public class DashboardService {
 
     private final PaymentRepository paymentRepository;
     private final PaymentHistoryRepository historyRepository;
+    private final ClientBalanceService balanceService;
     private final PaymentDetailsRepository detailsRepository;
     private final PaymentService paymentService;
     private final CurrencyService currencyService;
+
+    /** "All time": from the day of the oldest payment to today (or the newest payment when it is later). */
+    public LocalDate[] allTime(LocalDate today) {
+        LocalDateTime first = paymentRepository.findFirstPaymentDate();
+        LocalDateTime last = paymentRepository.findLastPaymentDate();
+        LocalDate to = last != null && last.toLocalDate().isAfter(today) ? last.toLocalDate() : today;
+        return new LocalDate[] {first == null ? today : first.toLocalDate(), to};
+    }
 
     /** The dashboard of the payments dated from the first to the last day, both included. */
     public DashboardDto load(LocalDate from, LocalDate to) {
@@ -89,7 +98,10 @@ public class DashboardService {
                 statuses(start, end, payments),
                 unit,
                 timeline(from, to, unit, start, end),
-                topClients);
+                topClients,
+                balanceService.netByClient(topClients.stream().map(client -> Integer.valueOf(client.getKey())).toList())
+                        .entrySet().stream().collect(Collectors.toMap(entry -> String.valueOf(entry.getKey()),
+                                Map.Entry::getValue)));
     }
 
     /** Every status with its payments. A payment without history yet is NOT MATCHED, as in the payment list. */
@@ -108,13 +120,13 @@ public class DashboardService {
                 .toList();
     }
 
-    /** Days up to a month, weeks up to six months, months beyond: about 30 bars at most. */
+    /** Days up to a month, weeks up to six months, months up to three years, years beyond (All time). */
     private static String unit(LocalDate from, LocalDate to) {
         long days = ChronoUnit.DAYS.between(from, to) + 1;
-        return days <= 31 ? "day" : days <= 183 ? "week" : "month";
+        return days <= 31 ? "day" : days <= 183 ? "week" : days <= 1096 ? "month" : "year";
     }
 
-    /** Every day, week (Monday to Sunday) or month of the period, the empty ones included, with its payments. */
+    /** Every day, week (Monday to Sunday), month or year of the period, the empty ones included, with its payments. */
     private List<Bucket> timeline(LocalDate from, LocalDate to, String unit, LocalDateTime start, LocalDateTime end) {
         Map<LocalDate, Long> perDay = paymentRepository.countByDay(start, end).stream()
                 .collect(Collectors.toMap(PaymentRepository.DayCount::getDay, PaymentRepository.DayCount::getPayments));
@@ -123,6 +135,7 @@ public class DashboardService {
             LocalDate last = switch (unit) {
                 case "day" -> first;
                 case "week" -> first.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
+                case "year" -> first.with(TemporalAdjusters.lastDayOfYear());
                 default -> first.with(TemporalAdjusters.lastDayOfMonth());
             };
             if (last.isAfter(to)) {
@@ -131,6 +144,7 @@ public class DashboardService {
             String label = switch (unit) {
                 case "day" -> first.format(DAY);
                 case "week" -> "Week of " + first.format(DAY);
+                case "year" -> String.valueOf(first.getYear());
                 default -> first.format(MONTH);
             };
             long count = first.datesUntil(last.plusDays(1)).mapToLong(day -> perDay.getOrDefault(day, 0L)).sum();

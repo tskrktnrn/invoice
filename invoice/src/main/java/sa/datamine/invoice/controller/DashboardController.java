@@ -19,7 +19,7 @@ import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.service.DashboardService;
 import sa.datamine.invoice.service.PaymentReportService;
 
-/** The dashboard of a period: the current month by default. */
+/** The dashboard of a period: the current month by default; "All time" covers every payment. */
 @Controller
 @RequiredArgsConstructor
 public class DashboardController {
@@ -49,11 +49,13 @@ public class DashboardController {
             last = swap;
         }
         model.addAttribute("dashboard", dashboardService.load(first, last));
+        LocalDate[] allTime = dashboardService.allTime(today);
         model.addAttribute("periods", List.of(
                 new Period("This month", today.withDayOfMonth(1), today),
                 new Period("Last month", today.minusMonths(1).withDayOfMonth(1), today.withDayOfMonth(1).minusDays(1)),
                 new Period("Last 3 months", today.minusMonths(2).withDayOfMonth(1), today),
-                new Period("This year", today.withDayOfYear(1), today)));
+                new Period("This year", today.withDayOfYear(1), today),
+                new Period("All time", allTime[0], allTime[1])));
         return "dashboard/dashboard";
     }
 

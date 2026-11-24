@@ -543,7 +543,7 @@ sont stockées en **UTC** et affichées en heure locale. Toute action qui modifi
 - **Aperçu = les lignes du fichier telles quelles** (pas le résultat) ; deux boutons **Import** (en haut et à côté de
   Preview) ; le bouton Import est **toujours visible** mais inactif tant qu'aucun fichier n'est choisi.
 - Une ligne invalide **arrête tout** et n'enregistre rien ; le message donne **la position** et la raison.
-- Les paiements importés : sans client ni invoice amount, statut **NOT MATCHED** (une ligne d'historique « Imported from
+- Les paiements importés : invoice amount = montant reçu, dans la devise reçue (décision du 24/11), sans client (sauf unallocated), statut **NOT MATCHED** (une ligne d'historique « Imported from
   <fichier> » est écrite), journal d'audit `IMPORT`.
 - Le fichier choisi est gardé en **session** entre l'aperçu et l'import.
 - Troisième format **unallocated** (Excel, reconnu par ses six en-têtes sur n'importe quelle feuille, testé avant
@@ -553,6 +553,14 @@ sont stockées en **UTC** et affichées en heure locale. Toute action qui modifi
   (`gp_invoice`) **VALIDATED** dès l'import (une seule ligne d'historique, décision du 19/11) : GP ID = Journal Entry (50 caractères max ; débit sans Journal Entry → ligne ignorée), montant = débit, date =
   TRX Date, Finance Comments dans la note de leur 1re ligne d'historique ; un GP ID déjà existant (base ou plus haut
   dans le fichier) est sauté et signalé à l'aperçu (décision du 19/11).
+  Deux fichiers unallocated, reconnus par leurs en-têtes : **ZAR** (feuille FNB : Client Name, Finance Comments) et
+  **USD** (feuille Data : Originating Master Name comme nom client, Finance comment) ; montants Originating en ZAR
+  ou en USD. `Finance comment` est exigé côté USD : il distingue la feuille Data de ses copies (Data (2), Detail1)
+  (décision du 19/11).
+  **Liaison des débits** : à l'import, les débits d'un client trouvé par son nom sont liés à ses crédits du même
+  fichier : ses paiements sont liés ensemble s'il y en a plusieurs (`PaymentLinkService`), puis chaque GP est liée
+  au groupe (`payment_details` sur le paiement porteur), avec une ligne d'historique. Client non trouvé ou sans
+  crédit dans le fichier → GP non liée (décision du 23/11).
 - **Import des clients** (`/clients/import`, `ClientImportService`) : même page et même déroulé ; feuille reconnue par
   ses huit en-têtes ; CID existant → mise à jour, sinon création ; ligne sans nom ignorée ; pays inconnu → `NULL`
   (décision du 18/11).

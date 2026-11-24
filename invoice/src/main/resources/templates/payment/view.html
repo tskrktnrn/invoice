@@ -535,10 +535,10 @@
                 <tr>
                     <th>Date</th>
                     <th>Type</th>
-                    <th>Reference</th>
+                    <th>Journal entry</th>
                     <th class="num">Debit</th>
                     <th class="num">Credit</th>
-                    <th class="num">Net</th>
+                    <th class="num">Net amount</th>
                 </tr>
                 </thead>
                 <tbody>
@@ -550,9 +550,9 @@
                     <td th:text="${day}">2026-11-03</td>
                     <td><span class="money-kind" data-kind="credit"><i class="bi bi-arrow-down-left"></i>Credit</span></td>
                     <td>
-                        <a th:href="@{/payments/view/{id}(id=${credit.idPayment})}"
-                           th:title="${credit.description}"
-                           th:text="${credit.description != null ? #strings.abbreviate(credit.description, 40) : credit.label}">Payment</a>
+                        <a th:if="${credit.journalEntry != null}" th:href="@{/payments/view/{id}(id=${credit.idPayment})}"
+                           th:title="${credit.description}" th:text="${credit.journalEntry}">39310</a>
+                        <span th:if="${credit.journalEntry == null}" class="no-description" th:title="${credit.description}">None</span>
                     </td>
                     <td class="num"></td>
                     <td class="num">
@@ -573,7 +573,7 @@
                     <td th:text="${day}">2026-11-03</td>
                     <td><span class="money-kind" data-kind="debit"><i class="bi bi-arrow-up-right"></i>Debit</span></td>
                     <td>
-                        <span th:replace="~{fragments/matching :: gpChip(${debit.gpId}, ${matching.colorClass(debit.gpId)})}"></span>
+                        <span th:text="${debit.gpId}" th:title="|GP invoice ${debit.gpId}|">40133</span>
                     </td>
                     <td class="num">
                         <div class="money">

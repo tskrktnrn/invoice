@@ -125,6 +125,20 @@ public interface PaymentRepository extends JpaRepository<Payment, Integer> {
         long getPayments();
     }
 
+    /** A total of one client in one currency. */
+    interface ClientCurrencyTotal {
+        Integer getIdClient();
+
+        String getCode();
+
+        BigDecimal getAmount();
+    }
+
+    /** The amounts received on the payments of each client, per received currency, whatever their date. */
+    @Query("select c.idClient as idClient, cur.code as code, sum(s.receivedAmount) as amount from Payment s"
+            + " join s.client c join s.receivedCurrency cur where c.idClient in :clientIds group by c.idClient, cur.code")
+    List<ClientCurrencyTotal> sumReceivedByClient(@Param("clientIds") Collection<Integer> clientIds);
+
     interface ClientCount {
         Integer getIdClient();
 
@@ -147,6 +161,14 @@ public interface PaymentRepository extends JpaRepository<Payment, Integer> {
     @Query("select c.idClient as idClient, c.name as name, count(s) as payments from Payment s join s.client c where"
             + IN_PERIOD + "group by c.idClient, c.name order by count(s) desc, c.name")
     List<ClientCount> countByClient(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to, Pageable top);
+
+    /** Date of the oldest payment; null when there is none. */
+    @Query("select min(s.datePayment) from Payment s")
+    LocalDateTime findFirstPaymentDate();
+
+    /** Date of the newest payment; null when there is none. */
+    @Query("select max(s.datePayment) from Payment s")
+    LocalDateTime findLastPaymentDate();
 
     @Query("select count(distinct s.client) from Payment s where" + IN_PERIOD)
     long countClients(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);

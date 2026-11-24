@@ -381,7 +381,8 @@ public class PaymentController {
             Flash.success(redirectAttributes, "Import done: " + count(result.getRowsRead(), "row")
                     + " read, " + count(result.getImported(), "payment") + " imported, "
                     + (result.getGpImported() + result.getGpExisting() > 0
-                            ? count(result.getGpImported(), "GP invoice") + " imported, "
+                            ? count(result.getGpImported(), "GP invoice") + " imported ("
+                              + String.format(Locale.US, "%,d", result.getGpLinked()) + " linked to payments), "
                               + count(result.getGpExisting(), "GP invoice") + " skipped (GP ID already exists), "
                             : "")
                     + count(result.getIgnored(), "row") + " ignored.");
@@ -407,6 +408,7 @@ public class PaymentController {
         summary.put("ignored", result.getIgnored());
         summary.put("gpInvoicesImported", result.getGpImported());
         summary.put("gpInvoicesSkipped", result.getGpExisting());
+        summary.put("gpInvoicesLinked", result.getGpLinked());
         return summary;
     }
 

@@ -48,4 +48,11 @@ public interface PaymentDetailsRepository extends JpaRepository<PaymentDetails, 
     /** The links of several GP invoices (one page of the GP invoice list), with their payment. */
     @EntityGraph(attributePaths = {"payment", "payment.client"})
     List<PaymentDetails> findByGpInvoice_IdGpInvoiceIn(Collection<Integer> idGpInvoices);
+
+    /** The amounts of the GP invoices linked to the payments of each client, per GP currency, whatever their date. */
+    @Query("select c.idClient as idClient, cur.code as code, sum(g.amount) as amount from PaymentDetails d"
+            + " join d.payment s join s.client c join d.gpInvoice g join g.currency cur"
+            + " where c.idClient in :clientIds group by c.idClient, cur.code")
+    List<PaymentRepository.ClientCurrencyTotal> sumGpByClient(
+            @Param("clientIds") Collection<Integer> clientIds);
 }
