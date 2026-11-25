@@ -44,7 +44,8 @@
 #Requires -RunAsAdministrator
 [CmdletBinding()]
 param(
-    # SQL Server instance name. "MSSQLSERVER" means the default instance.
+    # SQL Server instance name. "MSSQLSERVER" means the default instance. When not given: the instance already
+    # installed on this PC, or SQLEXPRESS (installed) when there is none.
     [ValidatePattern('^[A-Za-z][A-Za-z0-9_]{0,15}$')]
     [string] $InstanceName = 'SQLEXPRESS',
 
@@ -71,6 +72,21 @@ $Database = 'db_invoice'
 $Login = 'invoice_app'
 $SqlExpressDownload = 'https://go.microsoft.com/fwlink/p/?linkid=2216019'   # latest SQL Server Express installer (Microsoft)
 
+# Without -InstanceName, an instance already installed on this PC (any edition: Express, Developer, Standard...) is
+# used; SQL Server Express is installed only when there is none.
+if (-not $PSBoundParameters.ContainsKey('InstanceName')) {
+    $existing = @(Get-Service -Name 'MSSQLSERVER', 'MSSQL$*' -ErrorAction SilentlyContinue)
+    if ($existing.Count -gt 1) {
+        throw "Several SQL Server instances on this PC ($(($existing | ForEach-Object { $_.Name }) -join ', ')): choose one with -InstanceName (MSSQLSERVER for the default instance)."
+    }
+    if ($existing.Count -eq 1) {
+        if ($existing[0].Name -eq 'MSSQLSERVER') {
+            $InstanceName = 'MSSQLSERVER'
+        } else {
+            $InstanceName = $existing[0].Name.Substring('MSSQL$'.Length)
+        }
+    }
+}
 if ($InstanceName -eq 'MSSQLSERVER') {
     $ServiceName = 'MSSQLSERVER'
     $Server = '.'
@@ -341,7 +357,17 @@ Write-Step "SQL scripts: $scripts"
 # 1. SQL Server
 $installed = $false
 if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) {
-    Write-Step "SQL Server instance $InstanceName already installed"
+    $edition = $null
+    try {
+        $instanceId = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\Instance Names\SQL').PSObject.Properties[$InstanceName].Value
+        $edition = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\$instanceId\Setup").Edition
+    } catch {
+        # Edition only shown for information.
+    }
+    Write-Step "SQL Server instance $InstanceName already installed$(if ($edition) { " ($edition)" }): not installed again"
+    if ($edition -like 'Developer*') {
+        Write-Warning 'SQL Server Developer is licensed for development and tests only, not for daily use by a user. On a real PC, use SQL Server Express (free) or a licensed edition.'
+    }
 } else {
     $installed = Install-SqlExpress
 }
