@@ -514,6 +514,11 @@ function Publish-War([string] $TomcatDir, [string] $War) {
     Write-Host ''
     Write-Host "Invoice Manager is running: $url" -ForegroundColor Green
     Write-Host "It starts with the computer (service '$ServiceName'). Desktop shortcut: Invoice Manager."
+    if (-not (Get-ScheduledTask -TaskName 'Invoice Manager - daily backup' -ErrorAction SilentlyContinue)) {
+        Write-Host ''
+        Write-Host 'No daily backup yet. Install it (as administrator), ideally with a copy outside this PC:' -ForegroundColor Yellow
+        Write-Host "  .\backup-invoice.ps1 -Register -CopyTo '\\server\share\InvoiceManager'" -ForegroundColor Yellow
+    }
 }
 
 # ---------------------------------------------------------------------------------------------------------------------
