@@ -19,6 +19,11 @@
     Every run (first run or update): stops the service, replaces the WAR, starts the service and waits until the
     login page answers. Tomcat, Java, their settings and the configuration file are kept on an update.
     With -UpdateJava, an update also replaces the embedded Java by the latest Temurin JRE 21 (security fixes).
+    With -UpdateTomcat, an update also replaces Tomcat's bin and lib folders (conf is kept).
+    Update safety: a backup is taken first (if the daily backup is installed; the update stops if it fails), the WAR
+    being replaced is kept in <Program Files>\InvoiceManager\previous, and if the new WAR does not start the previous
+    one is put back. When the application has started, the first-administrator password written by
+    setup-database.ps1 is removed from the configuration file.
 
     Requirements: Windows PowerShell 5.1 or later, run as administrator; Internet access (or -JreArchive and
     -TomcatArchive); SQL Server with the db_invoice database and the invoice_app login
@@ -73,6 +78,10 @@ param(
 
     # Update only: also replace the embedded Java by the latest Temurin JRE 21.
     [switch] $UpdateJava,
+
+    # Update only: also replace Tomcat's program files (bin and lib) by those of -TomcatVersion / -TomcatArchive
+    # (security fixes). Its conf folder (ports, settings) and the application are kept.
+    [switch] $UpdateTomcat,
 
     [string] $JreDir = (Join-Path $env:ProgramFiles 'InvoiceManager\jre'),
     [string] $InstallDir = (Join-Path $env:ProgramFiles 'InvoiceManager\tomcat'),
@@ -346,6 +355,8 @@ function Initialize-DataDir {
         "spring.datasource.password=$(ConvertTo-PropertyValue $password)",
         '# At boot, SQL Server may still be starting: wait for it up to 2 minutes instead of failing at once.',
         'spring.datasource.hikari.initialization-fail-timeout=120000',
+        '# Production settings (errors without details, 2 h session): application-prod.properties in the WAR.',
+        'spring.profiles.active=prod',
         "invoice.upload-dir=$($uploads -replace '\\', '/')"
     )
     # UTF-8 without BOM: a BOM would break the first key of the file.
@@ -456,38 +467,109 @@ function Get-ServiceTomcatDir {
     throw "Cannot find the Tomcat folder of the service $ServiceName ($($service.PathName))."
 }
 
-function Publish-War([string] $TomcatDir, [string] $War) {
-    $context = $ContextPath.Trim('/')
-    if ($context -eq '' -or $context -eq 'ROOT') {
-        $context = 'ROOT'
-        $urlPath = ''
-    } else {
-        $urlPath = "/$context"
-    }
+function Get-ConfigFile {
+    return (Join-Path $DataDir 'config\application.properties')
+}
 
+function Write-ConfigLines([string[]] $Lines) {
+    # UTF-8 without BOM: a BOM would break the first key of the file.
+    [IO.File]::WriteAllText((Get-ConfigFile), ($Lines -join "`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding $false))
+}
+
+function Confirm-ProdProfile {
+    # Installations made before the "prod" profile existed: turn it on (errors without details, 2 h session).
+    $file = Get-ConfigFile
+    if (-not (Test-Path $file)) {
+        return
+    }
+    $lines = @(Get-Content $file)
+    if (@($lines | Where-Object { $_ -match '^\s*spring\.profiles\.active\s*=' }).Count -eq 0) {
+        Write-Step 'Turning on the production profile in the configuration file'
+        Write-ConfigLines ($lines + @('# Production settings: application-prod.properties in the WAR.', 'spring.profiles.active=prod'))
+    }
+}
+
+function Remove-BootstrapAdmin {
+    # The first administrator is created by the application at its first start; its password must not stay in a file.
+    $file = Get-ConfigFile
+    if (-not (Test-Path $file)) {
+        return
+    }
+    $lines = @(Get-Content $file)
+    $kept = @($lines | Where-Object { $_ -notmatch '^\s*invoice\.bootstrap-admin\.' })
+    if ($kept.Count -ne $lines.Count) {
+        Write-ConfigLines $kept
+        Write-Step 'First-administrator password removed from the configuration file'
+    }
+}
+
+function Invoke-PreUpdateBackup {
+    # An update replaces the application (and may change what the database needs): back up first.
+    $script = Join-Path $env:ProgramFiles 'InvoiceManager\backup\backup-invoice.ps1'
+    if (-not (Test-Path $script)) {
+        Write-Warning 'No backup script installed: the update goes on without a backup.'
+        return
+    }
+    Write-Step 'Backup before the update'
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -DataDir $DataDir
+    if ($LASTEXITCODE -ne 0) {
+        throw 'The backup before the update failed: nothing was changed. See backups\backup.log, fix it, then run again.'
+    }
+}
+
+function Update-TomcatFiles([string] $TomcatDir) {
+    # New bin and lib over the old ones. conf (port, address, settings), webapps and logs are kept.
+    Stop-InvoiceService
+    $work = Join-Path $env:TEMP ('invoice-tomcat-' + [Guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $work | Out-Null
+    try {
+        $zip = Get-TomcatArchive $work
+        $extract = Join-Path $work 'extract'
+        Expand-Archive -Path $zip -DestinationPath $extract
+        $inner = Get-ChildItem $extract -Directory | Select-Object -First 1
+        if ($null -eq $inner -or -not (Test-Path (Join-Path $inner.FullName 'bin\service.bat'))) {
+            throw 'The archive is not Tomcat for Windows: bin\service.bat is missing. Nothing was changed.'
+        }
+        Write-Step "Replacing the program files of Tomcat in $TomcatDir"
+        foreach ($folder in @('bin', 'lib')) {
+            Copy-Item -Path (Join-Path $inner.FullName "$folder\*") -Destination (Join-Path $TomcatDir $folder) -Recurse -Force
+        }
+    } finally {
+        Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Show-Logs([string] $TomcatDir) {
+    Write-Host ''
+    Write-Host 'The application did not start. Last lines of the logs:' -ForegroundColor Red
+    Get-ChildItem (Join-Path $TomcatDir 'logs') -Filter '*.log' | Sort-Object LastWriteTime -Descending |
+        Select-Object -First 2 | ForEach-Object {
+            Write-Host "--- $($_.FullName)" -ForegroundColor Yellow
+            Get-Content $_.FullName -Tail 30
+        }
+}
+
+function Deploy-War([string] $TomcatDir, [string] $War, [string] $Context, [string] $Url) {
+    # Stops the service, replaces the application, starts it and waits for the login page. Returns $true when it answers.
     Stop-InvoiceService
 
-    Write-Step "Deploying $([IO.Path]::GetFileName($War)) as /$context"
+    Write-Step "Deploying $([IO.Path]::GetFileName($War)) as /$Context"
     $webapps = Join-Path $TomcatDir 'webapps'
-    Remove-Item (Join-Path $webapps $context) -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item (Join-Path $webapps "$context.war") -Force -ErrorAction SilentlyContinue
-    Remove-Item (Join-Path $TomcatDir "work\Catalina\localhost\$context") -Recurse -Force -ErrorAction SilentlyContinue
-    Copy-Item -Path $War -Destination (Join-Path $webapps "$context.war")
+    Remove-Item (Join-Path $webapps $Context) -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item (Join-Path $webapps "$Context.war") -Force -ErrorAction SilentlyContinue
+    Remove-Item (Join-Path $TomcatDir "work\Catalina\localhost\$Context") -Recurse -Force -ErrorAction SilentlyContinue
+    Copy-Item -Path $War -Destination (Join-Path $webapps "$Context.war")
 
     Write-Step 'Starting the service'
     Start-Service -Name $ServiceName
 
-    $tomcatPort = Get-TomcatPort $TomcatDir
-    $url = "http://localhost:$tomcatPort$urlPath/"
     $deadline = (Get-Date).AddMinutes(4)
-    $ready = $false
-    Write-Step "Waiting for ${url}login (up to 4 minutes)"
+    Write-Step "Waiting for ${Url}login (up to 4 minutes)"
     while ((Get-Date) -lt $deadline) {
         try {
-            $response = Invoke-WebRequest -UseBasicParsing -Uri "${url}login" -TimeoutSec 10
+            $response = Invoke-WebRequest -UseBasicParsing -Uri "${Url}login" -TimeoutSec 10
             if ($response.StatusCode -eq 200) {
-                $ready = $true
-                break
+                return $true
             }
         } catch {
             # Not ready yet.
@@ -497,20 +579,52 @@ function Publish-War([string] $TomcatDir, [string] $War) {
         }
         Start-Sleep -Seconds 5
     }
+    return $false
+}
+
+function Publish-War([string] $TomcatDir, [string] $War) {
+    $context = $ContextPath.Trim('/')
+    if ($context -eq '' -or $context -eq 'ROOT') {
+        $context = 'ROOT'
+        $urlPath = ''
+    } else {
+        $urlPath = "/$context"
+    }
+    $url = "http://localhost:$(Get-TomcatPort $TomcatDir)$urlPath/"
+
+    # Keep the version being replaced: it is put back if the new one does not start.
+    $previousDir = Join-Path (Split-Path $TomcatDir -Parent) 'previous'
+    $previousWar = Join-Path $previousDir "$context.war"
+    $currentWar = Join-Path (Join-Path $TomcatDir 'webapps') "$context.war"
+    $hadPrevious = $false
+    if (Test-Path $currentWar) {
+        New-Item -ItemType Directory -Force -Path $previousDir | Out-Null
+        Copy-Item -Path $currentWar -Destination $previousWar -Force
+        $hadPrevious = $true
+    }
+
+    $ready = Deploy-War $TomcatDir $War $context $url
 
     $shortcut = Join-Path $env:PUBLIC 'Desktop\Invoice Manager.url'
     [IO.File]::WriteAllText($shortcut, "[InternetShortcut]`r`nURL=$url`r`n", [Text.Encoding]::ASCII)
 
     if (-not $ready) {
-        Write-Host ''
-        Write-Host 'The application did not start. Last lines of the logs:' -ForegroundColor Red
-        Get-ChildItem (Join-Path $TomcatDir 'logs') -Filter '*.log' | Sort-Object LastWriteTime -Descending |
-            Select-Object -First 2 | ForEach-Object {
-                Write-Host "--- $($_.FullName)" -ForegroundColor Yellow
-                Get-Content $_.FullName -Tail 30
+        Show-Logs $TomcatDir
+        if ($hadPrevious) {
+            Write-Host ''
+            Write-Host 'Putting back the previous version of the application...' -ForegroundColor Yellow
+            if (Deploy-War $TomcatDir $previousWar $context $url) {
+                Write-Host 'The previous version is running again. The new version was NOT installed.' -ForegroundColor Yellow
+                Write-Host 'If the database was changed for the new version (migration), restore the backup taken before the update (restore-invoice.ps1).' -ForegroundColor Yellow
+            } else {
+                Write-Host 'The previous version does not start either. Restore the backup (restore-invoice.ps1) or call support.' -ForegroundColor Red
             }
+        }
         exit 1
     }
+
+    Remove-BootstrapAdmin
+
     Write-Host ''
     Write-Host "Invoice Manager is running: $url" -ForegroundColor Green
     Write-Host "It starts with the computer (service '$ServiceName'). Desktop shortcut: Invoice Manager."
@@ -531,6 +645,10 @@ if ([IO.Path]::GetExtension($war) -ne '.war') {
 if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) {
     Write-Step "Service $ServiceName found: update of the application$(if ($UpdateJava) { ' and of its Java' })"
     $tomcatDir = Get-ServiceTomcatDir
+    Invoke-PreUpdateBackup
+    if ($UpdateTomcat) {
+        Update-TomcatFiles $tomcatDir
+    }
     if ($UpdateJava) {
         if ($JavaHome) {
             throw '-UpdateJava updates the embedded Java only: update the Java given by -JavaHome with its own installer.'
@@ -545,6 +663,9 @@ if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) {
     if ($UpdateJava) {
         Write-Warning '-UpdateJava is for an update: this is a first installation, the latest Java 21 is installed anyway.'
     }
+    if ($UpdateTomcat) {
+        Write-Warning '-UpdateTomcat is for an update: this is a first installation, Tomcat is installed anyway.'
+    }
     Assert-CanInstall
     $java = Resolve-Java
     Initialize-DataDir
@@ -554,5 +675,6 @@ if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) {
 if (-not (Test-Path (Join-Path $DataDir 'config\application.properties'))) {
     Initialize-DataDir
 }
+Confirm-ProdProfile
 
 Publish-War $tomcatDir $war

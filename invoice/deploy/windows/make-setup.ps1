@@ -49,12 +49,20 @@ if (Test-Path $Output) {
 }
 New-Item -ItemType Directory -Path $Output | Out-Null
 
-foreach ($file in @('install.cmd', 'setup-database.ps1', 'install-invoice.ps1', 'backup-invoice.ps1', 'LISEZMOI.txt')) {
+foreach ($file in @('install.cmd', 'setup-database.ps1', 'install-invoice.ps1', 'backup-invoice.ps1', 'restore-invoice.ps1', 'LISEZMOI.txt')) {
     Copy-Item (Join-Path $PSScriptRoot $file) $Output
 }
 Copy-Item $war.FullName $Output
 foreach ($file in @('table.sql', 'data.sql')) {
     Copy-Item (Join-Path $project "database\staging\$file") $Output
+}
+# Numbered migrations: setup-database.ps1 applies those after 023 (earlier ones are in table.sql).
+$migrations = Join-Path $Output 'migrations'
+New-Item -ItemType Directory -Path $migrations | Out-Null
+Copy-Item (Join-Path $project 'database\migrations\*.sql') $migrations
+# data.sql must hold reference data only: no account may be installed with a known password.
+if ((Get-Content (Join-Path $Output 'data.sql') -Raw) -match 'app_user') {
+    throw 'data.sql inserts into app_user: a default account must never be installed. Move it to database\dev-only.'
 }
 
 # init.sql without the development password.
@@ -68,6 +76,6 @@ $init = [regex]::Replace($init, $pattern, '${1}NOT-USED-setup-database-creates-t
 
 Write-Host ''
 Write-Host "Setup folder ready: $Output" -ForegroundColor Green
-Get-ChildItem $Output | ForEach-Object { '  {0,12:N0}  {1}' -f $_.Length, $_.Name }
+Get-ChildItem $Output -File | ForEach-Object { '  {0,12:N0}  {1}' -f $_.Length, $_.Name }
 Write-Host ''
 Write-Host "Copy this folder to the PC, then right-click install.cmd > Run as administrator."

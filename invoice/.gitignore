@@ -2,7 +2,8 @@ HELP.md
 target/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
-/src/main/resources/application.properties
+# Local overrides (database password): never committed
+application-local.properties
 
 !**/src/test/**/target/
 

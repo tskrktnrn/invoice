@@ -1,0 +1,9 @@
+target/
+uploads/
+.idea/
+.vscode/
+.git/
+application-local.properties
+*.iml
+database/
+deploy/

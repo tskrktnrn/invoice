@@ -59,7 +59,17 @@ param(
     [SecureString] $DbPassword,
 
     [int] $TcpPort = 1433,
-    [string] $DataDir = (Join-Path $env:ProgramData 'InvoiceManager')
+    [string] $DataDir = (Join-Path $env:ProgramData 'InvoiceManager'),
+
+    # Folder of the numbered migrations (024-*.sql, ...). Found by itself when not given (next to this script, then
+    # ..\..\database\migrations).
+    [string] $MigrationsDir,
+
+    # First administrator of an EMPTY database (asked when not given). It is created by the application at its first
+    # start; there is no default account.
+    [string] $AdminEmail,
+    [string] $AdminName = 'Administrator',
+    [SecureString] $AdminPassword
 )
 
 Set-StrictMode -Version Latest
@@ -342,11 +352,148 @@ function Write-AppConfig([string] $Password) {
         "spring.datasource.password=$(ConvertTo-PropertyValue $Password)",
         '# At boot, SQL Server may still be starting: wait for it up to 2 minutes instead of failing at once.',
         'spring.datasource.hikari.initialization-fail-timeout=120000',
+        '# Production settings (errors without details, 2 h session): application-prod.properties in the WAR.',
+        'spring.profiles.active=prod',
         "invoice.upload-dir=$($uploads -replace '\\', '/')"
     )
     $file = Join-Path $config 'application.properties'
     [IO.File]::WriteAllText($file, ($lines -join "`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding $false))
     Write-Step "Password of $Login written to $file"
+}
+
+function Find-MigrationsDir {
+    $candidates = @()
+    if ($MigrationsDir) { $candidates += $MigrationsDir }
+    $candidates += Join-Path $PSScriptRoot 'migrations'
+    $candidates += Join-Path $PSScriptRoot '..\..\database\migrations'
+    foreach ($folder in $candidates) {
+        if (Test-Path $folder) {
+            return (Resolve-Path $folder).Path
+        }
+    }
+    return $null
+}
+
+# table.sql already contains migrations 000 to 023 (see init.sql): a database made by table.sql, or an older one
+# brought up to date by hand, is at this version. Only the migrations after it are applied by this script.
+$BaselineMigration = 23
+
+function Invoke-Migrations([System.Data.SqlClient.SqlConnection] $Connection) {
+    $folder = Find-MigrationsDir
+    if ($null -eq $folder) {
+        Write-Warning 'No migrations folder found: the database schema is not updated (fine for a first installation).'
+        return
+    }
+    [void] (Invoke-Sql $Connection @'
+IF OBJECT_ID(N'dbo.schema_migration', N'U') IS NULL
+    CREATE TABLE dbo.schema_migration (
+        file_name  NVARCHAR(200) NOT NULL CONSTRAINT PK_schema_migration PRIMARY KEY,
+        applied_at DATETIME2(0)  NOT NULL CONSTRAINT DF_schema_migration_applied_at DEFAULT (SYSDATETIME()),
+        note       NVARCHAR(100) NULL
+    );
+'@)
+    $files = @(Get-ChildItem $folder -Filter '*.sql' | Where-Object { $_.Name -match '^(\d+)-' } |
+        Sort-Object { [int] ($_.Name -split '-')[0] }, Name)
+    $known = [int] (Invoke-Sql $Connection 'SELECT COUNT(*) FROM dbo.schema_migration')
+    $pending = @()
+    foreach ($file in $files) {
+        $number = [int] ($file.Name -split '-')[0]
+        if ($number -le $BaselineMigration) {
+            if ($known -eq 0) {
+                [void] (Invoke-Sql $Connection @'
+IF NOT EXISTS (SELECT 1 FROM dbo.schema_migration WHERE file_name = @f)
+    INSERT INTO dbo.schema_migration (file_name, note) VALUES (@f, N'included in table.sql');
+'@ @{ '@f' = $file.Name })
+            }
+            continue
+        }
+        $done = [int] (Invoke-Sql $Connection 'SELECT COUNT(*) FROM dbo.schema_migration WHERE file_name = @f' @{ '@f' = $file.Name })
+        if ($done -eq 0) {
+            $pending += $file
+        }
+    }
+    if ($pending.Count -eq 0) {
+        Write-Step 'Database schema up to date (no migration to apply)'
+        return
+    }
+
+    # A migration cannot be undone: back up first (the backup task exists on every PC after the first installation).
+    $backupScript = Join-Path $env:ProgramFiles 'InvoiceManager\backup\backup-invoice.ps1'
+    if (Test-Path $backupScript) {
+        Write-Step "Backup before $($pending.Count) migration(s)"
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $backupScript -DataDir $DataDir
+        if ($LASTEXITCODE -ne 0) {
+            throw 'The backup before the migration failed: the database was not changed. See backups\backup.log.'
+        }
+    } else {
+        Write-Warning 'No backup script installed yet: migrations are applied without a backup (first installation).'
+    }
+    foreach ($file in $pending) {
+        Write-Step "Migration $($file.Name)"
+        Invoke-SqlFile $Connection $file.FullName
+        [void] (Invoke-Sql $Connection 'INSERT INTO dbo.schema_migration (file_name) VALUES (@f)' @{ '@f' = $file.Name })
+    }
+}
+
+function Read-FirstAdmin {
+    # Returns @{ Email; Name; Password } (plain text, only to write the configuration file).
+    $email = $AdminEmail
+    while ($email -notmatch '^[^@\s]+@[^@\s]+\.[^@\s]+$') {
+        $email = (Read-Host 'Email of the first administrator (used to log in)').Trim()
+    }
+    if ($null -ne $AdminPassword) {
+        $password = ConvertFrom-SecureStringPlain $AdminPassword
+        $confirm = $password
+    } else {
+        $password = $null
+    }
+    while ($true) {
+        if ($null -eq $password) {
+            $password = ConvertFrom-SecureStringPlain (Read-Host -AsSecureString 'Password of the first administrator (12 to 72 characters)')
+            $confirm = ConvertFrom-SecureStringPlain (Read-Host -AsSecureString 'Type the password again')
+        }
+        if ($password.Length -lt 12 -or $password.Length -gt 72) {
+            Write-Warning 'The password must have 12 to 72 characters.'
+        } elseif ($password -ne $confirm) {
+            Write-Warning 'The two passwords are not the same.'
+        } elseif ($password -ne $password.Trim()) {
+            Write-Warning 'The password must not start or end with a space.'
+        } else {
+            break
+        }
+        if ($null -ne $AdminPassword) {
+            throw 'The password given with -AdminPassword is not valid.'
+        }
+        $password = $null
+    }
+    return @{ Email = $email; Name = $AdminName; Password = $password }
+}
+
+function Set-FirstAdminConfig([System.Data.SqlClient.SqlConnection] $Connection) {
+    # The application creates the administrator at its first start (FirstAdminInitializer), only if app_user is empty.
+    # install-invoice.ps1 removes these lines from the configuration file once the application has started.
+    $configFile = Join-Path $DataDir 'config\application.properties'
+    $count = [int] (Invoke-Sql $Connection 'SELECT COUNT(*) FROM dbo.app_user')
+    $existing = @()
+    if (Test-Path $configFile) {
+        $existing = @(Get-Content $configFile | Where-Object { $_ -notmatch '^invoice\.bootstrap-admin\.' })
+    }
+    if ($count -gt 0) {
+        Write-Step "$count user(s) already in the database: no first administrator to create"
+        if (Test-Path $configFile) {
+            [IO.File]::WriteAllText($configFile, ($existing -join "`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding $false))
+        }
+        return
+    }
+    $admin = Read-FirstAdmin
+    $lines = $existing + @(
+        "invoice.bootstrap-admin.email=$(ConvertTo-PropertyValue $admin.Email)",
+        "invoice.bootstrap-admin.name=$(ConvertTo-PropertyValue $admin.Name)",
+        "invoice.bootstrap-admin.password=$(ConvertTo-PropertyValue $admin.Password)"
+    )
+    [IO.File]::WriteAllText($configFile, ($lines -join "`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding $false))
+    $admin = $null
+    Write-Step 'First administrator ready: it is created when the application starts (install-invoice.ps1)'
 }
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -455,6 +602,10 @@ EXEC (@sql);
         Write-Step "Running $file"
         Invoke-SqlFile $connection (Join-Path $scripts $file)
     }
+
+    # 5. Schema migrations after table.sql, then the first administrator.
+    Invoke-Migrations $connection
+    Set-FirstAdminConfig $connection
 } finally {
     $connection.Dispose()
 }
@@ -484,5 +635,4 @@ Write-Host "SQL Server is ready: instance $InstanceName, database $Database, loc
 Write-Host 'Next step (same window):' -ForegroundColor Green
 Write-Host '  powershell -ExecutionPolicy Bypass -File .\install-invoice.ps1 -WarPath .\invoice-0.0.1-SNAPSHOT.war'
 Write-Host ''
-Write-Host 'data.sql created the TEST administrator (email and password in data.sql, near line 130).' -ForegroundColor Yellow
-Write-Host 'On a real PC: log in with it, create a named administrator, then deactivate the test one.' -ForegroundColor Yellow
+Write-Host 'No default account exists. The first administrator you gave is created when the application starts.' -ForegroundColor Yellow

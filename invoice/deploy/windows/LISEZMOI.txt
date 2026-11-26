@@ -7,6 +7,8 @@ Contenu du dossier
   setup-database.ps1     1. SQL Server Express + base db_invoice (+ mot de passe aleatoire)
   install-invoice.ps1    2. Java + Tomcat (service Windows qui demarre avec le PC) + application
   backup-invoice.ps1     3. sauvegarde quotidienne (tache planifiee)
+  restore-invoice.ps1    restauration d'une sauvegarde (base + pieces jointes)
+  migrations\            changements de schema appliques lors d'une mise a jour
   *.war                  l'application
   init.sql, table.sql, data.sql   creation de la base (utilises par setup-database.ps1)
 
@@ -28,15 +30,24 @@ Ou, dans un PowerShell ouvert en administrateur :
 
 Premiere connexion
 ------------------
-  L'administrateur de test est cree par data.sql : son email et son mot de passe sont
-  dans le commentaire de data.sql, vers la ligne 130.
-  Sur un vrai PC : creer un administrateur nominatif, puis desactiver celui-ci.
+  Aucun compte par defaut n'existe. setup-database.ps1 demande l'email et le mot de passe
+  (12 caracteres minimum) du premier administrateur ; il est cree au premier demarrage de
+  l'application, puis le mot de passe est efface du fichier de configuration.
+  Ensuite : creer les autres comptes depuis l'ecran "Users".
 
 Mise a jour de l'application
 ----------------------------
   Remplacer le .war de ce dossier par le nouveau, puis relancer install.cmd
   (ou seulement install-invoice.ps1 -WarPath ...). La base, les pieces jointes et
-  la configuration sont conservees.
+  la configuration sont conservees. Avant la mise a jour : sauvegarde automatique ; les
+  changements de schema (migrations) sont appliques ; si la nouvelle version ne demarre pas,
+  l'ancienne est remise (dossier C:\Program Files\InvoiceManager\previous).
+  Mises a jour de securite : install-invoice.ps1 -WarPath ... -UpdateJava -UpdateTomcat
+
+Restauration
+------------
+  powershell -ExecutionPolicy Bypass -File .estore-invoice.ps1 -BackupFile <fichier .bak>
+  (sur un nouveau PC : install.cmd d'abord, puis restore-invoice.ps1 avec -UploadsFrom).
 
 Ou sont les choses
 ------------------

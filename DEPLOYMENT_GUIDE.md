@@ -4,6 +4,19 @@
 >
 > **Status of this document.** It was written by reading the source code on branch `features/import` (last commit `a83024e`). Nothing was deployed and no application code or configuration was changed.
 >
+> **Update after the first review (code changes made).**
+>
+> | Done in the repository | Where |
+> |---|---|
+> | `application.properties` has no secret (values come from `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `INVOICE_UPLOAD_DIR`, or the untracked `invoice/application-local.properties`) | `src/main/resources/application.properties` |
+> | Profiles: `prod` (no error details, 2 h session, pool) and `azure` (secure cookie, forwarded headers: use `SPRING_PROFILES_ACTIVE=prod,azure` behind a TLS proxy). The Windows install uses `prod` only, because it is plain HTTP on localhost. | `application-prod.properties`, `application-azure.properties` |
+> | No default administrator any more: `data.sql` holds reference data only; the test account moved to `database/dev-only/`. The first administrator is created by the app at its first start (`FirstAdminInitializer`, properties `invoice.bootstrap-admin.*`, only when `app_user` is empty). On Azure, set those three settings once, start the app, then remove them. This replaces §3.3.5. | `config/FirstAdminInitializer.java` |
+> | `init.sql` password replaced by a placeholder; the two receipt spreadsheets are no longer tracked | `database/staging/init.sql` |
+> | `Dockerfile`, `.dockerignore`, CI/CD workflow, Dependabot | `invoice/Dockerfile`, `.github/` |
+> | Windows scripts: first admin asked at setup, schema migrations after 023 applied (table `schema_migration`), backup before update and before migration, previous WAR kept and put back if the new one does not start, `-UpdateTomcat`, `restore-invoice.ps1`, backups verified, config file (password) no longer copied into backups, second-copy question in `install.cmd` | `invoice/deploy/windows/` |
+>
+> **Still to do by a person:** change every password that was ever committed (SEC-01, they stay in Git history), check whether the repository is public, decide on a history rewrite (§4.4), check `DOCUMENTATION.docx`, and add the GitHub secrets listed at the top of `.github/workflows/ci-cd.yml`.
+>
 > **How to read the labels**
 >
 > | Label | Meaning |

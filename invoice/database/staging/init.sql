@@ -34,11 +34,11 @@ END;
 GO
 
 -- 2. Server login (name + password) ------------------------------------
--- >>> CHANGE THE PASSWORD BELOW before using this script anywhere but on your own machine. <<<
+-- >>> CHANGE THE PASSWORD BELOW (placeholder). The Windows installer never uses this value. <<<
 IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'invoice_app')
 BEGIN
     CREATE LOGIN [invoice_app]
-        WITH PASSWORD         = N'Fx7!qLm2#Rv9Zt4K',
+        WITH PASSWORD         = N'CHANGE_ME_before_use_Aa1!',
              DEFAULT_DATABASE = [db_invoice],
              CHECK_POLICY     = ON,    -- enforce the Windows password policy
              CHECK_EXPIRATION = OFF;   -- a service account must not expire silently

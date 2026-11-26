@@ -10,9 +10,11 @@
       2. copies the new attachments to <DataDir>\backups\uploads. The copy only adds files, it never deletes any:
          an attachment is never changed after upload (random file name), so this folder holds every attachment of
          every backup, and any .bak can be restored with it;
-      3. copies the configuration file (database password) to <DataDir>\backups\config;
+      2b. checks the .bak with RESTORE VERIFYONLY. The configuration file is never copied (it holds the database
+         password; setup-database.ps1 rebuilds it with a new password on a new PC);
       4. with -CopyTo (recommended): copies the same to another place (network share, external disk, synced folder),
-         because a backup on the same disk is lost with the disk;
+         because a backup on the same disk is lost with the disk. The .bak files are NOT encrypted: use a protected
+         share or an encrypted (BitLocker) disk, they contain the financial data;
       5. deletes the .bak files older than -RetentionDays (the latest one is always kept);
       6. writes <DataDir>\backups\backup.log, and ends with exit code 1 on any error (shown as "Last Run Result"
          of the scheduled task).
@@ -36,14 +38,10 @@
     powershell -ExecutionPolicy Bypass -File "C:\Program Files\InvoiceManager\backup\backup-invoice.ps1"
 
 .NOTES
-    Restore (as administrator; the backup files are in C:\ProgramData\InvoiceManager\backups):
-        Stop-Service InvoiceTomcat
-        sqlcmd -S .\SQLEXPRESS -E -Q "RESTORE DATABASE [db_invoice] FROM DISK = N'C:\ProgramData\InvoiceManager\backups\db\db_invoice_<date>.bak' WITH REPLACE"
-        robocopy C:\ProgramData\InvoiceManager\backups\uploads C:\ProgramData\InvoiceManager\uploads /E
-        Start-Service InvoiceTomcat
-    On a NEW PC: run install-invoice.ps1 first (same folders), create the invoice_app login (init.sql) before the
-    RESTORE, then map the database user to it:
-        sqlcmd -S .\SQLEXPRESS -E -d db_invoice -Q "ALTER USER [invoice_app] WITH LOGIN = [invoice_app]"
+    Restore: use restore-invoice.ps1 (same folder), as administrator:
+        .\restore-invoice.ps1 -BackupFile C:\ProgramData\InvoiceManager\backups\db\db_invoice_<date>.bak
+    On a NEW PC: run setup-database.ps1 and install-invoice.ps1 first (same folders), then restore-invoice.ps1
+    (give -UploadsFrom with the copy of the attachments).
     Test a restore on another PC or VM from time to time: a backup never restored is not a backup.
 
     Remove the daily backup:
@@ -176,7 +174,22 @@ function Invoke-Backup {
     $size = [math]::Round((Get-Item $bak).Length / 1MB, 1)
     Write-Log "Database saved: $bak ($size MB)"
 
-    # 2. Attachments, 3. configuration.
+    # The file must be readable by SQL Server, or it is not a backup.
+    try {
+        Invoke-Sql $instance 'RESTORE VERIFYONLY FROM DISK = @file WITH CHECKSUM' @{ '@file' = $bak }
+        Write-Log 'Backup verified (RESTORE VERIFYONLY)'
+    } catch {
+        if ($_.Exception.Message -match 'permission') {
+            # SYSTEM only has db_backupoperator (on purpose): SQL Server may refuse RESTORE VERIFYONLY to it.
+            # BACKUP ... WITH CHECKSUM has already checked every page while writing.
+            Write-Log 'RESTORE VERIFYONLY not allowed for this account: only the BACKUP checksum was checked' 'WARN'
+        } else {
+            throw
+        }
+    }
+
+    # 2. Attachments. The configuration file is NOT copied: it holds the database password, and it is rebuilt by
+    # setup-database.ps1 (new random password) when the database is restored on another PC.
     $uploads = Join-Path $DataDir 'uploads'
     if (Test-Path $uploads) {
         Invoke-Robocopy $uploads (Join-Path $BackupDir 'uploads')
@@ -184,21 +197,14 @@ function Invoke-Backup {
     } else {
         Write-Log "No attachment folder ($uploads)" 'WARN'
     }
-    $config = Join-Path $DataDir 'config'
-    if (Test-Path $config) {
-        Invoke-Robocopy $config (Join-Path $BackupDir 'config')
-    }
 
-    # 4. Second copy.
+    # 3. Second copy.
     if ($CopyTo) {
         $copyDb = Join-Path $CopyTo 'db'
         New-Item -ItemType Directory -Force -Path $copyDb | Out-Null
         Copy-Item -Path $bak -Destination $copyDb
         if (Test-Path $uploads) {
             Invoke-Robocopy $uploads (Join-Path $CopyTo 'uploads')
-        }
-        if (Test-Path $config) {
-            Invoke-Robocopy $config (Join-Path $CopyTo 'config')
         }
         Remove-OldBackups $copyDb
         Write-Log "Second copy done: $CopyTo"
