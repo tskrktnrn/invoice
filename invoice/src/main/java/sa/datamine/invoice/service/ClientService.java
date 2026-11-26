@@ -66,7 +66,8 @@ public class ClientService {
 
     /**
      * The name is required, the country is optional; the texts fit their columns; a CID belongs to one client. The
-     * form does not carry the link: a client keeps the link it has.
+     * form does not carry the link: a client keeps the link it has, and a new client has none (a link sent with the
+     * form is ignored: clients are linked only through ClientLinkService).
      */
     public Client save(Client client) {
         if (client.getName() == null || client.getName().isBlank()) {
@@ -84,9 +85,7 @@ public class ClientService {
                                 + " Use another CID or edit that client.");
                     });
         }
-        if (client.getIdClient() != null) {
-            client.setIdLink(findById(client.getIdClient()).getIdLink());
-        }
+        client.setIdLink(client.getIdClient() == null ? null : findById(client.getIdClient()).getIdLink());
         return clientRepository.save(client);
     }
 

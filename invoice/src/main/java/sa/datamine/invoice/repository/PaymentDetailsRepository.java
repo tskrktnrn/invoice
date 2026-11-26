@@ -26,12 +26,14 @@ public interface PaymentDetailsRepository extends JpaRepository<PaymentDetails, 
     long countInPeriod(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     /**
-     * Total of the GP invoices linked to the payments dated in [from, to) that have an invoice amount (every currency
-     * added as it is: no exchange rate yet).
+     * Total of the GP invoices linked to the payments dated in [from, to) that have an invoice amount, per invoice
+     * currency of the payment (a GP invoice in another currency is added as it is: no exchange rate yet).
      */
-    @Query("select coalesce(sum(d.gpInvoice.amount), 0) from PaymentDetails d where d.payment.invoiceAmount is not null"
-            + " and d.payment.datePayment >= :from and d.payment.datePayment < :to")
-    BigDecimal sumAllocated(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+    @Query("select s.invoiceCurrency.code as code, sum(d.gpInvoice.amount) as amount from PaymentDetails d"
+            + " join d.payment s where s.invoiceAmount is not null and" + PaymentRepository.IN_PERIOD
+            + "group by s.invoiceCurrency.code")
+    List<PaymentRepository.CurrencyAmount> sumAllocatedByCurrency(@Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
 
     /** GP invoice links of the payments of the Excel report, in the order they were made. */
     @Query("select d from PaymentDetails d join fetch d.gpInvoice g join fetch g.currency join fetch g.status join d.payment s where "

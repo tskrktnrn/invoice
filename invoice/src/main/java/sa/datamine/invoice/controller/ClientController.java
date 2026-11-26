@@ -188,8 +188,8 @@ public class ClientController {
     }
 
     /** Session keys of the file waiting between its preview and its import. */
-    private static final String IMPORT_FILE = "clientImportFile";
-    private static final String IMPORT_NAME = "clientImportName";
+    static final String IMPORT_FILE = "clientImportFile";
+    static final String IMPORT_NAME = "clientImportName";
 
     /** Import page: choose the customer list. Opening it forgets a file previewed earlier. */
     @GetMapping("/import")

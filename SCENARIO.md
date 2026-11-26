@@ -1,4 +1,4 @@
-# Invoice Manager – scénario métier (point au 11/11/2026)
+# Invoice Manager – scénario métier (point au 26/11/2026)
 
 Mise au point de tout ce qui est en place **avant le sprint du taux de change**.
 
@@ -44,7 +44,9 @@ L'application suit ce rapprochement, paiement par paiement, jusqu'à ce que le t
    - Soit **import** d'un relevé : HSBC (USD) ou standard (ZAR), en CSV ou en Excel. Les paiements arrivent sans
      client ni invoice amount (mais toujours avec date, montant, devise et description), au statut NOT MATCHED,
      avec la note « Imported from fichier ».
-   - Soit **création manuelle** (New payment), avec la pièce jointe, le client et la description.
+   - Soit **création manuelle** (New payment), avec la pièce jointe, le client et la description. Pièce jointe :
+     PDF, PNG, JPG, Excel, Word ou CSV seulement, et son contenu doit correspondre à son extension (un fichier
+     renommé est refusé). PDF et images s'ouvrent dans le navigateur, les autres se téléchargent.
 2. **On le complète** (Edit payment, puis retour sur la vue du paiement) : le client (facultatif en édition, pour
    pouvoir corriger un paiement importé sans client), puis l'**invoice amount** et sa devise. La date se saisit
    sans heure (un paiement garde son heure d'origine si on ne change pas le jour). Tant qu'il n'y a pas
@@ -163,7 +165,8 @@ Le statut se calcule dans cet ordre ; la première règle vraie gagne :
   sans description arrête l'import (« CSV row 5 has no narrative », « … has no description and no reference »).
   Les lignes ignorées (débits HSBC, lignes sans date) ne sont pas concernées.
 - L'import se fait en deux temps : **aperçu** (les lignes ignorées sont marquées), puis **Import**. Le bouton est
-  inactif tant qu'aucun fichier n'est choisi.
+  inactif tant qu'aucun fichier n'est choisi. Le fichier prévisualisé est **oublié** dès qu'on ouvre une autre page :
+  en revenant, on le choisit à nouveau.
 - Une ligne invalide **arrête tout l'import** et rien n'est enregistré. Le message donne la ligne et la raison, par
   exemple « CSV row 5 has an invalid amount (abc) ».
 - Les valeurs vides sont enregistrées en **NULL** (jamais 0 ni "").
@@ -184,7 +187,8 @@ en-têtes, dans n'importe quel ordre ; les autres feuilles ne sont pas lues.
   un autre CID **crée** un client.
 - Un pays absent ou inconnu (« DRC », « Congo (DRC) », numéro de TVA écrit dans la colonne…) laisse le pays **vide** ;
   l'aperçu le signale (« Country not found: left empty »).
-- Aperçu puis Import, comme les relevés ; une ligne sans CID, un CID en double ou un texte trop long arrête tout l'import.
+- Aperçu puis Import, comme les relevés (le fichier prévisualisé est oublié dès qu'on ouvre une autre page) ; une
+  ligne sans CID, un CID en double ou un texte trop long arrête tout l'import.
   Journal d'audit `IMPORT` (module `Client`).
 
 ## 9. Le reste
@@ -203,14 +207,16 @@ en-têtes, dans n'importe quel ordre ; les autres feuilles ne sont pas lues.
   - 4 KPI de matching en dessous (sur les paiements de la période) :
     - **Allocated** = somme des GP liées aux paiements qui ont un invoice amount ;
     - **Unallocated** = somme de ces invoice amounts − Allocated (complémentaires : Allocated + Unallocated = invoice
-      amounts ; négatif si les GP dépassent) ; ces deux montants additionnent toutes les devises telles quelles et
-      s'expliquent au survol de leur icône ⓘ ;
+      amounts ; négatif si les GP dépassent) ;
+    - ces deux montants sont **par devise de l'invoice amount** (une GP compte dans la devise de l'invoice amount de
+      son paiement), jamais additionnés entre devises. Chaque tuile montre **une devise à la fois**, USD d'abord
+      (USD à 0.00 quand la période n'a aucun invoice amount) ; « ‹ 1 / 3 › » passe à la devise suivante ou précédente,
+      sans changer la taille de la tuile. Explication au survol de l'icône ⓘ ;
     - **Without invoice amount** = N (n % des paiements) : matching bloqué ;
     - **Without client** = N (n % des paiements) : client pas encore choisi ;
     - ces deux derniers ont un lien « Open payments » vers la liste filtrée (cases correspondantes cochées) ;
   - 3 graphiques avec leur vue table : Matching status (camembert), Top clients, Payments per day/week/month ;
   - un clic sur une barre, une part ou une ligne ouvre la liste des paiements déjà filtrée ;
-  - bouton « Open the Power BI report » (`/powerbi/Report.pbix`).
   - bouton « Export report » : télécharge un Excel de la période (`/dashboard/report`) en 3 feuilles. Feuille
     **Payments**, colonnes Description, Date, Client, Country, Invoice amount, Currency, Gp Id, Gp amount, Currency,
     STATUS, Comment :
@@ -258,7 +264,7 @@ quelle que soit leur devise :
 | **Received amount**                                                                | USD ou ZAR, jamais converti ; n'entre plus dans le matching                                                              | –                                                                                                       |
 | **WHT**                                                                            | Stocké seulement (devise de l'invoice), n'entre dans aucun calcul                                                       | À décider : invoice amount net ou brut de WHT ?                                                        |
 | **Dashboard**                                                                      | Totaux**séparés par devise reçue** (USD, ZAR), jamais additionnés entre eux                                          | Pas de total consolidé                                                                                  |
-| **Dashboard – Allocated / Unallocated**                                            | Total **brut** : GP et invoice amounts de toutes devises additionnés (choix du 11/11, en attendant le taux)           | Chiffre indicatif seulement ; à convertir dans la devise de référence au sprint du taux de change       |
+| **Dashboard – Allocated / Unallocated**                                            | **Par devise de l'invoice amount** (décision du 26/11), une devise à la fois (USD d'abord) ; une GP dans une autre devise compte telle quelle dans celle de son paiement | Pas de total consolidé ; une GP d'une autre devise fausse le chiffre de sa devise       |
 | **Liste GP / libellés**                                                           | Montant affiché avec sa devise (`S005 - 1,000.00 USD`)                                                                  | –                                                                                                       |
 
 **Ce qu'il faudra décider pour le sprint du taux de change :**
@@ -278,8 +284,9 @@ quelle que soit leur devise :
 - **Migrations à lancer** si ce n'est pas fait : `019` (index sur `payment.date_payment`), `020` (CID
   unique : le script liste les doublons et s'arrête s'il y en a), `021` (description NOT NULL : le script liste
   les paiements sans description et s'arrête s'il y en a) et `022` (`account_number` renommé `cid`, index
-  `UQ_client_cid`, colonne `client.id_link` et séquence `seq_client_id_link` pour les clients liés ; à lancer
-  **avant** de démarrer la nouvelle version, sinon la validation Hibernate échoue).
+  `UQ_client_cid`, colonne `client.id_link` et séquence `seq_client_id_link` pour les clients liés) et `023`
+  (`client.country_id` facultatif, pour les clients importés sans pays). `022` et `023` sont à lancer **avant** de
+  démarrer la nouvelle version, sinon la validation Hibernate échoue.
 - **Données de test** : `database/staging/fictif.sql` (24 mois, clients africains, 5 devises, tous les statuts ;
   purge en fin de fichier).
 - **Statuts déjà en base** : ceux calculés avant la règle « invoice amount » (11/11) se corrigent à la prochaine

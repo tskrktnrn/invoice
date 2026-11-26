@@ -40,7 +40,6 @@ Le code point (`U+F...`) est celui de la police ; « CSS (code point) » = icôn
 | ![arrow-down-up](icons/arrow-down-up.svg) | `arrow-down-up` | `U+F127` | Sortable column (CSS) | CSS (code point) |
 | ![arrow-left](icons/arrow-left.svg) | `arrow-left` | `U+F12F` | Back | payment/import.html, payment/view.html |
 | ![arrow-right](icons/arrow-right.svg) | `arrow-right` | `U+F138` | "Open ..." links (after the label) | dashboard/dashboard.html |
-| ![bar-chart-line](icons/bar-chart-line.svg) | `bar-chart-line` | `U+F17C` | Open the Power BI report | dashboard/dashboard.html |
 | ![bar-chart](icons/bar-chart.svg) | `bar-chart` | `U+F17E` | View chart (toggle) | static/js/app.js |
 | ![box-arrow-in-right](icons/box-arrow-in-right.svg) | `box-arrow-in-right` | `U+F1BE` | Log in | auth/login.html |
 | ![calendar3](icons/calendar3.svg) | `calendar3` | `U+F214` | Payments per day / week / month card | dashboard/dashboard.html |

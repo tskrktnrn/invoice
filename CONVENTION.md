@@ -113,7 +113,7 @@ Validation (utilisée seulement par `UserFormDto`), Apache POI **5.4.1** (import
 - Packages `sa.datamine.invoice.` : `config`, `controller`, `dto`, `entity`, `exception`, `repository`, `security`,
   `service`.
 - Ressources : `templates/{audit,auth,client,currency,dashboard,error,fragments,gp-invoice,payment,user}`,
-  `static/{css/app.css,js/app.js,images,powerbi/Report.pbix}`. `application.properties` est **ignoré par git**
+  `static/{css/app.css,js/app.js,images}`. `application.properties` est **ignoré par git**
   (secrets) : ne jamais l'afficher ni le modifier sans demande.
 
 ### 1.4 Modules et URLs
@@ -129,8 +129,7 @@ Validation (utilisée seulement par `UserFormDto`), Apache POI **5.4.1** (import
 | Compte | `/account/password`, `/login`, `/logout` | selon le cas |
 
 Rôles : `ADMINISTRATOR`, `MEMBER`. Statuts utilisateur : `ACTIVE`, `INACTIVE` (seuls les actifs se connectent ; on ne
-supprime **jamais** un utilisateur, on change son statut). Le fichier Power BI est servi par `/powerbi/Report.pbix`
-(authentifié).
+supprime **jamais** un utilisateur, on change son statut).
 
 ### 1.5 Scripts de base de données
 `database/migrations/NNN-migration_<description>.sql` (000 à 023 à ce jour) pour **faire évoluer une base existante** ;
@@ -173,7 +172,7 @@ request dans `dev`). `main`, `spreadsheet` (ancien nom du module), `features/imp
   colonnes de la liste ; WHT et invoice amount **nullables** ; devise d'invoice libre ; ligne cliquable avec survol ;
   détails d'audit avec « + ».
 - **11/11** : `received_amount` et sa devise **NOT NULL** ; `date_payment` ; statuts en capitales et en couleur ;
-  `PENDING GP VALIDATION` ; **paiements liés** (`id_link`, séquence) ; dashboard refondu + Power BI ; revue des
+  `PENDING GP VALIDATION` ; **paiements liés** (`id_link`, séquence) ; dashboard refondu ; revue des
   requêtes ; **matching sur l'invoice amount** ; camembert ; séparateurs de milliers ; dates sans heure ; tri par
   colonne ; **standardisation des messages** (chapitre 8) ; `SCENARIO.md`, `DOCUMENTATION.docx`, `fictif.sql` ;
   description NOT NULL ; huit KPI ; pastilles de filtre ; barre de recherche à suggestions pour la GP.
@@ -531,8 +530,6 @@ sont stockées en **UTC** et affichées en heure locale. Toute action qui modifi
   téléchargés sinon, avec `Content-Security-Policy: sandbox`.
 - Audit : l'IP est `getRemoteAddr()` ; `X-Forwarded-For` n'est **jamais** lu (falsifiable). Derrière un reverse proxy,
   configurer le `RemoteIpValve` de Tomcat avec ce proxy seul comme `internalProxies`.
-- Dépendances : `mvn org.owasp:dependency-check-maven:check` (rapport `target/dependency-check-report.html`, échec dès
-  un CVSS de 7) avant chaque mise en production ; clé NVD dans la variable `NVD_API_KEY`.
 
 ### 6.8 Import des relevés **[Pratique]**
 - Deux formats, reconnus par l'**en-tête** : **HSBC** (Credit Amount, Debit Amount, Post Date, Narrative ; CSV ou Excel
@@ -545,7 +542,8 @@ sont stockées en **UTC** et affichées en heure locale. Toute action qui modifi
 - Une ligne invalide **arrête tout** et n'enregistre rien ; le message donne **la position** et la raison.
 - Les paiements importés : invoice amount = montant reçu, dans la devise reçue (décision du 24/11), sans client (sauf unallocated), statut **NOT MATCHED** (une ligne d'historique « Imported from
   <fichier> » est écrite), journal d'audit `IMPORT`.
-- Le fichier choisi est gardé en **session** entre l'aperçu et l'import.
+- Le fichier choisi est gardé en **session** entre l'aperçu et l'import ; il est oublié après l'import, et dès qu'on
+  ouvre une autre page que celle de l'import (`ImportSessionCleaner`, paiements et clients).
 - Troisième format **unallocated** (Excel, reconnu par ses six en-têtes sur n'importe quelle feuille, testé avant
   HSBC / standard) : ZAR, description « Reference - Journal Entry », client trouvé par son **nom exact** (sinon vide),
   Finance Comments dans la note d'historique « Imported from <fichier>. Finance comments: … » (décision du 18/11).
@@ -714,7 +712,7 @@ capitales. Les chiffres du dashboard n'ont pas de redondance.
 ### 9.7 Vocabulaire des liens et boutons **[Règle]**
 Liens vers une liste : « **Open payments** » (toujours « Open … »). Boutons : New <entity>, Edit, Delete, Save,
 Cancel, Filter, Reset, Import, Preview, Validate, Activate / Deactivate, Link payments / Link (N) / Confirm link,
-Unlink / Unlink all, View table / View chart, Open the Power BI report, Change my password. Pas de synonymes.
+Unlink / Unlink all, View table / View chart, Export report, Change my password. Pas de synonymes.
 
 ### 9.8 JavaScript (`app.js`) **[Pratique]**
 - Un **bloc par fonctionnalité**, chacun dans une IIFE précédée d'un commentaire qui dit : l'attribut déclencheur, le
@@ -722,7 +720,8 @@ Unlink / Unlink all, View table / View chart, Open the Power BI report, Change m
 - Branchement par **attributs `data-*`** : `data-confirm`, `data-dialog-open` / `data-dialog-close`, `data-select-search`,
   `data-combobox`, `data-quick-gp`, `data-sortable`, `data-link-*`, `data-chart`, `data-view`, `data-view-toggle`,
   `data-href`, `data-group-toggle` / `data-group-child`, `data-import`, `data-password-generate` /
-  `data-password-copy` / `data-password-error`. Pas de `onclick` inline (interdit par la CSP).
+  `data-password-copy` / `data-password-error`, `data-kpi-carousel` / `data-kpi-slide` / `data-kpi-step` /
+  `data-kpi-position`. Pas de `onclick` inline (interdit par la CSP).
 - Pas de framework ; le JS de Bootstrap **n'est pas chargé** (popups = `<dialog>`).
 - Tout accès à `sessionStorage` dans un `try/catch`. Tout `fetch` gère l'erreur avec une phrase complète.
 - Accessibilité : `role`, `aria-expanded`, `aria-label`, `aria-sort`, focus visible, **clavier** (Entrée / Espace / flèches /
@@ -741,12 +740,12 @@ Unlink / Unlink all, View table / View chart, Open the Power BI report, Change m
   (`#608BA6`) sauf pour les statuts (couleur du statut) ; tooltips avec nombre et part ; **table jumelle** avec
   « View table » / « View chart » ; **un clic sur une barre, une part ou une ligne ouvre la liste des paiements déjà
   filtrée** ; légende nécessaire pour un camembert ; zéro valeur affichée et non masquée.
-- Les montants de devises différentes ne s'additionnent pas **sauf** choix explicite de l'utilisateur (Allocated /
-  Unallocated, signalé à l'info-bulle). Les totaux reçus sont **par devise reçue**.
+- Les montants de devises différentes ne s'additionnent pas. Les totaux reçus sont **par devise reçue** ; Allocated /
+  Unallocated sont **par devise de l'invoice amount** (décision du 26/11), une devise à la fois dans la même tuile,
+  USD d'abord, avec « ‹ 1 / N › » pour passer à la suivante (`data-kpi-carousel`).
 - Palette : valider les couleurs par le validateur du skill `dataviz` ; le jaune d'attente n'a pas assez de contraste
   seul : toujours avec **icône + libellé**.
 - Le skill `dataviz` fixe les valeurs par défaut ; **une demande explicite de l'utilisateur l'emporte** (camembert).
-- Un bouton **Open the Power BI report** (fichier servi depuis `static/powerbi`).
 
 ### 9.10 Accessibilité et responsive
 Libellés liés aux champs, texte jamais seul en couleur, focus visible, contrastes, cibles de clic suffisantes, grilles
@@ -886,7 +885,7 @@ requêtes sur de vraies données, connexion réelle, rendu visuel exact (alignem
 Redémarrer l'application (l'IDE ne copie pas toujours les ressources dans `target/classes`) puis :
 1. Se connecter (compte actif, inactif, mauvais mot de passe).
 2. Dashboard : période par défaut, raccourcis, clic sur une barre / une part / une ligne, View table ↔ View chart,
-   info-bulles `ⓘ`, bouton Power BI.
+   info-bulles `ⓘ`, bouton Export report.
 3. Liste des paiements : filtres (dont les deux pastilles), chips, pagination avec filtres conservés, tri par colonne,
    clic sur une ligne, survol de la ligne entière, mode Link payments (sélection entre pages), aperçu, confirmation.
 4. Vue d'un paiement : tuiles, GP links et total, ajout d'une GP par la barre de recherche (taper, flèches, Entrée,
