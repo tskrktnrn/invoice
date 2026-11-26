@@ -38,14 +38,14 @@ COMMIT TRANSACTION;
 GO
 
 -- Optional: make the next ids start at 1 again (uncomment to use).
--- DBCC CHECKIDENT ('dbo.payment_history',     RESEED, 0);
--- DBCC CHECKIDENT ('dbo.payment_attachments', RESEED, 0);
--- DBCC CHECKIDENT ('dbo.payment_details',     RESEED, 0);
--- DBCC CHECKIDENT ('dbo.payment',             RESEED, 0);
--- DBCC CHECKIDENT ('dbo.client',              RESEED, 0);
--- DBCC CHECKIDENT ('dbo.gp_invoice_status_history', RESEED, 0);
--- DBCC CHECKIDENT ('dbo.gp_invoice',          RESEED, 0);
--- GO
+DBCC CHECKIDENT ('dbo.payment_history',     RESEED, 0);
+DBCC CHECKIDENT ('dbo.payment_attachments', RESEED, 0);
+DBCC CHECKIDENT ('dbo.payment_details',     RESEED, 0);
+DBCC CHECKIDENT ('dbo.payment',             RESEED, 0);
+DBCC CHECKIDENT ('dbo.client',              RESEED, 0);
+DBCC CHECKIDENT ('dbo.gp_invoice_status_history', RESEED, 0);
+DBCC CHECKIDENT ('dbo.gp_invoice',          RESEED, 0);
+GO
 
 -- Check: every count must be 0.
 SELECT 'payment_history' AS [table], COUNT(*) AS [rows] FROM dbo.payment_history
