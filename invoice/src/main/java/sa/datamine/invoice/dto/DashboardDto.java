@@ -28,11 +28,10 @@ public class DashboardDto {
     private final long gpInvoiceCount;
 
     /**
-     * Payments with an invoice amount: Allocated = their GP invoices, Unallocated = their invoice amounts minus
-     * Allocated (negative when the GP invoices exceed them). Every currency added as it is (no exchange rate yet).
+     * Payments with an invoice amount, one per invoice currency (USD first; USD alone at zero when there is none):
+     * Allocated = their GP invoices, Unallocated = their invoice amounts minus Allocated.
      */
-    private final BigDecimal allocated;
-    private final BigDecimal unallocated;
+    private final List<Allocation> allocations;
 
     /** Payments without invoice amount (matching blocked), and their share of the payments. */
     private final long withoutInvoiceCount;
@@ -64,6 +63,18 @@ public class DashboardDto {
         private final String code;
         private final long payments;
         private final BigDecimal amount;
+    }
+
+    /**
+     * Allocated and Unallocated of one invoice currency. Unallocated is negative when the GP invoices exceed the
+     * invoice amounts.
+     */
+    @Getter
+    @AllArgsConstructor
+    public static class Allocation {
+        private final String code;
+        private final BigDecimal allocated;
+        private final BigDecimal unallocated;
     }
 
     /** A line of a breakdown. The key (a status code or a client id) is the filter of its payment list. */

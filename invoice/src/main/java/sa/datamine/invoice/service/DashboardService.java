@@ -44,6 +44,9 @@ public class DashboardService {
 
     private static final int TOP_CLIENTS = 8;
 
+    /** Shown first among the currencies of Allocated and Unallocated. */
+    private static final String USD = "USD";
+
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd MMM", Locale.ENGLISH);
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH);
 
@@ -81,7 +84,6 @@ public class DashboardService {
                         client.getPayments(), share(client.getPayments(), payments)))
                 .toList();
 
-        BigDecimal allocated = detailsRepository.sumAllocated(start, end);
         long withoutInvoice = paymentRepository.countWithoutInvoiceAmount(start, end);
         long withoutClient = paymentRepository.countWithoutClient(start, end);
 
@@ -90,8 +92,7 @@ public class DashboardService {
                 paymentRepository.countClients(start, end),
                 withoutClient,
                 detailsRepository.countInPeriod(start, end),
-                allocated,
-                paymentRepository.sumInvoiceAmounts(start, end).subtract(allocated),
+                allocations(start, end),
                 withoutInvoice, share(withoutInvoice, payments),
                 share(withoutClient, payments),
                 received,
@@ -102,6 +103,27 @@ public class DashboardService {
                 balanceService.netByClient(topClients.stream().map(client -> Integer.valueOf(client.getKey())).toList())
                         .entrySet().stream().collect(Collectors.toMap(entry -> String.valueOf(entry.getKey()),
                                 Map.Entry::getValue)));
+    }
+
+    /**
+     * Allocated and Unallocated per invoice currency, USD first then by code. With no invoice amount in the period:
+     * USD alone, at zero.
+     */
+    private List<DashboardDto.Allocation> allocations(LocalDateTime start, LocalDateTime end) {
+        Map<String, BigDecimal> allocated = detailsRepository.sumAllocatedByCurrency(start, end).stream()
+                .collect(Collectors.toMap(PaymentRepository.CurrencyAmount::getCode,
+                        PaymentRepository.CurrencyAmount::getAmount));
+        List<DashboardDto.Allocation> allocations = paymentRepository.sumInvoiceAmountsByCurrency(start, end).stream()
+                .sorted(Comparator.comparing((PaymentRepository.CurrencyAmount total) -> !USD.equals(total.getCode()))
+                        .thenComparing(PaymentRepository.CurrencyAmount::getCode))
+                .map(invoiced -> {
+                    BigDecimal covered = allocated.getOrDefault(invoiced.getCode(), BigDecimal.ZERO);
+                    return new DashboardDto.Allocation(invoiced.getCode(), covered,
+                            invoiced.getAmount().subtract(covered));
+                })
+                .toList();
+        return allocations.isEmpty()
+                ? List.of(new DashboardDto.Allocation(USD, BigDecimal.ZERO, BigDecimal.ZERO)) : allocations;
     }
 
     /** Every status with its payments. A payment without history yet is NOT MATCHED, as in the payment list. */

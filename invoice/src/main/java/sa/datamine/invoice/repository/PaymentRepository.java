@@ -119,6 +119,13 @@ public interface PaymentRepository extends JpaRepository<Payment, Integer> {
         BigDecimal getAmount();
     }
 
+    /** An amount of one currency (its code). */
+    interface CurrencyAmount {
+        String getCode();
+
+        BigDecimal getAmount();
+    }
+
     interface DayCount {
         LocalDate getDay();
 
@@ -179,7 +186,9 @@ public interface PaymentRepository extends JpaRepository<Payment, Integer> {
     @Query("select count(s) from Payment s where s.invoiceAmount is null and" + IN_PERIOD)
     long countWithoutInvoiceAmount(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
-    /** Total of the invoice amounts given (every currency added as it is: no exchange rate yet). */
-    @Query("select coalesce(sum(s.invoiceAmount), 0) from Payment s where" + IN_PERIOD)
-    BigDecimal sumInvoiceAmounts(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+    /** Total of the invoice amounts given, per invoice currency. */
+    @Query("select s.invoiceCurrency.code as code, sum(s.invoiceAmount) as amount from Payment s"
+            + " where s.invoiceAmount is not null and" + IN_PERIOD + "group by s.invoiceCurrency.code")
+    List<CurrencyAmount> sumInvoiceAmountsByCurrency(@Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
 }

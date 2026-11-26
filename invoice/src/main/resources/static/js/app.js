@@ -776,3 +776,24 @@ document.addEventListener("click", function (event) {
         }, 2000);
     });
 })();
+
+/*
+ * Dashboard, KPI per currency ([data-kpi-carousel]): one slide per currency ([data-kpi-slide], USD first); only one
+ * shows at a time, so the tile keeps the size of the others. [data-kpi-step="1"] shows the next currency,
+ * [data-kpi-step="-1"] the previous one (after the last, back to the first); [data-kpi-position] says which ("2 / 3").
+ */
+document.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-kpi-step]");
+    if (!button) {
+        return;
+    }
+    const tile = button.closest("[data-kpi-carousel]");
+    const slides = Array.from(tile.querySelectorAll("[data-kpi-slide]"));
+    const current = slides.findIndex(function (slide) {
+        return !slide.hidden;
+    });
+    const next = (current + Number(button.dataset.kpiStep) + slides.length) % slides.length;
+    slides[current].hidden = true;
+    slides[next].hidden = false;
+    tile.querySelector("[data-kpi-position]").textContent = (next + 1) + " / " + slides.length;
+});

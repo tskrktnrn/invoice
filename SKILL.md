@@ -626,7 +626,7 @@ sur la bordure, une teinte et l'**icône** (ajoutée par le CSS), le texte reste
 - Ne jamais additionner des devises différentes sans le dire (info-bulle) ; totaux par devise sinon.
 - Valider la palette (contraste, séparation) ; le jaune n'a pas assez de contraste seul → icône + libellé.
 - La demande explicite de l'utilisateur l'emporte sur la règle par défaut (camembert).
-- Un bouton vers le rapport externe (Power BI) quand il existe.
+- Un bouton vers le rapport externe quand il existe.
 
 ### 8.11 Accessibilité et responsive
 Libellés liés aux champs, texte jamais seul en couleur, focus visible, contrastes, cibles de clic suffisantes, grilles
