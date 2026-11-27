@@ -1682,11 +1682,12 @@ textarea.form-control {
     font-weight: 600;
 }
 
-.money-kind[data-kind="credit"] {
+/* Debit: a payment, money received from the bank. Credit: a GP invoice. */
+.money-kind[data-kind="debit"] {
     color: var(--status-done);
 }
 
-.money-kind[data-kind="debit"] {
+.money-kind[data-kind="credit"] {
     color: var(--status-problem);
 }
 

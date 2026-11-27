@@ -49,7 +49,7 @@ if (Test-Path $Output) {
 }
 New-Item -ItemType Directory -Path $Output | Out-Null
 
-foreach ($file in @('install.cmd', 'setup-database.ps1', 'install-invoice.ps1', 'backup-invoice.ps1', 'restore-invoice.ps1', 'LISEZMOI.txt')) {
+foreach ($file in @('install.cmd', 'setup-database.ps1', 'install-invoice.ps1', 'backup-invoice.ps1', 'restore-invoice.ps1', 'uninstall-invoice.ps1', 'LISEZMOI.txt')) {
     Copy-Item (Join-Path $PSScriptRoot $file) $Output
 }
 Copy-Item $war.FullName $Output

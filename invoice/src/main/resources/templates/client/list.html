@@ -69,7 +69,7 @@
                     </select>
                 </div>
 
-                <!-- Net amount (debits + credits, credits negative): a client matches when one of its currencies is
+                <!-- Net amount (debits = payments, minus credits = GP invoices): a client matches when one of its currencies is
                      within the bounds; a client without payment nor GP invoice never matches -->
                 <div>
                     <label for="minNet">Net amount min</label>
@@ -115,7 +115,7 @@
                     <th>CID</th>
                     <th>Client</th>
                     <th>Country</th>
-                    <th class="num" title="Sum of the debits (GP invoices linked) and of the credits (money received, negative), per currency">Net amount</th>
+                    <th class="num" title="Debits (money received on its payments) minus credits (GP invoices linked), per currency; positive = money not allocated yet">Net amount</th>
                     <th>Actions</th>
                 </tr>
                 </thead>

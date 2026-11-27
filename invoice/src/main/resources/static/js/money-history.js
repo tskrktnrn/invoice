@@ -1,11 +1,12 @@
 /*
  * Money history of the payment view (payment/view.html, table[data-money-history]).
  *
- * Each row carries data-date (yyyy-MM-dd), data-kind (credit or debit), data-amount (plain number) and
- * data-currency. The rows are sorted by date (credits first on the same day, then the order of the page), and the
- * net after each row is written: debits minus credits so far (the Net Amount of GP), in the currency of the row. There is no exchange rate
+ * Each row carries data-date (yyyy-MM-dd), data-kind (debit = a payment, money received from the bank; credit = a
+ * GP invoice), data-amount (plain number) and data-currency. The rows are sorted by date (debits first on the same
+ * day, then the order of the page), and the net amount after each row is written: debits minus credits so far (the
+ * Net Amount of GP), in the currency of the row. There is no exchange rate
  * yet, so each currency has its own net and its own total row in the footer; amounts of two currencies never add up.
- * A negative net means money received not allocated yet; a positive one, more invoiced in GP than received.
+ * A positive net means money received not allocated yet; a negative one, more invoiced in GP than received.
  */
 (function () {
     const table = document.querySelector("table[data-money-history]");
@@ -30,8 +31,8 @@
         box.className = "money";
         const amount = document.createElement("span");
         amount.className = "amount";
-        // A positive net (more invoiced in GP than received) is the one to look at.
-        if (signed && amountInCents > 0) {
+        // A negative net (more invoiced in GP than received) is the one to look at.
+        if (signed && amountInCents < 0) {
             amount.classList.add("is-negative");
         }
         amount.textContent = format.format(amountInCents / 100);
@@ -50,7 +51,7 @@
         if (byDate !== 0) {
             return byDate;
         }
-        const byKind = (a.row.dataset.kind === "credit" ? 0 : 1) - (b.row.dataset.kind === "credit" ? 0 : 1);
+        const byKind = (a.row.dataset.kind === "debit" ? 0 : 1) - (b.row.dataset.kind === "debit" ? 0 : 1);
         return byKind !== 0 ? byKind : a.index - b.index;
     });
 

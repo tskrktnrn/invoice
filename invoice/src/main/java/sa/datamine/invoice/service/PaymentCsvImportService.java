@@ -66,16 +66,18 @@ import sa.datamine.invoice.repository.PaymentStatusRepository;
  *       without a credit amount are ignored);</li>
  *   <li>unallocated (Excel export of the unallocated transactions), two kinds recognised by the headers of a
  *       sheet (the first sheet that has them; the other sheets are not read):
- *       ZAR (FNB): TRX Date, Journal Entry, Reference, Client Name, Originating Credit Amount, Finance Comments;
- *       USD: TRX Date, Journal Entry, Reference, Originating Master Name (the client name), Originating Credit
- *       Amount, Finance comment. Headers in any order; amounts in ZAR or in USD. A credit gives a payment: the description is "Reference - Journal Entry"; the client
- *       is the one with that exact name (none when no client, or several, have it). A debit (column Originating
- *       Debit Amount, optional) gives a GP invoice VALIDATED at once: GP ID = Journal Entry, amount = the debit,
- *       date = TRX Date; a debit without journal entry, or whose GP ID already exists, is skipped. In both cases the finance comment goes into the
- *       note of the first history row. Rows without a date, or with neither credit nor debit, are ignored.
- *       At import, the debits of a client found by its name are linked to the credits of that client in the same
- *       file: its payments are linked together when there are several (PaymentLinkService), then each of its GP
- *       invoices is linked to the group (payment_details on the payment that carries the links).</li>
+ *       ZAR (FNB): TRX Date, Journal Entry, Reference, Client Name, Originating Debit Amount, Finance Comments;
+ *       USD: TRX Date, Journal Entry, Reference, Originating Master Name (the client name), Originating Debit
+ *       Amount, Finance comment. Headers in any order; amounts in ZAR or in USD. A debit is money received from the
+ *       bank and gives a payment: the description is "Reference - Journal Entry"; the client is the one with that
+ *       exact name (none when no client, or several, have it). A credit (column Originating Credit Amount, optional)
+ *       gives a GP invoice VALIDATED at once: GP ID = Journal Entry, amount = the credit, date = TRX Date; a credit
+ *       without journal entry is ignored, one whose GP ID already exists is skipped. In both cases the finance comment
+ *       goes into the note of the first history row. Rows without a date, or with neither debit nor credit, are
+ *       ignored. At import, the GP invoices (credits) of a client found by its name are linked to the payments
+ *       (debits) of that client in the same file: its payments are linked together when there are several
+ *       (PaymentLinkService), then each of its GP invoices is linked to the group (payment_details on the payment
+ *       that carries the links).</li>
  * </ul>
  * A payment gets its date, its amount received with its currency, its description, and an invoice amount equal to
  * the amount received, in the same currency. The client (except in an unallocated file) and the WHT stay null until
@@ -96,19 +98,19 @@ public class PaymentCsvImportService {
     private static final List<String> HSBC_HEADERS = List.of("Credit Amount", "Debit Amount", "Post Date", "Narrative");
     /**
      * The two unallocated layouts: their headers, always in this order (date, journal entry, reference, client name,
-     * credit, finance comment), and the currency of their amounts. The ZAR one (FNB) is tried first.
+     * debit = the payment, finance comment), and the currency of their amounts. The ZAR one (FNB) is tried first.
      */
     private record UnallocatedLayout(String format, String currencyCode, List<String> headers) {
     }
 
     private static final List<UnallocatedLayout> UNALLOCATED_LAYOUTS = List.of(
             new UnallocatedLayout("Unallocated ZAR Excel", "ZAR", List.of("TRX Date", "Journal Entry", "Reference",
-                    "Client Name", "Originating Credit Amount", "Finance Comments")),
+                    "Client Name", "Originating Debit Amount", "Finance Comments")),
             // "Finance comment" is required: it tells the Data sheet from its copies (Data (2), Detail1) that lack it.
             new UnallocatedLayout("Unallocated USD Excel", "USD", List.of("TRX Date", "Journal Entry", "Reference",
-                    "Originating Master Name", "Originating Credit Amount", "Finance comment")));
-    /** Optional column of an unallocated sheet: a row with a debit gives a GP invoice. */
-    private static final String UNALLOCATED_DEBIT_HEADER = "Originating Debit Amount";
+                    "Originating Master Name", "Originating Debit Amount", "Finance comment")));
+    /** Optional column of an unallocated sheet: a row with a credit (and no debit) gives a GP invoice. */
+    private static final String UNALLOCATED_GP_HEADER = "Originating Credit Amount";
 
     /** Length of the reference (GP ID) column of a GP invoice. */
     private static final int GP_REFERENCE_MAX = 50;
@@ -147,7 +149,7 @@ public class PaymentCsvImportService {
 
     /**
      * Reads the file exactly like the preview, then saves every payment it gives with its first history row,
-     * NOT MATCHED, and every GP invoice it gives (debits of an unallocated file) with its first history row,
+     * NOT MATCHED, and every GP invoice it gives (credits of an unallocated file) with its first history row,
      * VALIDATED (the import validates it at once); both written by the given user, with the finance comment of the row if any (all or nothing).
      */
     @Transactional
@@ -189,33 +191,33 @@ public class PaymentCsvImportService {
                 gpHistories.add(history);
             }
             gpInvoiceHistoryRepository.saveAll(gpHistories);
-            linkDebits(result, note, userId);
+            linkGpInvoices(result, note, userId);
         }
         return result;
     }
 
     /**
-     * Links the debits of each client to its credits of the file: its payments are linked together when there are
-     * several (the payment link rules), then each of its GP invoices is linked to the group, on the payment that
-     * carries the links, with a history entry like a GP invoice added in the payment view. A debit whose client is
-     * not found, or has no credit in the file, stays a GP invoice not linked.
+     * Links the GP invoices (credits) of each client to its payments (debits) of the file: its payments are linked
+     * together when there are several (the payment link rules), then each of its GP invoices is linked to the group,
+     * on the payment that carries the links, with a history entry like a GP invoice added in the payment view. A GP
+     * invoice whose client is not found, or has no payment in the file, stays not linked.
      */
-    private void linkDebits(PaymentImportDto result, String note, Integer userId) {
+    private void linkGpInvoices(PaymentImportDto result, String note, Integer userId) {
         Map<Integer, List<Payment>> paymentsByClient = new LinkedHashMap<>();
         for (Payment payment : result.getPayments()) {
             if (payment.getClient() != null) {
                 paymentsByClient.computeIfAbsent(payment.getClient().getIdClient(), key -> new ArrayList<>()).add(payment);
             }
         }
-        Map<Integer, List<GpInvoice>> debitsByClient = new LinkedHashMap<>();
+        Map<Integer, List<GpInvoice>> gpInvoicesByClient = new LinkedHashMap<>();
         for (int index = 0; index < result.getGpInvoices().size(); index++) {
             Client client = result.getGpClients().get(index);
             if (client != null && paymentsByClient.containsKey(client.getIdClient())) {
-                debitsByClient.computeIfAbsent(client.getIdClient(), key -> new ArrayList<>())
+                gpInvoicesByClient.computeIfAbsent(client.getIdClient(), key -> new ArrayList<>())
                         .add(result.getGpInvoices().get(index));
             }
         }
-        debitsByClient.forEach((clientId, gpInvoices) -> {
+        gpInvoicesByClient.forEach((clientId, gpInvoices) -> {
             List<Integer> paymentIds = paymentsByClient.get(clientId).stream().map(Payment::getIdPayment).toList();
             Payment carrier = paymentIds.size() > 1
                     ? linkService.link(paymentIds, userId).getCarrier()
@@ -305,21 +307,21 @@ public class PaymentCsvImportService {
     /** The rows of an unallocated sheet, its columns in the order of the headers of its layout. */
     private PaymentImportDto parseUnallocated(String fileName, Sheet sheet, UnallocatedLayout layout, int[] columns,
             DataFormatter formatter) {
-        // The debit column is optional: without it the debits are ignored, like before.
-        int[] debit = columns(firstRow(sheet), formatter, List.of(UNALLOCATED_DEBIT_HEADER));
-        if (debit != null) {
+        // The credit column (GP invoices) is optional: without it the credits are ignored.
+        int[] gpColumn = columns(firstRow(sheet), formatter, List.of(UNALLOCATED_GP_HEADER));
+        if (gpColumn != null) {
             columns = Arrays.copyOf(columns, columns.length + 1);
-            columns[columns.length - 1] = debit[0];
+            columns[columns.length - 1] = gpColumn[0];
         }
         List<String> headers = new ArrayList<>(layout.headers());
-        if (debit != null) {
-            headers.add(UNALLOCATED_DEBIT_HEADER);
+        if (gpColumn != null) {
+            headers.add(UNALLOCATED_GP_HEADER);
         }
         PaymentImportDto result = emptyResult(fileName, layout.format(), headers);
         Currency currency = currency(layout.currencyCode());
         Map<String, Client> clients = clientsByName();
         // GP IDs already used, whatever their case: those in the database, then those given earlier in the file.
-        Set<String> references = debit == null ? Set.of() : new HashSet<>(gpInvoiceRepository.findAllReferencesLowerCase());
+        Set<String> references = gpColumn == null ? Set.of() : new HashSet<>(gpInvoiceRepository.findAllReferencesLowerCase());
         for (Row row : sheet) {
             if (row.getRowNum() == sheet.getFirstRowNum()) {
                 continue;
@@ -336,18 +338,19 @@ public class PaymentCsvImportService {
             result.getRows().add(values);
             int index = result.getRows().size() - 1;
             String date = values.get(0);
+            // Debit: money received from the bank (a payment). Credit: a GP invoice.
             String amount = values.get(4);
-            String debitAmount = debit == null ? "" : values.get(6);
+            String creditAmount = gpColumn == null ? "" : values.get(6);
             String comment = values.get(5).isEmpty() ? null : values.get(5);
-            boolean credit = hasAmount(amount);
-            // A debit without journal entry has no GP ID: skipped like a row without amount.
-            if (date.isEmpty() || (!credit && (!hasAmount(debitAmount) || values.get(1).isEmpty()))) {
+            boolean debit = hasAmount(amount);
+            // A credit without journal entry has no GP ID: ignored like a row without amount.
+            if (date.isEmpty() || (!debit && (!hasAmount(creditAmount) || values.get(1).isEmpty()))) {
                 result.getIgnoredRows().add(index);
                 continue;
             }
             String position = "Excel row " + (row.getRowNum() + 1) + " in sheet " + sheet.getSheetName();
-            if (!credit) {
-                addGpInvoice(result, values, debitAmount, comment, currency, references, index, position,
+            if (!debit) {
+                addGpInvoice(result, values, creditAmount, comment, currency, references, index, position,
                         clients.get(normalize(values.get(3))));
                 continue;
             }
@@ -373,29 +376,30 @@ public class PaymentCsvImportService {
                 throw rowError(position, exception);
             }
         }
-        markLinkedDebits(result);
+        markLinkedGpInvoices(result);
         return result;
     }
 
-    /** The debits that the import will link: their client is found and has a credit in the file. */
-    private static void markLinkedDebits(PaymentImportDto result) {
-        Set<Integer> clientsWithCredit = new HashSet<>();
+    /** The GP invoices (credits) that the import will link: their client is found and has a payment in the file. */
+    private static void markLinkedGpInvoices(PaymentImportDto result) {
+        Set<Integer> clientsWithPayment = new HashSet<>();
         result.getPayments().stream().filter(payment -> payment.getClient() != null)
-                .forEach(payment -> clientsWithCredit.add(payment.getClient().getIdClient()));
+                .forEach(payment -> clientsWithPayment.add(payment.getClient().getIdClient()));
         List<Integer> rows = new ArrayList<>(result.getGpInvoiceRows());
         for (int index = 0; index < rows.size(); index++) {
             Client client = result.getGpClients().get(index);
-            if (client != null && clientsWithCredit.contains(client.getIdClient())) {
+            if (client != null && clientsWithPayment.contains(client.getIdClient())) {
                 result.getGpLinkedRows().add(rows.get(index));
             }
         }
     }
 
     /**
-     * A debit of an unallocated sheet: a GP invoice whose GP ID is the journal entry, its amount the debit and its
-     * date the TRX date (a debit without journal entry never comes here: it is ignored). A GP ID already used (in the database or earlier in the file) is skipped, not imported.
+     * A credit of an unallocated sheet: a GP invoice whose GP ID is the journal entry, its amount the credit and its
+     * date the TRX date (a credit without journal entry never comes here: it is ignored). A GP ID already used (in
+     * the database or earlier in the file) is skipped, not imported.
      */
-    private static void addGpInvoice(PaymentImportDto result, List<String> values, String debitAmount, String comment,
+    private static void addGpInvoice(PaymentImportDto result, List<String> values, String creditAmount, String comment,
             Currency currency, Set<String> references, int index, String position, Client client) {
         try {
             String reference = values.get(1);
@@ -405,7 +409,7 @@ public class PaymentCsvImportService {
             }
             GpInvoice gpInvoice = new GpInvoice();
             gpInvoice.setReference(reference);
-            gpInvoice.setAmount(parseAmount(debitAmount));
+            gpInvoice.setAmount(parseAmount(creditAmount));
             gpInvoice.setCurrency(currency);
             gpInvoice.setDateInvoice(parseStandardDate(values.get(0)).toLocalDate());
             if (!references.add(reference.toLowerCase(Locale.ROOT))) {

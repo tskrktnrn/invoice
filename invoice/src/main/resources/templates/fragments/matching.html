@@ -72,7 +72,7 @@
 </div>
 
 
-<!-- Net amount of a client: the sum of its debits and credits (credits negative, as in GP), one per currency; "None" when 0 -->
+<!-- Net amount of a client: debits (payments) minus credits (GP invoices), one per currency; "None" without any -->
 <div th:fragment="netAmounts(amounts)" class="net-amounts">
     <div class="money" th:each="net : ${amounts}">
         <span class="amount" th:text="${#numbers.formatDecimal(net.amount, 1, 'COMMA', 2, 'POINT')}">1,000.00</span>

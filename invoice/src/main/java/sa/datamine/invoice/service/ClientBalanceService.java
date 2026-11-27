@@ -17,11 +17,11 @@ import sa.datamine.invoice.repository.PaymentDetailsRepository;
 import sa.datamine.invoice.repository.PaymentRepository;
 
 /**
- * The net amount of a client, as the Net Amount of the unallocated files (GP): the sum of its debits (the GP
- * invoices linked to its payments, positive) and of its credits (the amounts received on its payments, negative),
- * whatever their date. One amount per currency used by its payments or GP invoices (no exchange rate yet: two
- * currencies never add up), 0.00 included; a client with no payment and no GP invoice has none. Negative: money received not yet allocated to a GP invoice; positive: more GP invoices than
- * money received.
+ * The net amount of a client, as the Net Amount of the unallocated files (GP): its debits minus its credits, that is
+ * the amounts received on its payments (debits, money from the bank, positive) minus the GP invoices linked to them
+ * (credits, negative), whatever their date. One amount per currency used by its payments or GP invoices (no exchange
+ * rate yet: two currencies never add up), 0.00 included; a client with no payment and no GP invoice has none.
+ * Positive: money received not yet allocated to a GP invoice; negative: more GP invoices than money received.
  */
 @Service
 @RequiredArgsConstructor
@@ -37,11 +37,11 @@ public class ClientBalanceService {
             return Map.of();
         }
         Map<Integer, Map<String, BigDecimal>> nets = new HashMap<>();
-        for (PaymentRepository.ClientCurrencyTotal credit : paymentRepository.sumReceivedByClient(clientIds)) {
-            add(nets, credit.getIdClient(), credit.getCode(), credit.getAmount().negate());
-        }
-        for (PaymentRepository.ClientCurrencyTotal debit : detailsRepository.sumGpByClient(clientIds)) {
+        for (PaymentRepository.ClientCurrencyTotal debit : paymentRepository.sumReceivedByClient(clientIds)) {
             add(nets, debit.getIdClient(), debit.getCode(), debit.getAmount());
+        }
+        for (PaymentRepository.ClientCurrencyTotal credit : detailsRepository.sumGpByClient(clientIds)) {
+            add(nets, credit.getIdClient(), credit.getCode(), credit.getAmount().negate());
         }
         Map<Integer, List<AmountDto>> result = new HashMap<>();
         nets.forEach((clientId, byCurrency) -> {

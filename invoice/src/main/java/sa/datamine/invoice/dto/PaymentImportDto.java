@@ -9,7 +9,7 @@ import sa.datamine.invoice.entity.GpInvoice;
 import sa.datamine.invoice.entity.Payment;
 
 /**
- * What an imported file contains (shown as it is in the preview), and the payments and GP invoices (debits of an
+ * What an imported file contains (shown as it is in the preview), and the payments (debits of an unallocated file, or bank rows) and GP invoices (credits of an
  * unallocated file) it gives, saved at import.
  */
 @Getter
@@ -39,13 +39,13 @@ public class PaymentImportDto {
     /** The finance comment of each payment (same order), null when none: written in its first history row. */
     private final List<String> comments;
 
-    /** Positions (in rows) of the debits that give a GP invoice (unallocated file). */
+    /** Positions (in rows) of the credits that give a GP invoice (unallocated file). */
     private final Set<Integer> gpInvoiceRows;
 
-    /** Positions (in rows) of the debits skipped: their GP ID (journal entry) already exists. */
+    /** Positions (in rows) of the credits skipped: their GP ID (journal entry) already exists. */
     private final Set<Integer> gpExistingRows;
 
-    /** One GP invoice per debit taken, not saved during the preview (its status is given at import). */
+    /** One GP invoice per credit taken, not saved during the preview (its status is given at import). */
     private final List<GpInvoice> gpInvoices;
 
     /** The finance comment of each GP invoice (same order), null when none: written in its first history row. */
@@ -54,7 +54,7 @@ public class PaymentImportDto {
     /** The client of each GP invoice (same order), found by the client name of its row; null when not found. */
     private final List<Client> gpClients;
 
-    /** Positions (in rows) of the debits linked at import to the payments of their client in the file. */
+    /** Positions (in rows) of the credits (GP invoices) linked at import to the payments of their client in the file. */
     private final Set<Integer> gpLinkedRows;
 
     public int getRowsRead() {

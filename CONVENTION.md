@@ -547,18 +547,20 @@ sont stockées en **UTC** et affichées en heure locale. Toute action qui modifi
 - Troisième format **unallocated** (Excel, reconnu par ses six en-têtes sur n'importe quelle feuille, testé avant
   HSBC / standard) : ZAR, description « Reference - Journal Entry », client trouvé par son **nom exact** (sinon vide),
   Finance Comments dans la note d'historique « Imported from <fichier>. Finance comments: … » (décision du 18/11).
-  Les **débits** (colonne facultative Originating Debit Amount, ligne sans crédit) deviennent des **factures GP**
-  (`gp_invoice`) **VALIDATED** dès l'import (une seule ligne d'historique, décision du 19/11) : GP ID = Journal Entry (50 caractères max ; débit sans Journal Entry → ligne ignorée), montant = débit, date =
+  **Débit = argent reçu de la banque = paiement** (Originating Debit Amount, obligatoire) ; **crédit = facture GP**
+  (décision du 26/11, qui inverse celle du 19/11). Les **crédits** (colonne facultative Originating Credit Amount,
+  ligne sans débit) deviennent des **factures GP** (`gp_invoice`) **VALIDATED** dès l'import (une seule ligne
+  d'historique) : GP ID = Journal Entry (50 caractères max ; crédit sans Journal Entry → ligne ignorée), montant = crédit, date =
   TRX Date, Finance Comments dans la note de leur 1re ligne d'historique ; un GP ID déjà existant (base ou plus haut
   dans le fichier) est sauté et signalé à l'aperçu (décision du 19/11).
   Deux fichiers unallocated, reconnus par leurs en-têtes : **ZAR** (feuille FNB : Client Name, Finance Comments) et
   **USD** (feuille Data : Originating Master Name comme nom client, Finance comment) ; montants Originating en ZAR
   ou en USD. `Finance comment` est exigé côté USD : il distingue la feuille Data de ses copies (Data (2), Detail1)
   (décision du 19/11).
-  **Liaison des débits** : à l'import, les débits d'un client trouvé par son nom sont liés à ses crédits du même
+  **Liaison des factures GP** : à l'import, les crédits (GP) d'un client trouvé par son nom sont liés à ses débits (paiements) du même
   fichier : ses paiements sont liés ensemble s'il y en a plusieurs (`PaymentLinkService`), puis chaque GP est liée
   au groupe (`payment_details` sur le paiement porteur), avec une ligne d'historique. Client non trouvé ou sans
-  crédit dans le fichier → GP non liée (décision du 23/11).
+  paiement dans le fichier → GP non liée (décision du 23/11).
 - **Import des clients** (`/clients/import`, `ClientImportService`) : même page et même déroulé ; feuille reconnue par
   ses huit en-têtes ; CID existant → mise à jour, sinon création ; ligne sans nom ignorée ; pays inconnu → `NULL`
   (décision du 18/11).

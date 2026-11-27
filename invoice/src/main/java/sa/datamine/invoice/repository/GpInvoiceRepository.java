@@ -48,7 +48,7 @@ public interface GpInvoiceRepository extends JpaRepository<GpInvoice, Integer> {
     /** The GP invoice with this reference, whatever its case. */
     Optional<GpInvoice> findFirstByReferenceIgnoreCase(String reference);
 
-    /** Every GP ID in lower case: the import skips a debit whose GP ID already exists. */
+    /** Every GP ID in lower case: the import skips a credit whose GP ID already exists. */
     @Query("select lower(g.reference) from GpInvoice g")
     List<String> findAllReferencesLowerCase();
 

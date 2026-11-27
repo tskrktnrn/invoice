@@ -518,9 +518,10 @@
         </div>
     </details>
 
-    <!-- Money history: every credit (a payment of the group, its amount received) and every debit (a GP invoice
-         linked, its amount), by date, with the net after each line. js/money-history.js sorts the rows and computes
-         the net and the totals, per currency (no exchange rate yet: amounts of different currencies never add up). -->
+    <!-- Money history: every debit (a payment of the group: money received from the bank) and every credit (a GP
+         invoice linked, its amount), by date, with the net amount after each line (debits minus credits).
+         js/money-history.js sorts the rows and computes the net and the totals, per currency (no exchange rate yet:
+         amounts of different currencies never add up). -->
     <section class="content-card mt-3" id="money-history">
         <div class="card-toolbar">
             <h2>
@@ -542,46 +543,46 @@
                 </tr>
                 </thead>
                 <tbody>
-                <tr th:each="credit : ${matching.payments}"
-                    th:with="day=${#temporals.format(credit.datePayment, 'yyyy-MM-dd')}"
-                    th:data-date="${day}" data-kind="credit"
-                    th:data-amount="${credit.receivedAmount.toPlainString()}"
-                    th:data-currency="${credit.receivedCurrency.code}">
+                <tr th:each="debit : ${matching.payments}"
+                    th:with="day=${#temporals.format(debit.datePayment, 'yyyy-MM-dd')}"
+                    th:data-date="${day}" data-kind="debit"
+                    th:data-amount="${debit.receivedAmount.toPlainString()}"
+                    th:data-currency="${debit.receivedCurrency.code}">
                     <td th:text="${day}">2026-11-03</td>
-                    <td><span class="money-kind" data-kind="credit"><i class="bi bi-arrow-down-left"></i>Credit</span></td>
+                    <td><span class="money-kind" data-kind="debit"><i class="bi bi-arrow-down-left"></i>Debit</span></td>
                     <td>
-                        <a th:if="${credit.journalEntry != null}" th:href="@{/payments/view/{id}(id=${credit.idPayment})}"
-                           th:title="${credit.description}" th:text="${credit.journalEntry}">39310</a>
-                        <span th:if="${credit.journalEntry == null}" class="no-description" th:title="${credit.description}">None</span>
+                        <a th:if="${debit.journalEntry != null}" th:href="@{/payments/view/{id}(id=${debit.idPayment})}"
+                           th:title="${debit.description}" th:text="${debit.journalEntry}">39310</a>
+                        <span th:if="${debit.journalEntry == null}" class="no-description" th:title="${debit.description}">None</span>
                     </td>
-                    <td class="num"></td>
                     <td class="num">
                         <div class="money">
-                            <span class="amount" th:text="${#numbers.formatDecimal(credit.receivedAmount, 1, 'COMMA', 2, 'POINT')}">1,000.00</span>
-                            <span class="currency-badge" th:text="${credit.receivedCurrency.code}">ZAR</span>
+                            <span class="amount" th:text="${#numbers.formatDecimal(debit.receivedAmount, 1, 'COMMA', 2, 'POINT')}">1,000.00</span>
+                            <span class="currency-badge" th:text="${debit.receivedCurrency.code}">ZAR</span>
                         </div>
                     </td>
+                    <td class="num"></td>
                     <td class="num" data-net></td>
                 </tr>
-                <tr th:each="debit : ${matching.details}"
-                    th:with="day=${debit.gpInvoice.dateInvoice != null
-                                   ? #temporals.format(debit.gpInvoice.dateInvoice, 'yyyy-MM-dd')
-                                   : #temporals.format(debit.dateAdd, 'yyyy-MM-dd')}"
-                    th:data-date="${day}" data-kind="debit"
-                    th:data-amount="${debit.amount.toPlainString()}"
-                    th:data-currency="${debit.currency.code}">
+                <tr th:each="credit : ${matching.details}"
+                    th:with="day=${credit.gpInvoice.dateInvoice != null
+                                   ? #temporals.format(credit.gpInvoice.dateInvoice, 'yyyy-MM-dd')
+                                   : #temporals.format(credit.dateAdd, 'yyyy-MM-dd')}"
+                    th:data-date="${day}" data-kind="credit"
+                    th:data-amount="${credit.amount.toPlainString()}"
+                    th:data-currency="${credit.currency.code}">
                     <td th:text="${day}">2026-11-03</td>
-                    <td><span class="money-kind" data-kind="debit"><i class="bi bi-arrow-up-right"></i>Debit</span></td>
+                    <td><span class="money-kind" data-kind="credit"><i class="bi bi-arrow-up-right"></i>Credit</span></td>
                     <td>
-                        <span th:text="${debit.gpId}" th:title="|GP invoice ${debit.gpId}|">40133</span>
-                    </td>
-                    <td class="num">
-                        <div class="money">
-                            <span class="amount" th:text="${#numbers.formatDecimal(debit.amount, 1, 'COMMA', 2, 'POINT')}">1,000.00</span>
-                            <span class="currency-badge" th:text="${debit.currency.code}">ZAR</span>
-                        </div>
+                        <span th:text="${credit.gpId}" th:title="|GP invoice ${credit.gpId}|">40133</span>
                     </td>
                     <td class="num"></td>
+                    <td class="num">
+                        <div class="money">
+                            <span class="amount" th:text="${#numbers.formatDecimal(credit.amount, 1, 'COMMA', 2, 'POINT')}">1,000.00</span>
+                            <span class="currency-badge" th:text="${credit.currency.code}">ZAR</span>
+                        </div>
+                    </td>
                     <td class="num" data-net></td>
                 </tr>
                 </tbody>

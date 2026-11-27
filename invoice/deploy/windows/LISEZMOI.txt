@@ -8,6 +8,7 @@ Contenu du dossier
   install-invoice.ps1    2. Java + Tomcat (service Windows qui demarre avec le PC) + application
   backup-invoice.ps1     3. sauvegarde quotidienne (tache planifiee)
   restore-invoice.ps1    restauration d'une sauvegarde (base + pieces jointes)
+  uninstall-invoice.ps1  desinstallation
   migrations\            changements de schema appliques lors d'une mise a jour
   *.war                  l'application
   init.sql, table.sql, data.sql   creation de la base (utilises par setup-database.ps1)
@@ -46,8 +47,18 @@ Mise a jour de l'application
 
 Restauration
 ------------
-  powershell -ExecutionPolicy Bypass -File .estore-invoice.ps1 -BackupFile <fichier .bak>
+  powershell -ExecutionPolicy Bypass -File .\restore-invoice.ps1 -BackupFile <fichier .bak>
   (sur un nouveau PC : install.cmd d'abord, puis restore-invoice.ps1 avec -UploadsFrom).
+
+Desinstallation
+---------------
+  powershell -ExecutionPolicy Bypass -File .\uninstall-invoice.ps1
+      retire l'application ; la base, les pieces jointes et les sauvegardes sont CONSERVEES
+      (install.cmd remet l'application avec ses donnees).
+  powershell -ExecutionPolicy Bypass -File .\uninstall-invoice.ps1 -RemoveData
+      efface AUSSI les donnees, apres une derniere sauvegarde dans
+      C:\InvoiceManager-final-backup_<date> (autre dossier : -FinalBackupDir).
+  SQL Server reste installe (a retirer dans Parametres > Applications si inutile).
 
 Ou sont les choses
 ------------------

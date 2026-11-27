@@ -23,13 +23,13 @@ public interface ClientRepository extends JpaRepository<Client, Integer> {
     String ROW_KEY = "coalesce(-c.idLink, c.idClient)";
 
     /**
-     * Net amount of the client c in the currency cur, as the Net Amount of GP: the GP invoices linked to its payments
-     * (debits) minus the amounts received on its payments (credits). Same rule as ClientBalanceService.
+     * Net amount of the client c in the currency cur, as the Net Amount of GP: the amounts received on its payments
+     * (debits) minus the GP invoices linked to them (credits). Same rule as ClientBalanceService.
      */
-    String NET = "(coalesce((select sum(d2.gpInvoice.amount) from PaymentDetails d2"
-            + " where d2.payment.client = c and d2.gpInvoice.currency = cur), 0)"
-            + " - coalesce((select sum(p2.receivedAmount) from Payment p2"
-            + " where p2.client = c and p2.receivedCurrency = cur), 0))";
+    String NET = "(coalesce((select sum(p2.receivedAmount) from Payment p2"
+            + " where p2.client = c and p2.receivedCurrency = cur), 0)"
+            + " - coalesce((select sum(d2.gpInvoice.amount) from PaymentDetails d2"
+            + " where d2.payment.client = c and d2.gpInvoice.currency = cur), 0))";
 
     /**
      * Filter of the client list: no pattern = every client; otherwise a client matches when its name

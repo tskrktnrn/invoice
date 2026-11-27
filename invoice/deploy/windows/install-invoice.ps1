@@ -50,11 +50,7 @@
         -TomcatArchive .\apache-tomcat-11.0.29-windows-x64.zip
 
 .NOTES
-    Uninstall:
-        Stop-Service InvoiceTomcat
-        & "C:\Program Files\InvoiceManager\tomcat\bin\tomcat11.exe" //DS//InvoiceTomcat
-        Remove-Item "C:\Program Files\InvoiceManager" -Recurse -Force     # Tomcat and the embedded Java
-        # C:\ProgramData\InvoiceManager holds the attachments and the configuration: delete it only on purpose.
+    Uninstall: uninstall-invoice.ps1 (keeps the data unless -RemoveData is given).
     Logs: <Tomcat folder>\logs. The application (Spring) writes to <service name>-stdout.<date>.log.
 #>
 #Requires -RunAsAdministrator

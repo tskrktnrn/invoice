@@ -53,7 +53,7 @@ public class DashboardDto {
     /** The clients with the most payments. */
     private final List<Part> topClients;
 
-    /** Net amount (sum of the debits and credits, whatever the period) of each top client, by its key (client id as text). */
+    /** Net amount (payments minus GP invoices linked, whatever the period) of each top client, by its key (client id as text). */
     private final Map<String, List<AmountDto>> topClientsNetAmount;
 
     @Getter
