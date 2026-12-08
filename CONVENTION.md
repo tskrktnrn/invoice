@@ -101,8 +101,8 @@ le système interne.
 Spring Boot **4.1.2**, Java **21**, Spring MVC + **Thymeleaf 3.1** (+ `thymeleaf-extras-springsecurity6`),
 **Spring Security 7**, Spring Data JPA / **Hibernate 7** (`ddl-auto=validate` : l'entité doit coller à la base),
 **SQL Server** (`mssql-jdbc`, port **1433**, base `db_invoice`, compte applicatif `invoice_app`), Lombok, Spring
-Validation (utilisée seulement par `UserFormDto`), Apache POI **5.4.1** (import Excel), devtools, packaging WAR possible
-(`ServletInitializer`). Front : Bootstrap **5.3.3 CSS seulement** (son JS n'est **pas** chargé) + Bootstrap Icons 1.11.3
+Validation (utilisée seulement par `UserFormDto`), Apache POI **5.4.1** (import Excel), devtools, packaging **JAR**
+(Tomcat embarqué, image Docker sur Azure App Service : `DEPLOYMENT_GUIDE.md`). Front : Bootstrap **5.3.3 CSS seulement** (son JS n'est **pas** chargé) + Bootstrap Icons 1.11.3
 + police Inter + Chart.js **4.4.7** (dashboard) par CDN, **app.css** et **app.js** maison.
 
 ### 1.3 Dossiers
@@ -528,8 +528,9 @@ sont stockées en **UTC** et affichées en heure locale. Toute action qui modifi
   **contenu** (signature des premiers octets). Nom de stockage en UUID, chemin vérifié dans le dossier d'envoi, limite
   20 MB (page 413 dédiée). Servis avec le type de leur extension (jamais deviné), `inline` pour PDF et images,
   téléchargés sinon, avec `Content-Security-Policy: sandbox`.
-- Audit : l'IP est `getRemoteAddr()` ; `X-Forwarded-For` n'est **jamais** lu (falsifiable). Derrière un reverse proxy,
-  configurer le `RemoteIpValve` de Tomcat avec ce proxy seul comme `internalProxies`.
+- Audit : l'IP est `getRemoteAddr()` ; `X-Forwarded-For` n'est **jamais** lu par le code (falsifiable). Sur Azure, le
+  profil `prod` (`server.forward-headers-strategy=native`) fait remplacer par Tomcat l'adresse du frontal App Service,
+  seul accès au conteneur, par celle du client.
 
 ### 6.8 Import des relevés **[Pratique]**
 - Deux formats, reconnus par l'**en-tête** : **HSBC** (Credit Amount, Debit Amount, Post Date, Narrative ; CSV ou Excel

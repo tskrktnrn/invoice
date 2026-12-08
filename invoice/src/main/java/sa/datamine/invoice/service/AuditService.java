@@ -102,8 +102,8 @@ public class AuditService {
     }
 
     /**
-     * The address that reached the server. X-Forwarded-For is never read here: any browser can send it. Behind a
-     * reverse proxy, the RemoteIpValve of Tomcat (trusting that proxy only) puts the real address in getRemoteAddr.
+     * The address that reached the server. X-Forwarded-For is never read here: any browser can send it. Behind the
+     * Azure App Service front end, the RemoteIpValve of Tomcat (profile prod) puts the real address in getRemoteAddr.
      */
     private String clientIp(HttpServletRequest request) {
         return truncate(request.getRemoteAddr(), 100);

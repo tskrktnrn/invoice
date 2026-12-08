@@ -6,4 +6,3 @@ uploads/
 application-local.properties
 *.iml
 database/
-deploy/

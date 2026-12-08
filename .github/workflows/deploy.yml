@@ -1,0 +1,85 @@
+name: deploy
+
+# Deploys one image to one environment (called by ci-cd.yml for test, production and rollback):
+#   1. migrate (releases only): database/migrate.sh on the environment's database, as the Entra ID SQL admin group,
+#      through a firewall rule opened for this runner only and removed afterwards;
+#   2. the App Service runs the image (pulled from the registry with its managed identity);
+#   3. smoke test: the login page answers.
+# The environment "production" has required reviewers: nothing reaches production without an approval.
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      image_tag:
+        type: string
+        required: true
+      migrate:
+        type: boolean
+        required: true
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ vars.APP_URL }}
+    env:
+      IMAGE: ${{ vars.ACR_NAME }}.azurecr.io/invoice:${{ inputs.image_tag }}
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      SQL_SERVER: ${{ vars.SQL_SERVER_NAME }}
+      FIREWALL_RULE: github-runner-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4      # the migrations of the version deployed
+        if: inputs.migrate
+        with:
+          ref: ${{ inputs.image_tag }}
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Check that the image exists
+        run: |
+          az acr login --name "${{ vars.ACR_NAME }}"
+          docker manifest inspect "$IMAGE" > /dev/null \
+            || { echo "::error::No image $IMAGE in the registry"; exit 1; }
+
+      - name: Install sqlcmd (signed Microsoft package)
+        if: inputs.migrate
+        run: |
+          curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | sudo tee /etc/apt/trusted.gpg.d/microsoft.asc > /dev/null
+          sudo add-apt-repository -y "$(curl -fsSL https://packages.microsoft.com/config/ubuntu/$(lsb_release -rs)/prod.list)"
+          sudo apt-get update -q && sudo apt-get install -y -q sqlcmd
+      - name: Open the SQL firewall to this runner
+        if: inputs.migrate
+        run: |
+          ip=$(curl -fsS https://api.ipify.org)
+          az sql server firewall-rule create -g "$RESOURCE_GROUP" -s "$SQL_SERVER" -n "$FIREWALL_RULE" \
+            --start-ip-address "$ip" --end-ip-address "$ip" --output none
+      - name: Migrate the database
+        if: inputs.migrate
+        run: bash invoice/database/migrate.sh -S "$SQL_SERVER.database.windows.net" --authentication-method ActiveDirectoryDefault
+      - name: Close the SQL firewall
+        if: always() && inputs.migrate
+        run: az sql server firewall-rule delete -g "$RESOURCE_GROUP" -s "$SQL_SERVER" -n "$FIREWALL_RULE" --output none || true
+
+      - name: Run the image
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          images: ${{ env.IMAGE }}
+      - name: Smoke test
+        run: |
+          sleep 30
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "${{ vars.APP_URL }}/login") && [ "$code" = 200 ] && exit 0
+            sleep 10
+          done
+          echo "::error::The login page does not answer: roll back (Run workflow, previous commit)"; exit 1
