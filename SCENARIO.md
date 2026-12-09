@@ -16,14 +16,14 @@ L'application suit ce rapprochement, paiement par paiement, jusqu'à ce que le t
 | **MEMBER**        | Tout le travail courant : paiements (création, import, édition, suppression), clients, devises, GP invoices (création, modification, suppression des GP non validées), liens GP, notes, liaison de paiements, dashboard |
 | **ADMINISTRATOR** | Tout ce que fait un member, plus :**valider** une GP invoice, supprimer une GP validée, gérer les **utilisateurs**, consulter l'**audit**                                                                                 |
 
-- Un utilisateur **INACTIVE** ne peut plus se connecter (« this account is inactive », montré seulement si le mot de
-  passe est juste). Le désactiver, changer son rôle ou son mot de passe ferme ses autres sessions ouvertes.
-- 5 échecs de connexion pour un email (ou 20 depuis une même adresse IP) en 15 minutes bloquent la connexion
-  jusqu'à la fin des 15 minutes.
-- Un administrateur ne peut changer ni son propre rôle ni son propre statut : il reste donc toujours un admin actif.
-- Le mot de passe est choisi à la création (12 à 72 caractères ; **Generate** en propose un, **Copy** le copie pour
-  le transmettre). Ensuite, chacun le change lui-même via
-  « Change my password » (le mot de passe actuel est demandé).
+- Connexion avec le **compte Microsoft de l'entreprise** (Entra ID, avec la MFA de l'entreprise) : l'application ne
+  gère aucun mot de passe. L'accès et le rôle se donnent dans **Entra ID** (app roles Administrator / Member,
+  par des groupes) ; sans rôle, la connexion est refusée (« has no access to Invoice Manager »).
+- Le compte est **créé à la première connexion** ; nom, email et rôle sont repris d'Entra ID à chaque connexion
+  (en lecture seule dans l'écran Users). Un nouveau rôle ferme les autres sessions ouvertes de l'utilisateur.
+- Un utilisateur **INACTIVE** ne peut plus se connecter (« this account is inactive »), même avec un rôle dans
+  Entra ID. Le désactiver ferme ses autres sessions ouvertes.
+- Un administrateur ne peut pas changer son propre statut.
 
 ## 3. Les objets
 

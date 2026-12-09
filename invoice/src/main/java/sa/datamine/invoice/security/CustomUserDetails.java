@@ -1,49 +1,72 @@
 package sa.datamine.invoice.security;
 
-import sa.datamine.invoice.entity.AppUser;
-import sa.datamine.invoice.entity.UserStatus;
+import java.io.Serial;
+import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.OidcUserInfo;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
-public class CustomUserDetails implements UserDetails{
+import sa.datamine.invoice.entity.AppUser;
+
+/**
+ * The signed-in user: the identity given by Microsoft Entra ID (ID token) together with the application account
+ * (app_user) it is linked to. Built by EntraUserService at each sign-in. The role is the one of the token, already
+ * saved on the account; it stays the same until the next sign-in.
+ */
+public class CustomUserDetails implements OidcUser, Serializable {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    private final OidcUser identity;
     private final Integer id;
     private final String email;
     private final String displayName;
-    private final String passwordHash;
     private final String roleCode;
-    private final String statusCode;
 
-    public CustomUserDetails(AppUser user) {
+    public CustomUserDetails(AppUser user, OidcUser identity) {
+        this.identity = identity;
         this.id = user.getIdUser();
         this.email = user.getEmail();
         this.displayName = user.getName();
-        this.passwordHash = user.getPassword();
         this.roleCode = user.getRole().getCode();
-        this.statusCode = user.getUserStatus().getCode();
     }
 
     @Override
-    public Collection<? extends GrantedAuthority> getAuthorities(){
+    public Collection<? extends GrantedAuthority> getAuthorities() {
         return List.of(new SimpleGrantedAuthority("ROLE_" + roleCode));
     }
 
+    /** The email (instead of the Entra ID subject): name of the sessions and of the audit log, like before Entra ID. */
     @Override
-    public String getPassword() {
-        return passwordHash;
-    }
-
-    @Override
-    public String getUsername() {
+    public String getName() {
         return email;
     }
 
     @Override
-    public boolean isEnabled() {
-        // Spring Security refuses the login of a disabled account; the login page then shows "Unavailable account".
-        return UserStatus.ACTIVE.equals(statusCode);
+    public Map<String, Object> getClaims() {
+        return identity.getClaims();
+    }
+
+    @Override
+    public OidcUserInfo getUserInfo() {
+        return identity.getUserInfo();
+    }
+
+    @Override
+    public OidcIdToken getIdToken() {
+        return identity.getIdToken();
+    }
+
+    @Override
+    public Map<String, Object> getAttributes() {
+        return identity.getAttributes();
     }
 
     public Integer getId() {

@@ -19,11 +19,9 @@
                 <span class="title-icon"><i class="bi bi-person-gear"></i></span>
                 User list
             </h1>
-            <p class="page-description">Browse, search and manage the users. Administrators only.</p>
+            <p class="page-description">Browse, search and activate or deactivate the users. Administrators only.
+                A user appears at their first log in; access and roles are given in Microsoft Entra ID.</p>
         </div>
-        <a th:href="@{/users/new}" class="btn btn-new">
-            <i class="bi bi-person-plus me-2"></i>New user
-        </a>
     </div>
 
     <th:block th:replace="~{fragments/messages :: flash}"></th:block>
@@ -132,10 +130,7 @@
                     <td colspan="7" class="empty-state">
                         <div class="empty-icon"><i class="bi bi-people"></i></div>
                         <h3>No users yet</h3>
-                        <p>Create the first user.</p>
-                        <a th:href="@{/users/new}" class="btn btn-new">
-                            <i class="bi bi-person-plus me-2"></i>New user
-                        </a>
+                        <p>A user appears here at their first log in.</p>
                     </td>
                 </tr>
 

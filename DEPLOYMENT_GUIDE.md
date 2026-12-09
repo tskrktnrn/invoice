@@ -36,7 +36,8 @@ production.
 | Database | **Azure SQL Database**, `db_invoice`, tier **S0**, one per environment | Any SQL Server 2019+ also works |
 | Database account | `invoice_app`: **read and write data only** | Schema changes are made by the pipeline (section 5) |
 | Attachments | **Azure Files** share `attachments`, mounted at `/mnt/uploads` | See below |
-| Secrets | **Key Vault**: `db-password` (read by App Service), `sql-admin-password` (break-glass) | No secret in the repository, the image or the App Service settings |
+| Sign-in | **Microsoft Entra ID**: one app registration per environment, app roles `ADMINISTRATOR` and `MEMBER` | Company accounts, MFA and Conditional Access; no password in the application |
+| Secrets | **Key Vault**: `db-password`, `entra-client-secret` (read by App Service), `sql-admin-password` (break-glass) | No secret in the repository, the image or the App Service settings |
 | Monitoring | **Application Insights** + Log Analytics, alert e-mails | Section 8 |
 
 **Attachments** are files, not database rows. Each payment attachment is saved on the Azure Files share under a random
@@ -45,7 +46,9 @@ mount path must never change once attachments exist. Limit: 20 MB per file. Allo
 Word, CSV; the content is checked against the extension.
 
 **Access for Finance users:** a browser on `https://<app name>.azurewebsites.net` (or a company domain, see 3.6),
-HTTPS only, sign-in with e-mail and password. Accounts are created by an administrator of the application
+HTTPS only, sign-in with the company Microsoft account (Entra ID, with the company's MFA rules). Access is given in
+Entra ID: a person needs the **Administrator** or **Member** app role of the environment, usually through a group
+(3.1). The application account is created at the first sign-in; an administrator of the application can deactivate it
 (Users page). Nothing is installed on the users' computers.
 
 **Estimated cost per environment** (pay-as-you-go list prices, to be confirmed with the Azure pricing calculator for
@@ -82,6 +85,20 @@ Needs: Azure CLI 2.60+ with Bicep, `sqlcmd` (go-sqlcmd), an Azure account that i
 2. **SQL administrators group**: an Entra ID group with the database administrators **and** the deployment service
    principal (the pipeline runs the migrations as this group).
 
+3. **Sign-in app registration, one per environment** (`Invoice Manager - test`, `Invoice Manager - production`), by
+   an Entra ID administrator:
+   - single tenant; platform **Web**; the redirect URI is added after 3.3 (it needs the App Service address);
+   - **App roles** (allowed member types: users/groups), values exactly `ADMINISTRATOR` (display name Administrator)
+     and `MEMBER` (Member): the application reads the value in the `roles` claim;
+   - a **client secret** (note its value and its expiry date: renew it before, 3.3 and section 10);
+   - token configuration: optional claim `email` on the ID token (otherwise the sign-in name is used);
+   - in **Enterprise applications**, the same application: *Assignment required* = **Yes**, then assign the
+     groups, e.g. `Invoice Manager - Administrators` -> Administrator, `Invoice Manager - Members` -> Member. Separate
+     groups for test and production keep test users out of production. Membership of the Administrators group is the
+     administrator right of the application: decide who approves it (section 10).
+   A person with both roles is an administrator; a person with none cannot sign in. Developers need a third
+   registration with the redirect URI `http://localhost:8081/login/oauth2/code/entra` (section 11).
+
 The templates give the deployment identity only what it needs: push to the registry, deploy its App Service, and
 add or remove a firewall rule on its SQL server.
 
@@ -101,13 +118,19 @@ with `prod` for production):
 ```bash
 export SQL_ADMIN_PASSWORD="$(openssl rand -base64 24)Aa1!"
 export APP_DB_PASSWORD="$(openssl rand -base64 24)Aa1!"
+export ENTRA_CLIENT_SECRET='<client secret of the sign-in app registration of this environment>'
 az group create -n rg-invoice-test -l <region>
 az deployment group create -g rg-invoice-test -f infra/main.bicep -p infra/test.bicepparam \
   --query properties.outputs
 ```
 
-The outputs give the names used below and in GitHub. Both passwords are now in the environment's Key Vault; nobody
-needs to know them.
+The outputs give the names used below and in GitHub. The passwords and the Entra ID secret are now in the
+environment's Key Vault; nobody needs to know them. In the sign-in app registration of the environment, add the
+redirect URI `<appUrl>/login/oauth2/code/entra` (`appUrl` is an output).
+
+**Renewing the Entra ID client secret** (before it expires; sign-in fails afterwards): create a new secret in the app
+registration, then `az keyvault secret set --vault-name <keyVaultName> -n entra-client-secret --value <new secret>`
+and restart the App Service; delete the old secret.
 
 > Running the template again later (to change a setting) puts the placeholder image back: add
 > `-p containerImage=<registry>.azurecr.io/invoice:<deployed commit>` (shown by
@@ -140,12 +163,13 @@ The schema and the reference data are created by the first release (section 5). 
 ### 3.6 First release and checks
 
 1. Merge to `main`: the pipeline creates the schema, deploys test, then waits for approval for production.
-2. Sign in with the administrator account of `data.sql` and **change its password immediately**
-   (Change password); then create the Finance users' accounts.
+2. Sign in with a company account that has the **Administrator** app role: the account is created with that role.
+   The Finance users' accounts are created at their own first sign-in, with the role Entra ID gives them.
 3. Add a payment with an attachment, open the attachment, restart the app
    (`az webapp restart`) and open it again: it must still be there (Azure Files).
 4. Optional company domain: `az webapp config hostname add`, then a free App Service managed certificate
-   (`az webapp config ssl create` + `bind`).
+   (`az webapp config ssl create` + `bind`), and the redirect URI `https://<domain>/login/oauth2/code/entra` in the
+   sign-in app registration.
 
 ## 4. Release
 
@@ -233,7 +257,8 @@ application, delete it. Write down the date and the time it took.
 | Transport | HTTPS only (`httpsOnly`, TLS 1.2+), Secure + HttpOnly + SameSite session cookie, HSTS; SQL connection encrypted with certificate check |
 | Secrets | Key Vault only, read by managed identity; Key Vault references in App Service settings; no FTP or publishing password; pipeline signs in to Azure with OIDC (no stored Azure secret) |
 | Database | `invoice_app` reads and writes data only; schema changes by an Entra ID group; firewall: Azure services, plus the pipeline runner only during migrations |
-| Application | Spring Security: login lockout (5 failures per e-mail or 20 per IP in 15 minutes), passwords 12–72 characters (BCrypt), sessions closed when an account is disabled or its role changes, role-based access, CSRF, Content-Security-Policy, attachments checked by content and served sandboxed, errors without internal details |
+| Sign-in | Microsoft Entra ID (OpenID Connect, authorization code with PKCE, one tenant): MFA, Conditional Access, lockout and leavers handled by the company's Entra ID; access only with an app role (assignment required); no password stored by the application |
+| Application | Spring Security: role-based access (role from Entra ID at each sign-in), sessions closed when an account is deactivated or its role changes, CSRF, Content-Security-Policy, attachments checked by content and served sandboxed, errors without internal details |
 | Container | Non-root user, read-only application folder, base image updated by Dependabot, image scanned before it is pushed |
 | Code | Secret scan, CodeQL, tests on every pull request; production deployment only from `main` after approval |
 
@@ -243,7 +268,10 @@ application, delete it. Write down the date and the time it took.
   migrations then need a self-hosted runner).
 - One App Service instance per environment: a restart or a deployment interrupts users for about a minute and logs
   them out (sessions are in memory). Zero-downtime deployments need a Standard plan with a staging slot.
-- The administrator account of `data.sql` has a known initial password: change it at the first sign-in (3.6).
+- A person disabled in Entra ID, or whose app role is removed, keeps an open session until it ends (2 hours at most,
+  `server.servlet.session.timeout`); deactivating the account in the Users page closes its sessions at once.
+- Logging out of the application does not log out of Microsoft: on a shared computer, users must also sign out of
+  their Microsoft account (or close the browser).
 
 ## 10. Support and handover
 
@@ -253,7 +281,9 @@ To be completed by the business and IT before go-live (names and contact points)
 |---|---|---|
 | Business owner (Finance) | `<name>` | Priorities, accepts releases, approves production deployments |
 | First contact for Finance users | `<application support mailbox / service desk queue>` | Receives incidents and questions, first diagnosis (Audit page, App Insights), escalates |
-| Application administrators | `<names>` | User accounts, roles, reference data in the application |
+| Access approval | `<Finance owner>` | Approves membership of the Entra ID groups (who is Administrator, who is Member) |
+| Entra ID administration | `<IT team>` | App registrations, group membership, client secret renewal, leavers |
+| Application administrators | `<names>` | Deactivate accounts, reference data in the application |
 | Hosting (IT / cloud team) | `<team>` | Azure subscription, App Service, network, certificates, access rights, cost |
 | Database and backups | `<team>` | Azure SQL, restore tests (section 7), Key Vault and password rotation |
 | Monitoring | `<team>` | Alert mailbox, App Insights, availability |
@@ -275,6 +305,10 @@ before handover, so that access does not depend on one person.
 ## 11. Local development
 
 Java 21, a local SQL Server with `db_invoice` (`invoice/database/staging/init.sql`, then `table.sql`, `data.sql`, or
-`migrate.sh`), then `invoice/application-local.properties` (not committed) with `spring.datasource.password=...`, and
-run `InvoiceApplication` (port 8081). The image can be tried locally with
-`docker build -t invoice invoice && docker run -p 8080:8080 -e DB_URL=... -e DB_PASSWORD=... invoice`.
+`migrate.sh`), then `invoice/application-local.properties` (not committed) with `spring.datasource.password=...` and
+the development app registration (3.1): `invoice.entra.tenant-id=...`, `invoice.entra.client-id=...`,
+`invoice.entra.client-secret=...`, and run `InvoiceApplication` (port 8081). The application does not start without
+them. The image can be tried locally with
+`docker build -t invoice invoice && docker run -p 8080:8080 -e DB_URL=... -e DB_PASSWORD=... -e ENTRA_TENANT_ID=...
+-e ENTRA_CLIENT_ID=... -e ENTRA_CLIENT_SECRET=... invoice` (redirect URI `http://localhost:8080/login/oauth2/code/entra`
+in the development registration).

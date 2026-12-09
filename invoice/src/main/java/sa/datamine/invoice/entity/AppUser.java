@@ -38,9 +38,12 @@ public class AppUser {
     @Column(name = "name", nullable = false, length = 150)
     private String name;
 
-    /** BCrypt hash of the password, never the password itself. */
-    @Column(name = "password", nullable = false, length = 255)
-    private String password;
+    /**
+     * Object id of the person in Microsoft Entra ID ("oid" claim): the link used at each sign-in, so a change of name
+     * or email in Entra ID keeps the same account. NULL until the first sign-in of an account created before Entra ID.
+     */
+    @Column(name = "entra_object_id", length = 36)
+    private String entraObjectId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "role_id", nullable = false,

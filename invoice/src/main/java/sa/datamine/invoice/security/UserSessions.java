@@ -9,9 +9,9 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * Open sessions of the users. The role and the status of a user are read at the login: when they change, or when
- * the password changes, the other sessions of that user are closed, and its next page asks for a login again
- * (SecurityConfig, expiredUrl).
+ * Open sessions of the users. The role and the status of a user are read at the login: when the status changes (Users
+ * screen), or when a sign-in brings a new role from Entra ID, the other sessions of that user are closed, and its
+ * next page asks for a login again (SecurityConfig, expiredUrl).
  */
 @Component
 @RequiredArgsConstructor

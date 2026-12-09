@@ -29,7 +29,8 @@ import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.AppUserService;
 
 /**
- * User management: list, register, edit (role, status), switch the status from the list. Administrators only.
+ * User management: list, edit the status, switch the status from the list. Administrators only. Accounts are created
+ * and their roles given by Microsoft Entra ID (AppUserService.signIn), not here.
  * No deletion: an account is retired by setting its status to inactive.
  * The same rule is set twice on purpose: on the URL (SecurityConfig) and on the class (here).
  */
@@ -92,14 +93,6 @@ public class UserController {
         return text != null && !text.isBlank();
     }
 
-    @GetMapping("/new")
-    public String registerForm(@AuthenticationPrincipal CustomUserDetails principal, Model model) {
-        UserFormDto form = new UserFormDto();
-        form.setRoleId(appUserService.defaultRoleId());       // Member preselected
-        form.setStatusId(appUserService.defaultStatusId());   // Active preselected
-        return formView(form, principal, model, 0);
-    }
-
     @GetMapping("/edit/{id}")
     public String editForm(@PathVariable Integer id,
                            @RequestParam(defaultValue = "0") int historyPage,
@@ -114,31 +107,19 @@ public class UserController {
                        @AuthenticationPrincipal CustomUserDetails principal,
                        Model model,
                        RedirectAttributes redirectAttributes) {
-        checkPassword(form, result);
         if (result.hasErrors()) {
             return formView(form, principal, model, 0);
         }
+        AppUser user;
         try {
-            appUserService.save(form, principal.getId());
+            user = appUserService.updateStatus(form, principal.getId());
         } catch (FieldException exception) {
-            // Email already used, own role or status, role or status not found: shown under its field.
+            // Own status, status not found: shown under the field.
             result.rejectValue(exception.getField(), "invalid", exception.getMessage());
             return formView(form, principal, model, 0);
         }
-        Flash.success(redirectAttributes,
-                "User " + form.getName().trim() + (form.isCreation() ? " created." : " updated."));
+        Flash.success(redirectAttributes, "User " + user.getName() + " updated.");
         return "redirect:/users";
-    }
-
-    /** Password: chosen at registration only (an existing user changes their own with "Change my password"). */
-    private void checkPassword(UserFormDto form, BindingResult result) {
-        if (form.isCreation()) {
-            try {
-                AppUserService.checkNewPassword(form.getPassword(), form.getConfirmPassword());
-            } catch (BusinessException exception) {
-                result.rejectValue("password", "invalid", exception.getMessage());
-            }
-        }
     }
 
     /** List button: an active user becomes inactive and the other way round (written to the history). */
@@ -157,19 +138,16 @@ public class UserController {
     }
 
     /**
-     * Every return to the form needs the roles and the statuses; editing your own account locks both selects.
-     * An existing user also shows its history (5 per page).
+     * Every return to the form needs the user (name, email and role, read-only) and the statuses; editing your own
+     * account locks the status. The history of the user is shown below (5 per page).
      */
     private String formView(UserFormDto form, CustomUserDetails principal, Model model, int historyPage) {
         model.addAttribute("userForm", form);
-        model.addAttribute("roles", appUserService.findRoles());
+        model.addAttribute("user", appUserService.findUser(form.getIdUser()));
         model.addAttribute("statuses", appUserService.findStatuses());
-        model.addAttribute("ownAccount", !form.isCreation() && form.getIdUser().equals(principal.getId()));
-        if (!form.isCreation()) {
-            var history = appUserService.findHistoryPage(form.getIdUser(), historyPage);
-            model.addAttribute("history", history);
-            model.addAttribute("historyBase", "/users/edit/" + form.getIdUser() + "?");
-        }
+        model.addAttribute("ownAccount", form.getIdUser().equals(principal.getId()));
+        model.addAttribute("history", appUserService.findHistoryPage(form.getIdUser(), historyPage));
+        model.addAttribute("historyBase", "/users/edit/" + form.getIdUser() + "?");
         return "user/form";
     }
 }

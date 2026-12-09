@@ -1,5 +1,5 @@
 // Production environment: identical to test, plus long-term backups (weekly 5 weeks, monthly 12 months, yearly
-// 7 years). Fill in the <...> values (DEPLOYMENT_GUIDE.md, first setup). The two passwords are read from environment
+// 7 years). Fill in the <...> values (DEPLOYMENT_GUIDE.md, first setup). The secrets are read from environment
 // variables at deployment time: they are never written in a file.
 using 'main.bicep'
 
@@ -17,3 +17,5 @@ param alertEmail = '<support mailbox>'
 param timeZone = 'UTC'
 param sqlAdminPassword = readEnvironmentVariable('SQL_ADMIN_PASSWORD')
 param appDbPassword = readEnvironmentVariable('APP_DB_PASSWORD')
+param entraClientId = '<application (client) id of the Entra ID app registration of this environment>'
+param entraClientSecret = readEnvironmentVariable('ENTRA_CLIENT_SECRET')

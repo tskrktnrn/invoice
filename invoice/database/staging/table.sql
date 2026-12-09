@@ -127,10 +127,11 @@ IF OBJECT_ID(N'dbo.app_user', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.app_user (
         id_user  INT IDENTITY(1,1) NOT NULL,
-        email    NVARCHAR(255)     NOT NULL,  -- always lowercase: the login looks it up in lowercase
-        name     NVARCHAR(150)     NOT NULL,
-        password NVARCHAR(255)     NOT NULL,  -- BCrypt hash, never the clear password
-        role_id        INT         NOT NULL,
+        email    NVARCHAR(255)     NOT NULL,  -- always lowercase, from Entra ID at each sign-in
+        name     NVARCHAR(150)     NOT NULL,  -- from Entra ID at each sign-in
+        password NVARCHAR(255)     NULL,      -- no longer used (sign-in with Entra ID, migration 024): to be dropped
+        entra_object_id NVARCHAR(36) NULL,    -- Entra ID object id: the link used at sign-in (NULL = not linked yet)
+        role_id        INT         NOT NULL,  -- from the app roles of Entra ID at each sign-in
         user_status_id INT         NOT NULL,   -- only ACTIVE users can log in
         date_add DATETIME2(0)      NOT NULL
             CONSTRAINT DF_user_date_add DEFAULT (SYSDATETIME()),
@@ -143,6 +144,9 @@ BEGIN
     );
     CREATE NONCLUSTERED INDEX IX_app_user_role_id        ON dbo.app_user (role_id);
     CREATE NONCLUSTERED INDEX IX_app_user_user_status_id ON dbo.app_user (user_status_id);
+    -- Unique when given (a UNIQUE constraint would allow only one NULL).
+    CREATE UNIQUE NONCLUSTERED INDEX UQ_app_user_entra_object_id ON dbo.app_user (entra_object_id)
+        WHERE entra_object_id IS NOT NULL;
 END;
 GO
 

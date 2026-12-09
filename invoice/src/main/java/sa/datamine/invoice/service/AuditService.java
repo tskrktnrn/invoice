@@ -38,7 +38,7 @@ public class AuditService {
         if (authentication != null && authentication.isAuthenticated()
                 && authentication.getPrincipal() instanceof CustomUserDetails principal) {
             log.setUserId(principal.getId());
-            log.setUsername(principal.getUsername());
+            log.setUsername(principal.getName());
         } else if (authentication != null && authentication.isAuthenticated()
                 && authentication.getPrincipal() instanceof String principal) {
             log.setUsername(principal);

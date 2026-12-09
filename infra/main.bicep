@@ -68,6 +68,13 @@ param sqlAdminPassword string
 @secure()
 param appDbPassword string
 
+@description('Application (client) id of the Entra ID app registration of this environment: sign-in of the users, with the app roles ADMINISTRATOR and MEMBER.')
+param entraClientId string
+
+@description('Client secret of that app registration. Stored in Key Vault as entra-client-secret. It expires: renew it before (DEPLOYMENT_GUIDE.md).')
+@secure()
+param entraClientSecret string
+
 var name = '${prefix}-${environmentName}'
 var suffix = take(uniqueString(resourceGroup().id), 6)
 var uploadsPath = '/mnt/uploads'
@@ -129,6 +136,14 @@ resource sqlAdminSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
   name: 'sql-admin-password'
   properties: {
     value: sqlAdminPassword
+  }
+}
+
+resource entraSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
+  parent: vault
+  name: 'entra-client-secret'
+  properties: {
+    value: entraClientSecret
   }
 }
 
@@ -300,6 +315,19 @@ resource app 'Microsoft.Web/sites@2022-09-01' = {
         {
           name: 'INVOICE_UPLOAD_DIR'
           value: uploadsPath
+        }
+        {
+          // Sign-in with Entra ID: users of this tenant only.
+          name: 'ENTRA_TENANT_ID'
+          value: tenant().tenantId
+        }
+        {
+          name: 'ENTRA_CLIENT_ID'
+          value: entraClientId
+        }
+        {
+          name: 'ENTRA_CLIENT_SECRET'
+          value: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=${entraSecret.name})'
         }
         {
           name: 'APPLICATIONINSIGHTS_CONNECTION_STRING'

@@ -6,9 +6,11 @@
 #     Azure SQL (Entra ID, after "az login"):  database/migrate.sh -S <server>.database.windows.net --authentication-method ActiveDirectoryDefault
 #     Local or CI SQL Server:                   SQLCMDPASSWORD=... database/migrate.sh -S localhost -U sa -C
 #
-# 1. Empty database: staging/table.sql (schema up to migration 023) then staging/data.sql (reference data).
+# 1. Empty database: staging/table.sql (the whole schema) then staging/data.sql (reference data).
 # 2. dbo.schema_migration lists the migrations applied. Migrations 000 to 023 are already in table.sql: they are only
-#    recorded. Each later migration (numbered file in migrations/) is applied once, in order, then recorded.
+#    recorded. Each later migration (numbered file in migrations/) is applied once, in order, then recorded. table.sql
+#    also holds the later ones: they are safe to run again, so on a new database they find nothing to do. Never raise
+#    BASELINE: a database that has not run a migration yet would then record it without running it.
 # A failing script stops everything (exit code 1): the deployment does not happen.
 #
 # A migration cannot be undone by the pipeline: write it so that the previous version of the application still works

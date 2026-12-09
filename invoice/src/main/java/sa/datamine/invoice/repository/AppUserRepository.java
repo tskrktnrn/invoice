@@ -13,13 +13,13 @@ import sa.datamine.invoice.entity.AppUser;
 
 public interface AppUserRepository extends JpaRepository<AppUser, Integer> {
 
+    /** The account linked to an Entra ID object id (sign-in). */
     @EntityGraph(attributePaths = {"role", "userStatus"})
-    Optional<AppUser> findByEmail(String email);
+    Optional<AppUser> findByEntraObjectId(String entraObjectId);
 
-    boolean existsByEmail(String email);
-
-    /** Another user (not this one) already uses the email. */
-    boolean existsByEmailAndIdUserNot(String email, Integer idUser);
+    /** An account created before Entra ID, not linked yet: linked at its first sign-in, by its email. */
+    @EntityGraph(attributePaths = {"role", "userStatus"})
+    Optional<AppUser> findByEmailAndEntraObjectIdIsNull(String email);
 
     /** A user with the role loaded in the same query, for the edit form. */
     @EntityGraph(attributePaths = {"role", "userStatus"})

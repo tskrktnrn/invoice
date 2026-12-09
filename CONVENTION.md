@@ -99,7 +99,8 @@ le système interne.
 
 ### 1.2 Pile technique
 Spring Boot **4.1.2**, Java **21**, Spring MVC + **Thymeleaf 3.1** (+ `thymeleaf-extras-springsecurity6`),
-**Spring Security 7**, Spring Data JPA / **Hibernate 7** (`ddl-auto=validate` : l'entité doit coller à la base),
+**Spring Security 7** (+ OAuth2 Client : connexion Microsoft Entra ID), Spring Data JPA / **Hibernate 7**
+(`ddl-auto=validate` : l'entité doit coller à la base),
 **SQL Server** (`mssql-jdbc`, port **1433**, base `db_invoice`, compte applicatif `invoice_app`), Lombok, Spring
 Validation (utilisée seulement par `UserFormDto`), Apache POI **5.4.1** (import Excel), devtools, packaging **JAR**
 (Tomcat embarqué, image Docker sur Azure App Service : `DEPLOYMENT_GUIDE.md`). Front : Bootstrap **5.3.3 CSS seulement** (son JS n'est **pas** chargé) + Bootstrap Icons 1.11.3
@@ -126,7 +127,7 @@ Validation (utilisée seulement par `UserFormDto`), Apache POI **5.4.1** (import
 | Currencies | `/currencies` | authentifié |
 | Users | `/users` | **ADMINISTRATOR** |
 | Audit logs | `/audit-logs`, `/api/audit-logs` | **ADMINISTRATOR** |
-| Compte | `/account/password`, `/login`, `/logout` | selon le cas |
+| Connexion | `/login`, `/oauth2/authorization/entra`, `/login/oauth2/code/entra`, `/logout` | selon le cas |
 
 Rôles : `ADMINISTRATOR`, `MEMBER`. Statuts utilisateur : `ACTIVE`, `INACTIVE` (seuls les actifs se connectent ; on ne
 supprime **jamais** un utilisateur, on change son statut).
@@ -413,7 +414,8 @@ service ; il reste obligatoire là où la règle le veut (création).
   écrit l'**audit**, appelle `Flash`. Aucune règle métier.
 - **DTO** : `<X>FormDto` pour les formulaires, `<X>Dto` pour les vues calculées (`PaymentMatchingDto`,
   `PaymentGroupDto`, `DashboardDto`). Les projections d'agrégats sont des **interfaces** dans le repository.
-- **Security** : `SecurityConfig` (règles d'URL), `CustomUserDetails(Service)`, trois gestionnaires qui écrivent l'audit
+- **Security** : `SecurityConfig` (règles d'URL, enregistrement Entra ID), `EntraUserService` (rôle du jeton, compte),
+  `CustomUserDetails` (l'utilisateur connecté : identité Entra ID + compte), trois gestionnaires qui écrivent l'audit
   (succès, échec, déconnexion). Un seul gestionnaire de chaque sorte (un second remplace le premier).
 
 ### 6.2 Repositories et requêtes
@@ -443,8 +445,7 @@ service ; il reste obligatoire là où la règle le veut (création).
 - Ordre des contrôles d'un enregistrement : **requis** → **format / longueur / chiffres** → **existence** (clés
   étrangères choisies dans une liste) → **unicité** → **état métier** (statut, rôle, lien).
 - Contrôles partagés **écrits une fois** : `PaymentService.checkLength(texte, max, nom)`,
-  `checkDigits(montant, nom)`, `checkNotNegative`, `AppUserService.checkNewPassword`. Les autres services les
-  réutilisent.
+  `checkDigits(montant, nom)`, `checkNotNegative`. Les autres services les réutilisent.
 - Après **toute** mutation qui touche un paiement ou ses GP : `matchingService.recordHistory(...)` (recalcule le statut
   du paiement **et** des paiements liés ; écrit une ligne d'historique si le statut change ou s'il y a une note).
 - Les valeurs facultatives vides deviennent **`null`** (`blank → null`), jamais `""`.
@@ -507,19 +508,22 @@ sont stockées en **UTC** et affichées en heure locale. Toute action qui modifi
   non-admin même si l'URL passait). `sec:authorize` n'est qu'un confort d'affichage.
 - `permitAll` : `/login`, `/error`, `/css/**`, `/js/**`, `/images/**`, `/favicon.ico`. **Toute** ressource que la page de
   connexion charge doit y figurer, sinon la redirection après connexion part vers elle (déjà arrivé avec le logo).
-- Connexion (`LoginAuthenticationProvider`), dans cet ordre : blocage anti-force brute, **mot de passe**, puis
-  **statut**. Un compte inactif a son **message dédié** (« this account is inactive », demandé par l'utilisateur),
-  affiché **seulement si le mot de passe est juste** : il ne révèle donc pas l'existence d'un compte à un inconnu.
-  Identifiant inconnu ou mauvais mot de passe : message **générique** (« the email or the password is incorrect »).
-- Force brute (`LoginAttemptService`, en mémoire) : 5 échecs pour un email ou 20 depuis une IP en 15 min bloquent la
-  connexion jusqu'à la fin des 15 min (`/login?locked`). Seuls les mauvais email / mot de passe comptent ; une
-  connexion réussie efface les échecs de l'email. Un redémarrage remet les compteurs à zéro ; chaque serveur compte
-  les siens.
-- Sessions (`UserSessions` + `SessionRegistry`) : un changement de **rôle**, de **statut** ou de **mot de passe** ferme
-  les autres sessions de l'utilisateur ; sa page suivante renvoie à `/login?expired`. Durée de session : 24 h.
-- Mots de passe : BCrypt, **12** à 72 caractères, saisis deux fois ; à la création, **Generate** (16 caractères
-  aléatoires) et **Copy** ; jamais en clair dans un journal ; les secrets de `application.properties` ne sont ni
-  affichés ni commités.
+- Connexion : **Microsoft Entra ID** seulement (OpenID Connect, code + PKCE, un seul tenant). Mot de passe, MFA,
+  blocage anti-force brute et départs sont gérés par Entra ID : l'application ne stocke **aucun mot de passe**.
+  Les points d'accès Entra ID sont écrits dans `SecurityConfig` (pas de découverte au démarrage) ; sans
+  `invoice.entra.*` (`ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`), l'application **ne démarre pas**.
+- Rôle : la claim `roles` du jeton = les **app roles** de l'application Entra ID, de valeurs exactement
+  `ADMINISTRATOR` et `MEMBER` (codes de `role`) ; les deux → administrateur ; aucun → refus (`/login?norole`).
+- Compte (`EntraUserService` → `AppUserService.signIn`) : retrouvé par l'**object id** Entra ID (`oid`, colonne
+  `app_user.entra_object_id`), sinon par l'email s'il n'est pas encore lié, sinon **créé ACTIVE** (historique
+  « Created at the first sign-in », par le système). Nom, email et rôle sont repris d'Entra ID **à chaque connexion**.
+  Un compte **INACTIVE** est refusé (`/login?unavailable`) : seul blocage décidé dans l'application. Email déjà pris
+  par un autre compte, claim manquante, connexion annulée : `/login?error`. Chaque refus : `OAuth2Error` dont la
+  description est l'email (audit).
+- Sessions (`UserSessions` + `SessionRegistry`) : un changement de **statut** (écran Users), ou un **nouveau rôle** à
+  la connexion, ferme les autres sessions de l'utilisateur ; sa page suivante renvoie à `/login?expired`. Durée de
+  session : 2 h (`prod`). La déconnexion ne déconnecte **que** de l'application, pas de Microsoft.
+- Les secrets (`application-local.properties`, App Service + Key Vault) ne sont ni affichés ni commités.
 - CSRF actif : les formulaires utilisent `th:action` ; un `fetch` POST envoie le formulaire (qui porte le jeton).
 - **Content-Security-Policy** (`SecurityConfig`) : scripts, styles et polices de l'application et des CDN déjà utilisés
   (jsDelivr, Google Fonts) seulement. **Aucun script ni style inline**, aucun `on…=` : le JS d'une page à part va dans
@@ -715,16 +719,15 @@ capitales. Les chiffres du dashboard n'ont pas de redondance.
 ### 9.7 Vocabulaire des liens et boutons **[Règle]**
 Liens vers une liste : « **Open payments** » (toujours « Open … »). Boutons : New <entity>, Edit, Delete, Save,
 Cancel, Filter, Reset, Import, Preview, Validate, Activate / Deactivate, Link payments / Link (N) / Confirm link,
-Unlink / Unlink all, View table / View chart, Export report, Change my password. Pas de synonymes.
+Unlink / Unlink all, View table / View chart, Export report, Log in with Microsoft, Log out. Pas de synonymes.
 
 ### 9.8 JavaScript (`app.js`) **[Pratique]**
 - Un **bloc par fonctionnalité**, chacun dans une IIFE précédée d'un commentaire qui dit : l'attribut déclencheur, le
   comportement, les cas limites.
 - Branchement par **attributs `data-*`** : `data-confirm`, `data-dialog-open` / `data-dialog-close`, `data-select-search`,
   `data-combobox`, `data-quick-gp`, `data-sortable`, `data-link-*`, `data-chart`, `data-view`, `data-view-toggle`,
-  `data-href`, `data-group-toggle` / `data-group-child`, `data-import`, `data-password-generate` /
-  `data-password-copy` / `data-password-error`, `data-kpi-carousel` / `data-kpi-slide` / `data-kpi-step` /
-  `data-kpi-position`. Pas de `onclick` inline (interdit par la CSP).
+  `data-href`, `data-group-toggle` / `data-group-child`, `data-import`, `data-kpi-carousel` / `data-kpi-slide` /
+  `data-kpi-step` / `data-kpi-position`. Pas de `onclick` inline (interdit par la CSP).
 - Pas de framework ; le JS de Bootstrap **n'est pas chargé** (popups = `<dialog>`).
 - Tout accès à `sessionStorage` dans un `try/catch`. Tout `fetch` gère l'erreur avec une phrase complète.
 - Accessibilité : `role`, `aria-expanded`, `aria-label`, `aria-sort`, focus visible, **clavier** (Entrée / Espace / flèches /
@@ -897,7 +900,7 @@ Redémarrer l'application (l'IDE ne copie pas toujours les ressources dans `targ
 6. Import : choix de fichier, Preview, les deux boutons Import, fichier invalide, ligne sans description.
 7. Formulaires : champs requis / facultatifs, refus (message sous le champ), saisie conservée.
 8. Audit (admin) : filtres, ligne dépliable, plusieurs ouvertes.
-9. Users (admin) : création, rôle, statut, Activate / Deactivate, impossibilité sur soi-même.
+9. Users (admin) : nom, email et rôle en lecture seule, statut, Activate / Deactivate, impossibilité sur soi-même.
 10. Écrans étroits (< 576 px).
 
 ### 12.6 Reconstruire le harnais si le scratchpad a disparu
@@ -998,7 +1001,10 @@ Les mémoires de l'assistant (`invoice-conventions`, `invoice-user-preferences`)
 
 ### 16.3 Spring Security
 - `hasRole("ADMINISTRATOR")` ↔ autorité `ROLE_ADMINISTRATOR`.
-- `DisabledException` doit aboutir à `/login?unavailable` (message dédié) ; un seul gestionnaire de succès / échec.
+- Les refus de `EntraUserService` sont des `OAuth2AuthenticationException` (code `no_role`, `inactive_account`...) :
+  `AuditAuthenticationFailureHandler` choisit le message d'après le code ; un seul gestionnaire de succès / échec.
+- Le principal est un `CustomUserDetails` (implémente `OidcUser`) : `@AuthenticationPrincipal CustomUserDetails`
+  reste valable partout ; dans un test, `oidcLogin()` donne un autre type (utiliser `authentication(...)`).
 - `/images/**` doit être public, sinon la redirection post-connexion part vers l'image du logo.
 - `DefaultWebSecurityExpressionHandler` n'existe plus (Security 7) : le harnais utilise un gestionnaire dédié.
 - `sec:authorize` = affichage seulement.

@@ -12,16 +12,16 @@
         <i class="bi bi-chevron-right mx-2"></i>
         <a th:href="@{/users}">Users</a>
         <i class="bi bi-chevron-right mx-2"></i>
-        <span class="text-dark fw-semibold" th:text="${userForm.creation} ? 'New' : 'Edit'">New</span>
+        <span class="text-dark fw-semibold">Edit</span>
     </div>
 
     <section class="form-card">
 
         <div class="form-header">
             <div class="header-icon"><i class="bi bi-person-badge"></i></div>
-            <h1 th:text="${userForm.creation} ? 'New user' : 'Edit user'">New user</h1>
-            <p>Same order as the user list. The role decides what the user can do; an inactive user cannot log in.
-                A password is chosen here at registration only: afterwards each user changes their own.</p>
+            <h1>Edit user</h1>
+            <p>Same order as the user list. Name, email and role come from Microsoft Entra ID at each log in: ask IT to
+                change them. An inactive user cannot log in, even with a role in Entra ID.</p>
         </div>
 
         <form th:action="@{/users/save}" th:object="${userForm}" method="post" novalidate>
@@ -30,37 +30,24 @@
 
             <div class="form-body">
 
-                <!-- 1. User | Email -->
+                <!-- 1. User | Email: from Entra ID, read-only -->
                 <div class="form-grid">
                     <div>
-                        <label for="name" class="form-label">User <span class="required">*</span></label>
-                        <input type="text" id="name" th:field="*{name}" class="form-control"
-                               maxlength="150" autocomplete="name" required>
-                        <p class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+                        <label for="name" class="form-label">User</label>
+                        <input type="text" id="name" th:value="${user.name}" class="form-control" disabled>
                     </div>
                     <div>
-                        <label for="email" class="form-label">Email <span class="required">*</span></label>
-                        <input type="email" id="email" th:field="*{email}" class="form-control"
-                               maxlength="255" autocomplete="off" required>
-                        <p class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
+                        <label for="email" class="form-label">Email</label>
+                        <input type="email" id="email" th:value="${user.email}" class="form-control" disabled>
                     </div>
                 </div>
 
-                <!-- 2. Role | Status: both locked on your own account -->
+                <!-- 2. Role (from Entra ID, read-only) | Status: locked on your own account -->
                 <div class="form-grid">
                     <div>
-                        <label for="roleId" class="form-label">Role <span class="required">*</span></label>
-                        <select th:unless="${ownAccount}" id="roleId" th:field="*{roleId}" class="form-select" required>
-                            <option th:each="role : ${roles}" th:value="${role.idRole}"
-                                    th:text="${role.value}">Member</option>
-                        </select>
-                        <select th:if="${ownAccount}" id="roleId" class="form-select" disabled>
-                            <option th:each="role : ${roles}" th:value="${role.idRole}" th:text="${role.value}"
-                                    th:selected="${role.idRole == userForm.roleId}">Member</option>
-                        </select>
-                        <input th:if="${ownAccount}" type="hidden" th:field="*{roleId}">
-                        <p class="form-text" th:if="${ownAccount}">You cannot change your own role.</p>
-                        <p class="field-error" th:if="${#fields.hasErrors('roleId')}" th:errors="*{roleId}"></p>
+                        <label for="role" class="form-label">Role</label>
+                        <input type="text" id="role" th:value="${user.role.value}" class="form-control" disabled>
+                        <p class="form-text">Given in Microsoft Entra ID.</p>
                     </div>
                     <div>
                         <label for="statusId" class="form-label">Status <span class="required">*</span></label>
@@ -78,34 +65,7 @@
                     </div>
                 </div>
 
-                <!-- 3. Password | Confirm password: registration only (afterwards, "Change my password") -->
-                <div class="form-grid" th:if="${userForm.creation}">
-                    <div>
-                        <label for="password" class="form-label">Password <span class="required">*</span></label>
-                        <div class="input-group">
-                            <input type="password" id="password" th:field="*{password}" class="form-control"
-                                   minlength="12" maxlength="72" autocomplete="new-password" required>
-                            <button type="button" class="btn btn-light" title="Generate a password"
-                                    data-password-generate="password confirmPassword">
-                                <i class="bi bi-magic me-2"></i>Generate
-                            </button>
-                            <button type="button" class="btn btn-light" data-password-copy="password"
-                                    title="Copy the password">
-                                <i class="bi bi-clipboard me-2"></i>Copy
-                            </button>
-                        </div>
-                        <p class="form-text">12 to 72 characters. Copy it before saving: it is never shown again.</p>
-                        <p class="field-error" data-password-error hidden></p>
-                        <p class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></p>
-                    </div>
-                    <div>
-                        <label for="confirmPassword" class="form-label">Confirm password <span class="required">*</span></label>
-                        <input type="password" id="confirmPassword" th:field="*{confirmPassword}" class="form-control"
-                               minlength="12" maxlength="72" autocomplete="new-password" required>
-                    </div>
-                </div>
-
-                <!-- 4. Note: saved in the history of the user with a change of status -->
+                <!-- 3. Note: saved in the history of the user with a change of status -->
                 <div class="form-grid" th:unless="${ownAccount}">
                     <div>
                         <label for="note" class="form-label">
@@ -132,8 +92,8 @@
 
     </section>
 
-    <!-- History of the status of this user (existing users only), 5 per page -->
-    <section class="content-card" id="history" th:if="${history != null}">
+    <!-- History of the status of this user, 5 per page -->
+    <section class="content-card" id="history">
         <div class="card-toolbar">
             <h2>
                 Status history
