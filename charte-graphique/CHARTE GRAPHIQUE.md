@@ -295,7 +295,7 @@ uniquement pour les statuts et les messages (succès, erreur, info, avertissemen
 | Voir / aperçu | ![](assets/icons/eye.svg) `eye` | | Annuler / délier | ![](assets/icons/x-circle.svg) `x-circle` |
 | Enregistrer | ![](assets/icons/check-circle.svg) `check-circle` | | Valider | ![](assets/icons/check2-circle.svg) `check2-circle` |
 | Lier | ![](assets/icons/link-45deg.svg) `link-45deg` | | Filtrer | ![](assets/icons/funnel.svg) `funnel` |
-| Importer | ![](assets/icons/upload.svg) `upload` | | Pièce jointe | ![](assets/icons/paperclip.svg) `paperclip` |
+| Importer | ![](assets/icons/upload.svg) `upload` | | | |
 | Paiements | ![](assets/icons/receipt-cutoff.svg) `receipt-cutoff` | | GP invoice | ![](assets/icons/receipt.svg) `receipt` |
 | Clients | ![](assets/icons/people.svg) `people` | | Sans client | ![](assets/icons/person-x.svg) `person-x` |
 | Tableau de bord | ![](assets/icons/speedometer2.svg) `speedometer2` | | Audit | ![](assets/icons/shield-check.svg) `shield-check` |
@@ -348,7 +348,7 @@ indiquées par leur code (voir `reference/LISTE DES CAPTURES.md`).
 | **Bascule de vue** | `.btn-action.view-toggle` | largeur auto (min. 116 px) | idem |
 | **Détail** | `.btn-detail` | carré 24 × 24, icône « + / − » | survol : teinte d'accent |
 | **Pastille à bascule** | `.toggle-chip` | voir 8.5 | |
-| **Lien d'action** | `.open-link`, `.invoice-number`, `.attachment-link` | texte accent 600, **sans soulignement**, flèche « → » pour « Open … » | survol : encre + souligné |
+| **Lien d'action** | `.open-link`, `.invoice-number` | texte accent 600, **sans soulignement**, flèche « → » pour « Open … » | survol : encre + souligné |
 - **Règles** : **un seul bouton plein par zone** ; l'ordre d'un pied de formulaire est **Cancel puis Save** (Save à droite) ; icône à gauche du libellé (8 px) ; jamais deux boutons de couleurs de sens différentes côte à côte hors popup de suppression.
 - **Constat D1** : trois boutons de **128 px** dans la colonne Actions de la liste des paiements suffisent à pousser le tableau hors de sa carte (voir chapitre 17).
 
@@ -369,7 +369,7 @@ Tous partagent **la même forme** : `inline-flex`, remplissage 2 × 8, bordure 1
 - **En-tête** : fond `#F3F3F3`, bordure basse 1 px accent, **capitales 0,72 rem / 600, +0,4 px, `--muted`**, remplissage 11 × 16 (compact 9 × 12).
 - **Corps** : 0,9 rem, remplissage 12 × 16, séparateur `--border-soft`, cellules sur **une ligne**.
 - **Colonnes** : texte à gauche ; **montants à droite** (`.num`, chiffres tabulaires) avec **badge de devise de largeur fixe** (`.money`) ; dates ISO ; statut en badge ; actions en dernier.
-- **Valeur absente** : « None » (montant, pièce jointe), « Not provided » (client, pays), « No description », « Not assigned » : **italique `--muted`**.
+- **Valeur absente** : « None » (montant), « Not provided » (client, pays), « No description », « Not assigned » : **italique `--muted`**.
 - **Survol** : toute la **ligne** passe à `#F3F3F3` (**cellule Actions comprise**). Une ligne **cliquable** (`data-href`, `.group-row`) : survol **`accent-tint`** + **barre d'accent de 3 px** à gauche de la première cellule ; curseur main.
 - **Tri** (`data-sortable`) : en-tête triable = curseur main + flèche **⇅** discrète (35 % d'opacité) ; trié = flèche **▲ / ▼** pleine ; une colonne à la fois ; les valeurs vides en dernier ; **tri sur la page affichée seulement**.
 - **Groupe de paiements liés** : ligne mère avec **chevron** (pivote de 90°), fils en retrait de 40 px.

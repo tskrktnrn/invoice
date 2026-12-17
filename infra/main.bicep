@@ -2,9 +2,9 @@
 // own resource group, so they are identical except for the parameters (test.bicepparam, prod.bicepparam).
 //
 //   App Service (Linux container) --(managed identity)--> Key Vault: database password
-//          |  mounts /mnt/uploads                    --> Container registry: image (registry.bicep, shared)
+//          |                                          --> Container registry: image (registry.bicep, shared)
 //          v                                          --> Application Insights: requests, errors, logs
-//   Azure Files share "attachments"      Azure SQL Database db_invoice (S0), user invoice_app (read/write only)
+//   Azure SQL Database db_invoice (S0), user invoice_app (read/write only)
 //
 // See DEPLOYMENT_GUIDE.md for the order of the first setup.
 targetScope = 'resourceGroup'
@@ -37,9 +37,6 @@ param backupRetentionDays int = 35
 @description('Long-term backups of the database (weekly, monthly, yearly). Recommended in production.')
 param longTermBackups bool = false
 
-@description('Size of the attachments share, in GB.')
-param attachmentsQuotaGb int = 100
-
 @description('Shared container registry (registry.bicep): its name and resource group.')
 param registryName string
 param registryResourceGroup string
@@ -70,7 +67,6 @@ param appDbPassword string
 
 var name = '${prefix}-${environmentName}'
 var suffix = take(uniqueString(resourceGroup().id), 6)
-var uploadsPath = '/mnt/uploads'
 
 // Built-in roles
 var keyVaultSecretsUser = '4633458b-17de-408a-b874-0445c86b69e6'
@@ -129,43 +125,6 @@ resource sqlAdminSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
   name: 'sql-admin-password'
   properties: {
     value: sqlAdminPassword
-  }
-}
-
-// ---------------------------------------------------------------- attachments
-resource storage 'Microsoft.Storage/storageAccounts@2023-01-01' = {
-  name: 'st${prefix}${environmentName}${suffix}'
-  location: location
-  kind: 'StorageV2'
-  sku: {
-    name: 'Standard_LRS'
-  }
-  properties: {
-    minimumTlsVersion: 'TLS1_2'
-    supportsHttpsTrafficOnly: true
-    allowBlobPublicAccess: false
-    // App Service mounts Azure Files with the account key.
-    allowSharedKeyAccess: true
-  }
-}
-
-resource fileService 'Microsoft.Storage/storageAccounts/fileServices@2023-01-01' = {
-  parent: storage
-  name: 'default'
-  properties: {
-    // A deleted share can be recovered for 30 days.
-    shareDeleteRetentionPolicy: {
-      enabled: true
-      days: 30
-    }
-  }
-}
-
-resource share 'Microsoft.Storage/storageAccounts/fileServices/shares@2023-01-01' = {
-  parent: fileService
-  name: 'attachments'
-  properties: {
-    shareQuota: attachmentsQuotaGb
   }
 }
 
@@ -298,10 +257,6 @@ resource app 'Microsoft.Web/sites@2022-09-01' = {
           value: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=${dbPasswordSecret.name})'
         }
         {
-          name: 'INVOICE_UPLOAD_DIR'
-          value: uploadsPath
-        }
-        {
           name: 'APPLICATIONINSIGHTS_CONNECTION_STRING'
           value: insights.properties.ConnectionString
         }
@@ -310,16 +265,6 @@ resource app 'Microsoft.Web/sites@2022-09-01' = {
           value: timeZone
         }
       ]
-      azureStorageAccounts: {
-        attachments: {
-          type: 'AzureFiles'
-          protocol: 'Smb'
-          accountName: storage.name
-          shareName: share.name
-          mountPath: uploadsPath
-          accessKey: storage.listKeys().keys[0].value
-        }
-      }
     }
   }
 }
@@ -476,4 +421,3 @@ output appUrl string = 'https://${app.properties.defaultHostName}'
 output sqlServerName string = sqlServer.name
 output sqlServerHost string = sqlServer.properties.fullyQualifiedDomainName
 output keyVaultName string = vault.name
-output storageAccountName string = storage.name

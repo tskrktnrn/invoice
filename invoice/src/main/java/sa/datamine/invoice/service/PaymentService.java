@@ -1,39 +1,26 @@
 package sa.datamine.invoice.service;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.math.BigDecimal;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.web.multipart.MultipartFile;
 
 import lombok.RequiredArgsConstructor;
 import sa.datamine.invoice.dto.PaymentFormDto;
 import sa.datamine.invoice.dto.PaymentGroupDto;
 import sa.datamine.invoice.entity.Payment;
-import sa.datamine.invoice.entity.PaymentAttachments;
 import sa.datamine.invoice.entity.PaymentHistory;
 import sa.datamine.invoice.entity.PaymentStatus;
 import sa.datamine.invoice.exception.BusinessException;
 import sa.datamine.invoice.exception.NotFoundException;
 import sa.datamine.invoice.repository.ClientRepository;
 import sa.datamine.invoice.repository.CurrencyRepository;
-import sa.datamine.invoice.repository.PaymentAttachmentsRepository;
 import sa.datamine.invoice.repository.PaymentDetailsRepository;
 import sa.datamine.invoice.repository.PaymentHistoryRepository;
 import sa.datamine.invoice.repository.PaymentRepository;
@@ -50,14 +37,10 @@ public class PaymentService {
     private final PaymentRepository paymentRepository;
     private final ClientRepository clientRepository;
     private final CurrencyRepository currencyRepository;
-    private final PaymentAttachmentsRepository attachmentsRepository;
     private final PaymentDetailsRepository detailsRepository;
     private final PaymentHistoryRepository historyRepository;
     private final PaymentStatusRepository statusRepository;
     private final PaymentMatchingService matchingService;
-
-    @Value("${invoice.upload-dir:uploads}")
-    private String uploadDirectory;
 
     /**
      * One page of the payment list, filtered by the selected clients and countries (empty = all). A row is a payment
@@ -102,22 +85,8 @@ public class PaymentService {
                 .collect(Collectors.toMap(history -> history.getPayment().getIdPayment(), Function.identity()));
     }
 
-    /** Attachments of each payment of a list page, newest first, in one query. */
-    public Map<Integer, List<PaymentAttachments>> findAttachmentsByPayment(List<Payment> payments) {
-        if (payments.isEmpty()) {
-            return Map.of();
-        }
-        return attachmentsRepository.findByPayment_IdPaymentInOrderByDateAddDesc(ids(payments)).stream()
-                .collect(Collectors.groupingBy(attachment -> attachment.getPayment().getIdPayment()));
-    }
-
     private static List<Integer> ids(List<Payment> payments) {
         return payments.stream().map(Payment::getIdPayment).toList();
-    }
-
-    public PaymentAttachments findAttachment(Integer id) {
-        return attachmentsRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Attachment"));
     }
 
     private static void checkNotNegative(BigDecimal amount, String name) {
@@ -143,12 +112,6 @@ public class PaymentService {
 
     public Payment save(PaymentFormDto form, Integer userId) {
         boolean creating = form.getIdPayment() == null;
-        if (creating && (form.getAttachment() == null || form.getAttachment().isEmpty())) {
-            throw new BusinessException("Attachment is required for a new payment.");
-        }
-        if (form.getAttachment() != null && !form.getAttachment().isEmpty()) {
-            checkAttachment(form.getAttachment());
-        }
         if (form.getDatePayment() == null) {
             throw new BusinessException("Payment date is required.");
         }
@@ -211,108 +174,23 @@ public class PaymentService {
         }
 
         Payment savedPayment = paymentRepository.save(payment);
-        Path storedPath = null;
 
-        try {
-            if (form.getAttachment() != null && !form.getAttachment().isEmpty()) {
-                storedPath = storeAttachment(form.getAttachment());
-
-                PaymentAttachments attachment = new PaymentAttachments();
-                attachment.setPayment(savedPayment);
-                attachment.setName(form.getAttachment().getOriginalFilename());
-                attachment.setPath(storedPath.toString());
-                attachmentsRepository.save(attachment);
-            }
-
-            // New payment: no GP link yet, so NOT MATCHED. Edit: the invoice amount may change the group status.
-            Integer id = savedPayment.getIdPayment();
-            matchingService.recordHistory(matchingService.loadGroup(id).getPaymentIds(), id, null, false,
-                    form.getNote(), userId);
-
-            return savedPayment;
-        } catch (IOException | RuntimeException exception) {
-            if (storedPath != null) {
-                try {
-                    Files.deleteIfExists(storedPath);
-                } catch (IOException cleanupException) {
-                    exception.addSuppressed(cleanupException);
-                }
-            }
-            throw exception instanceof RuntimeException runtimeException
-                    ? runtimeException
-                    : new BusinessException("The payment could not be saved: the attachment could not be stored"
-                            + " on the server. Try again, and tell an administrator if it continues.", exception);
-        }
+        // New payment: no GP link yet, so NOT MATCHED. Edit: the invoice amount may change the group status.
+        Integer id = savedPayment.getIdPayment();
+        matchingService.recordHistory(matchingService.loadGroup(id).getPaymentIds(), id, null, false,
+                form.getNote(), userId);
+        return savedPayment;
     }
 
-    /** Only the accepted types (AttachmentType), and the content must be of the type its extension gives. */
-    private static void checkAttachment(MultipartFile attachment) {
-        AttachmentType type = AttachmentType.of(attachment.getOriginalFilename()).orElseThrow(() ->
-                new BusinessException("The attachment cannot be saved: its type is not accepted."
-                        + " Choose a " + AttachmentType.ACCEPTED + " file."));
-        byte[] head;
-        try (InputStream content = attachment.getInputStream()) {
-            head = content.readNBytes(AttachmentType.HEAD_LENGTH);
-        } catch (IOException exception) {
-            throw new BusinessException("The attachment cannot be saved: it cannot be read. Choose the file again.",
-                    exception);
-        }
-        if (!type.matches(head)) {
-            throw new BusinessException("The attachment cannot be saved: its content is not a real " + type
-                    + " file. Choose another file.");
-        }
-    }
-
-    private Path storeAttachment(MultipartFile attachment) throws IOException {
-        Path directory = Paths.get(uploadDirectory).toAbsolutePath().normalize();
-        Files.createDirectories(directory);
-
-        String originalName = attachment.getOriginalFilename() == null
-                ? "attachment"
-                : Paths.get(attachment.getOriginalFilename()).getFileName().toString();
-        String extension = originalName.contains(".")
-                ? originalName.substring(originalName.lastIndexOf('.'))
-                : "";
-        Path target = directory.resolve(UUID.randomUUID() + extension).normalize();
-
-        if (!target.getParent().equals(directory)) {
-            throw new IOException("Invalid attachment path");
-        }
-
-        Files.copy(attachment.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
-        return target;
-    }
-
-    /**
-     * A payment linked to others is not deleted: it is unlinked first, in its view. The files of its attachments
-     * are deleted from the upload folder once the deletion is committed (a rollback keeps them).
-     */
+    /** A payment linked to others is not deleted: it is unlinked first, in its view. */
     public void delete(Integer id) {
         Payment payment = findById(id);
         if (payment.getIdLink() != null) {
             throw new BusinessException("Payment " + payment.getLabel()
                     + " cannot be deleted: it is linked to other payments. Unlink it in its view first.");
         }
-        List<Path> files = attachmentsRepository.findByPayment_IdPaymentInOrderByDateAddDesc(List.of(id)).stream()
-                .map(attachment -> Paths.get(attachment.getPath())).toList();
         historyRepository.deleteByPayment_IdPayment(id);
-        attachmentsRepository.deleteByPayment_IdPayment(id);
         detailsRepository.deleteByPayment_IdPayment(id);
         paymentRepository.delete(payment);
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                files.forEach(PaymentService::deleteFile);
-            }
-        });
-    }
-
-    /** A file that cannot be deleted (already gone, locked) stays in the upload folder: the payment is deleted. */
-    private static void deleteFile(Path file) {
-        try {
-            Files.deleteIfExists(file);
-        } catch (IOException exception) {
-            // Nothing else to do: the row of the attachment is already deleted.
-        }
     }
 }

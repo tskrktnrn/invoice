@@ -163,7 +163,7 @@ public class PaymentLinkService {
         String note = group.getGpAmounts().isEmpty() ? "Unlinked: the group is dissolved"
                 : "Unlinked: GP invoices " + String.join(", ", group.getGpAmounts().keySet()) + " are no longer linked";
         if (!group.getDetails().isEmpty()) {
-            historyRepository.deleteForPaymentDetails(
+            historyRepository.detachFromPaymentDetails(
                     group.getDetails().stream().map(PaymentDetails::getIdPaymentDetails).toList());
             detailsRepository.deleteAll(group.getDetails());
         }

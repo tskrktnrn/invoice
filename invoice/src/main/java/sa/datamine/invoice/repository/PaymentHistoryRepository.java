@@ -62,8 +62,12 @@ public interface PaymentHistoryRepository extends JpaRepository<PaymentHistory, 
     @Query("delete from PaymentHistory h where h.payment.idPayment = :idPayment")
     void deleteByPayment_IdPayment(@Param("idPayment") Integer idPayment);
 
-    /** Entries attached to GP invoice links that are deleted: one statement for all of them. */
+    /**
+     * Before GP invoice links are deleted: their history entries are kept (status changes, notes), only their link to
+     * the deleted GP invoice link is removed. One statement for all of them.
+     */
     @Modifying(flushAutomatically = true)
-    @Query("delete from PaymentHistory h where h.paymentDetails.idPaymentDetails in :idDetails")
-    void deleteForPaymentDetails(@Param("idDetails") Collection<Integer> idDetails);
+    @Query("update PaymentHistory h set h.paymentDetails = null"
+            + " where h.paymentDetails.idPaymentDetails in :idDetails")
+    void detachFromPaymentDetails(@Param("idDetails") Collection<Integer> idDetails);
 }

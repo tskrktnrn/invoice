@@ -203,7 +203,6 @@
                         <th class="num">Invoice Amount</th>
                         <th class="num">WHT</th>
                         <th>Status</th>
-                        <th>Attachments</th>
                         <th>Actions</th>
                     </tr>
                     </thead>
@@ -255,18 +254,6 @@
                             <span class="status-badge" th:with="current=${latestHistoryByPayment[carrier.idPayment]}"
                                   th:attr="data-status=${current != null ? current.paymentStatus.code : 'NOT MATCHED'}"
                                   th:text="${current != null ? current.paymentStatus.value : 'Not matched'}">Not matched</span>
-                        </td>
-                        <td>
-                            <div class="attachment-list">
-                                <th:block th:each="linked : ${row.payments}">
-                                    <a th:each="attachment : ${attachmentsByPayment[linked.idPayment]}"
-                                       class="attachment-link" target="_blank" rel="noopener"
-                                       th:href="@{/payments/attachments/{id}(id=${attachment.idPaymentAttachments})}"
-                                       th:title="${attachment.name}">
-                                        <i class="bi bi-paperclip me-1"></i><span th:text="${attachment.name}">invoice.pdf</span>
-                                    </a>
-                                </th:block>
-                            </div>
                         </td>
                         <td>
                             <div class="action-buttons">
@@ -352,19 +339,6 @@
                                   th:text="${current != null ? current.paymentStatus.value : 'Not matched'}">Not matched</span>
                         </td>
 
-                        <!-- Attachments -->
-                        <td>
-                            <div class="attachment-list" th:if="${attachmentsByPayment[s.idPayment] != null}">
-                                <a th:each="attachment : ${attachmentsByPayment[s.idPayment]}"
-                                   class="attachment-link" target="_blank" rel="noopener"
-                                   th:href="@{/payments/attachments/{id}(id=${attachment.idPaymentAttachments})}"
-                                   th:title="${attachment.name}">
-                                    <i class="bi bi-paperclip me-1"></i><span th:text="${attachment.name}">invoice.pdf</span>
-                                </a>
-                            </div>
-                            <span th:if="${attachmentsByPayment[s.idPayment] == null}" class="no-description">None</span>
-                        </td>
-
                         <!-- Actions: a linked payment is unlinked in its view before it can be deleted -->
                         <td>
                             <div class="action-buttons">
@@ -375,7 +349,7 @@
                                 <form th:unless="${row.linked}"
                                       th:action="@{/payments/delete/{id}(id=${s.idPayment})}"
                                       method="post"
-                                      th:attr="data-confirm=|Delete payment ${s.label}? Its GP invoice links, history and attachments are deleted too.|">
+                                      th:attr="data-confirm=|Delete payment ${s.label}? Its GP invoice links and history are deleted too.|">
                                     <button type="submit" class="btn-action btn-delete" title="Delete payment">
                                         <i class="bi bi-trash3"></i>Delete
                                     </button>
@@ -388,7 +362,7 @@
 
                     <!-- Empty list -->
                     <tr th:if="${#lists.isEmpty(rows)}">
-                        <td colspan="11" class="empty-state">
+                        <td colspan="10" class="empty-state">
                             <div class="empty-icon"><i class="bi bi-receipt"></i></div>
                             <h3>No payments yet</h3>
                             <p>Create the first payment.</p>

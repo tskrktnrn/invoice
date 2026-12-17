@@ -20,16 +20,13 @@ RUN ./mvnw -B -ntp clean package -DskipTests
 FROM eclipse-temurin:21-jre
 # Non-root user. /app stays owned by root: the application cannot change its own code or configuration.
 RUN groupadd --system --gid 10001 app \
- && useradd --system --uid 10001 --gid app --home /app --no-create-home app \
- && mkdir -p /mnt/uploads && chown app:app /mnt/uploads
+ && useradd --system --uid 10001 --gid app --home /app --no-create-home app
 WORKDIR /app
 COPY --from=build /src/target/invoice-*.jar /app/invoice.jar
 COPY --from=build /src/agent/applicationinsights-agent.jar /app/applicationinsights-agent.jar
 USER app
 EXPOSE 8080
-# /mnt/uploads: the Azure Files share mounted by App Service (attachments).
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -javaagent:/app/applicationinsights-agent.jar" \
     SPRING_PROFILES_ACTIVE=prod \
-    SERVER_PORT=8080 \
-    INVOICE_UPLOAD_DIR=/mnt/uploads
+    SERVER_PORT=8080
 ENTRYPOINT ["java", "-jar", "/app/invoice.jar"]
