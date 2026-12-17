@@ -34,8 +34,7 @@
 
             <form th:action="@{/payments/save}"
                   th:object="${payment}"
-                  method="post"
-                  enctype="multipart/form-data">
+                  method="post">
 
                 <input type="hidden" th:field="*{idPayment}">
 
@@ -124,19 +123,8 @@
                         or leave both empty. WHT is in the invoice currency.
                     </p>
 
-                    <!-- 4. Attachment | Note -->
+                    <!-- 4. Note -->
                     <div class="form-grid">
-                        <div>
-                            <label for="attachment" class="form-label">
-                                Attachment
-                                <span class="required" th:if="${payment.idPayment == null}">*</span>
-                                <span class="optional-label" th:if="${payment.idPayment != null}">Optional</span>
-                            </label>
-                            <input type="file" id="attachment" name="attachment" class="form-control"
-                                   accept=".pdf,.png,.jpg,.jpeg,.xls,.xlsx,.doc,.docx,.csv"
-                                   th:required="${payment.idPayment == null}">
-                            <p class="form-text">PDF, PNG, JPG, Excel, Word or CSV.</p>
-                        </div>
                         <div>
                             <label for="note" class="form-label">
                                 History note <span class="optional-label">Optional</span>

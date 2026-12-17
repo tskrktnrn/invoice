@@ -1,7 +1,7 @@
 -- =====================================================================
 -- data.sql - reference data of the Invoice Manager (run it after table.sql)
---   currencies, statuses (payment, GP invoice, user), countries and roles.
---   No user: the first administrator is created by the application, see FirstAdminInitializer. No client: they are entered in the application.
+--   currencies, statuses (payment, GP invoice, user), countries, roles, and the first administrator (section 2):
+--   change its password at the first login. No client: they are entered in the application.
 -- Safe to run again: a row that already exists is never inserted twice.
 -- =====================================================================
 

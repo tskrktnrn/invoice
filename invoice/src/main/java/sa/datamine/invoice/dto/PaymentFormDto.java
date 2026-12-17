@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.web.multipart.MultipartFile;
 
 @Data
 public class PaymentFormDto {
@@ -29,7 +28,6 @@ public class PaymentFormDto {
 
     private Integer receivedCurrencyId;
 
-    private MultipartFile attachment;
 
     private String note;
 }

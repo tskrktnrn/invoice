@@ -84,14 +84,14 @@ public class PaymentDetailsService {
         return detail;
     }
 
-    /** Removes one GP invoice; history entries attached to it are deleted with it. Always allowed. */
+    /** Removes one GP invoice; its history entries are kept, without their link to it. Always allowed. */
     public void deleteDetail(Integer idPayment, Integer idDetail, Integer userId) {
         PaymentMatchingDto group = matchingService.loadGroup(idPayment);
         PaymentDetails detail = findDetail(group, idDetail);
         Set<Integer> affected = group.getPaymentIds();
         Integer owner = detail.getPayment().getIdPayment();
 
-        historyRepository.deleteForPaymentDetails(List.of(idDetail));
+        historyRepository.detachFromPaymentDetails(List.of(idDetail));
         detailsRepository.delete(detail);
         detailsRepository.flush();
 

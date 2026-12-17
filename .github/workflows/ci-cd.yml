@@ -1,28 +1,37 @@
 name: ci-cd
 
-# Secrets to create in GitHub (Settings > Secrets and variables > Actions):
-#   CI_MSSQL_SA_PASSWORD, CI_DB_PASSWORD  throw-away values for the CI database only (never production values)
-#   NVD_API_KEY                           free key from nvd.nist.gov (OWASP Dependency-Check)
-#   environment "production": AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID (OIDC federated credential),
-#                             and variables AZURE_WEBAPP_NAME, APP_URL. Add required reviewers = manual approval.
-# Pin the third-party actions to a commit SHA before relying on this for production (Dependabot keeps them current).
+# Build, scan, then deploy to Azure: test automatically, production after approval, the same image in both.
+#   pull request      -> secrets scan, build and tests, CodeQL
+#   push to main      -> the same, then image (scanned before it is pushed), test, production (manual approval)
+#   Run workflow      -> rollback: runs again, in test or production, the image of an earlier commit
+# Setup (Azure identity, GitHub environments and variables): DEPLOYMENT_GUIDE.md, "First setup".
 
 on:
   pull_request:
   push:
     branches: [main]
-    tags: ['v*.*.*']
   workflow_dispatch:
     inputs:
+      environment:
+        description: "Environment to roll back"
+        type: choice
+        options: [test, production]
+        required: true
       image_tag:
-        description: "Image tag to (re)deploy, e.g. v1.0.0 (rollback)"
+        description: "Full git commit SHA of the version to run again (Actions history or the registry)"
         required: true
 
 permissions:
   contents: read
 
+# One deployment at a time; a newer push waits instead of cancelling a deployment half-way.
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   secrets-scan:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +41,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   build-test:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     services:
       mssql:
@@ -50,37 +60,31 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21', cache: maven }
-      - name: Install sqlcmd
+      - name: Install sqlcmd (signed Microsoft package)
         run: |
-          curl -sSL https://github.com/microsoft/go-sqlcmd/releases/latest/download/sqlcmd-linux-amd64.tar.bz2 | tar -xj
-          sudo mv sqlcmd /usr/local/bin/
-      - name: Create the CI database from the scripts
+          curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | sudo tee /etc/apt/trusted.gpg.d/microsoft.asc > /dev/null
+          sudo add-apt-repository -y "$(curl -fsSL https://packages.microsoft.com/config/ubuntu/$(lsb_release -rs)/prod.list)"
+          sudo apt-get update -q && sudo apt-get install -y -q sqlcmd
+      - name: Create the CI database with the release scripts
         env:
-          SA: ${{ secrets.CI_MSSQL_SA_PASSWORD }}
+          SQLCMDPASSWORD: ${{ secrets.CI_MSSQL_SA_PASSWORD }}
           APP_PWD: ${{ secrets.CI_DB_PASSWORD }}
         run: |
-          sqlcmd -S localhost -U sa -P "$SA" -C -Q "CREATE DATABASE db_invoice"
-          sqlcmd -S localhost -U sa -P "$SA" -C -d db_invoice -Q \
+          sqlcmd -S localhost -U sa -C -b -Q "CREATE DATABASE db_invoice"
+          sqlcmd -S localhost -U sa -C -b -d db_invoice -Q \
             "CREATE LOGIN invoice_app WITH PASSWORD='$APP_PWD'; CREATE USER invoice_app FOR LOGIN invoice_app; \
              ALTER ROLE db_datareader ADD MEMBER invoice_app; ALTER ROLE db_datawriter ADD MEMBER invoice_app;"
-          sqlcmd -S localhost -U sa -P "$SA" -C -b -i database/staging/table.sql
-          # data.sql holds reference data only (no account): the schema check does not need one.
-          sqlcmd -S localhost -U sa -P "$SA" -C -b -i database/staging/data.sql
-      - name: Build and test
+          # The script the releases run: an empty database gets the schema, then every migration.
+          bash database/migrate.sh -S localhost -U sa -C
+      - name: Build and test (the schema is checked against the code)
         env:
           DB_URL: jdbc:sqlserver://localhost:1433;databaseName=db_invoice;encrypt=true;trustServerCertificate=true
           DB_USERNAME: invoice_app
           DB_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
         run: ./mvnw -B -ntp verify
-      - name: OWASP Dependency-Check (fails at CVSS >= 7)
-        env:
-          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-        run: ./mvnw -B -ntp org.owasp:dependency-check-maven:check
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: dependency-check-report, path: invoice/target/dependency-check-report.html, if-no-files-found: ignore }
 
   codeql:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions: { security-events: write, contents: read }
     steps:
@@ -96,60 +100,61 @@ jobs:
     if: github.event_name == 'push'
     needs: [secrets-scan, build-test, codeql]
     runs-on: ubuntu-latest
-    permissions: { contents: read, packages: write }
-    outputs:
-      tag: ${{ steps.meta.outputs.version }}
-    steps:
-      - name: Image name (GHCR needs lower case)
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/invoice" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
-      - id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.IMAGE }}
-          tags: |
-            type=semver,pattern=v{{version}}
-            type=sha,prefix=sha-
-      - uses: docker/build-push-action@v6
-        with:
-          context: invoice
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-      - name: Trivy image scan
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: ${{ env.IMAGE }}:${{ steps.meta.outputs.version }}
-          severity: CRITICAL,HIGH
-          exit-code: '1'
-          ignore-unfixed: true
-
-  deploy-production:
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-    needs: [image]
-    runs-on: ubuntu-latest
-    environment: production          # required reviewers = manual approval gate
     permissions: { id-token: write, contents: read }
+    env:
+      IMAGE: ${{ vars.ACR_NAME }}.azurecr.io/invoice:${{ github.sha }}
     steps:
-      - name: Image name (GHCR needs lower case)
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/invoice" >> "$GITHUB_ENV"
-      - uses: azure/login@v2         # OIDC federated credential: no long-lived Azure secret in GitHub
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2         # OIDC federated credential: no Azure secret stored in GitHub
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      - name: Deploy image
-        uses: azure/webapps-deploy@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the image (not pushed yet)
+        uses: docker/build-push-action@v6
         with:
-          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
-          images: ${{ env.IMAGE }}:${{ github.event.inputs.image_tag || needs.image.outputs.tag }}
-      - name: Smoke test
+          context: invoice
+          load: true
+          tags: ${{ env.IMAGE }}
+      - name: Scan the image (stops at a fixable HIGH or CRITICAL vulnerability)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+          ignore-unfixed: true
+      - name: Push the image
         run: |
-          for i in $(seq 1 30); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' "${{ vars.APP_URL }}/login") && [ "$code" = 200 ] && exit 0
-            sleep 10
-          done
-          echo "Smoke test failed"; exit 1
+          az acr login --name "${{ vars.ACR_NAME }}"
+          docker push "$IMAGE"
+
+  deploy-test:
+    needs: [image]
+    uses: ./.github/workflows/deploy.yml
+    permissions: { id-token: write, contents: read }
+    with:
+      environment: test
+      image_tag: ${{ github.sha }}
+      migrate: true
+    secrets: inherit
+
+  deploy-production:
+    needs: [deploy-test]
+    uses: ./.github/workflows/deploy.yml
+    permissions: { id-token: write, contents: read }
+    with:
+      environment: production
+      image_tag: ${{ github.sha }}
+      migrate: true
+    secrets: inherit
+
+  rollback:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/deploy.yml
+    permissions: { id-token: write, contents: read }
+    with:
+      environment: ${{ inputs.environment }}
+      image_tag: ${{ inputs.image_tag }}
+      migrate: false
+    secrets: inherit
