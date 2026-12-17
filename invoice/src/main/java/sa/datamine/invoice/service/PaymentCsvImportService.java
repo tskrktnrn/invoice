@@ -71,8 +71,9 @@ import sa.datamine.invoice.repository.PaymentStatusRepository;
  *       Amount, Finance comment. Headers in any order; amounts in ZAR or in USD. A debit is money received from the
  *       bank and gives a payment: the description is "Reference - Journal Entry"; the client is the one with that
  *       exact name (none when no client, or several, have it). A credit (column Originating Credit Amount, optional)
- *       gives a GP invoice VALIDATED at once: GP ID = Journal Entry, amount = the credit, date = TRX Date; a credit
- *       without journal entry is ignored, one whose GP ID already exists is skipped. In both cases the finance comment
+ *       gives a GP invoice VALIDATED at once: GP ID = Journal Entry ("-2", "-3"... when several credits of the file
+ *       share it, "NO JE date amount" without journal entry), amount = the credit, date = TRX Date; a credit whose GP
+ *       ID is already in the database is skipped (already imported). In both cases the finance comment
  *       goes into the note of the first history row. Rows without a date, or with neither debit nor credit, are
  *       ignored. At import, the GP invoices (credits) of a client found by its name are linked to the payments
  *       (debits) of that client in the same file: its payments are linked together when there are several
@@ -320,8 +321,8 @@ public class PaymentCsvImportService {
         PaymentImportDto result = emptyResult(fileName, layout.format(), headers);
         Currency currency = currency(layout.currencyCode());
         Map<String, Client> clients = clientsByName();
-        // GP IDs already used, whatever their case: those in the database, then those given earlier in the file.
-        Set<String> references = gpColumn == null ? Set.of() : new HashSet<>(gpInvoiceRepository.findAllReferencesLowerCase());
+        GpReferences references = new GpReferences(gpColumn == null ? Set.of()
+                : new HashSet<>(gpInvoiceRepository.findAllReferencesLowerCase()));
         for (Row row : sheet) {
             if (row.getRowNum() == sheet.getFirstRowNum()) {
                 continue;
@@ -343,8 +344,7 @@ public class PaymentCsvImportService {
             String creditAmount = gpColumn == null ? "" : values.get(6);
             String comment = values.get(5).isEmpty() ? null : values.get(5);
             boolean debit = hasAmount(amount);
-            // A credit without journal entry has no GP ID: ignored like a row without amount.
-            if (date.isEmpty() || (!debit && (!hasAmount(creditAmount) || values.get(1).isEmpty()))) {
+            if (date.isEmpty() || (!debit && !hasAmount(creditAmount))) {
                 result.getIgnoredRows().add(index);
                 continue;
             }
@@ -395,24 +395,62 @@ public class PaymentCsvImportService {
     }
 
     /**
-     * A credit of an unallocated sheet: a GP invoice whose GP ID is the journal entry, its amount the credit and its
-     * date the TRX date (a credit without journal entry never comes here: it is ignored). A GP ID already used (in
-     * the database or earlier in the file) is skipped, not imported.
+     * The GP IDs of the credits of a file. The GP ID is unique in the database, so a credit gets: its journal entry;
+     * "journal entry-2", "-3"... for the next credits of the file with the same journal entry; "NO JE yyyy-MM-dd
+     * amount" for a credit without journal entry (same suffix if several). The GP ID depends only on the file, so
+     * importing it again gives the same GP IDs, and those already in the database are skipped (already imported).
+     */
+    private static final class GpReferences {
+
+        private final Set<String> inDatabase;
+        private final Set<String> inFile = new HashSet<>();
+        private final Map<String, Integer> occurrences = new HashMap<>();
+
+        GpReferences(Set<String> inDatabase) {
+            this.inDatabase = inDatabase;
+        }
+
+        /** The GP ID of the next credit whose GP ID would be this base. */
+        String next(String base) {
+            String key = base.toLowerCase(Locale.ROOT);
+            String reference;
+            do {
+                int occurrence = occurrences.merge(key, 1, Integer::sum);
+                reference = occurrence == 1 ? base : base + "-" + occurrence;
+            } while (!inFile.add(reference.toLowerCase(Locale.ROOT)));
+            return reference;
+        }
+
+        boolean inDatabase(String reference) {
+            return inDatabase.contains(reference.toLowerCase(Locale.ROOT));
+        }
+    }
+
+    /**
+     * A credit of an unallocated sheet: a GP invoice, its GP ID given by {@link GpReferences} (the journal entry in
+     * most cases), its amount the credit and its date the TRX date. A GP ID already in the database is skipped, not
+     * imported (the row was already imported).
      */
     private static void addGpInvoice(PaymentImportDto result, List<String> values, String creditAmount, String comment,
-            Currency currency, Set<String> references, int index, String position, Client client) {
+            Currency currency, GpReferences references, int index, String position, Client client) {
         try {
-            String reference = values.get(1);
-            if (reference.length() > GP_REFERENCE_MAX) {
-                throw new BusinessException("a journal entry longer than " + GP_REFERENCE_MAX + " characters ("
-                        + reference + ")");
-            }
             GpInvoice gpInvoice = new GpInvoice();
-            gpInvoice.setReference(reference);
             gpInvoice.setAmount(parseAmount(creditAmount));
             gpInvoice.setCurrency(currency);
             gpInvoice.setDateInvoice(parseStandardDate(values.get(0)).toLocalDate());
-            if (!references.add(reference.toLowerCase(Locale.ROOT))) {
+            String journalEntry = values.get(1);
+            String reference = references.next(journalEntry.isEmpty()
+                    ? "NO JE " + gpInvoice.getDateInvoice() + " " + gpInvoice.getAmount().toPlainString()
+                    : journalEntry);
+            if (reference.length() > GP_REFERENCE_MAX) {
+                throw new BusinessException("a GP ID longer than " + GP_REFERENCE_MAX + " characters (" + reference
+                        + "): shorten the journal entry");
+            }
+            gpInvoice.setReference(reference);
+            if (!reference.equals(journalEntry)) {
+                result.getGpGeneratedReferences().put(index, reference);
+            }
+            if (references.inDatabase(reference)) {
                 result.getGpExistingRows().add(index);
                 return;
             }
@@ -474,7 +512,7 @@ public class PaymentCsvImportService {
         return new PaymentImportDto(fileName, format, headers, new ArrayList<>(), new LinkedHashSet<>(),
                 new LinkedHashSet<>(), new ArrayList<>(), new ArrayList<>(),
                 new LinkedHashSet<>(), new LinkedHashSet<>(), new ArrayList<>(), new ArrayList<>(),
-                new ArrayList<>(), new LinkedHashSet<>());
+                new ArrayList<>(), new LinkedHashSet<>(), new HashMap<>());
     }
 
     /**

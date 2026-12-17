@@ -1,6 +1,7 @@
 package sa.datamine.invoice.dto;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -27,7 +28,7 @@ public class PaymentImportDto {
     /** Data rows read, as they are in the file (the header and the empty rows are not included). */
     private final List<List<String>> rows;
 
-    /** Positions (in rows) of the rows ignored: no date, no credit (HSBC), neither credit nor debit (unallocated). */
+    /** Positions (in rows) of the rows ignored: no date, no credit (HSBC), neither debit nor credit (unallocated). */
     private final Set<Integer> ignoredRows;
 
     /** Positions (in rows) of the rows whose client name is not the name of one client (unallocated file). */
@@ -42,7 +43,7 @@ public class PaymentImportDto {
     /** Positions (in rows) of the credits that give a GP invoice (unallocated file). */
     private final Set<Integer> gpInvoiceRows;
 
-    /** Positions (in rows) of the credits skipped: their GP ID (journal entry) already exists. */
+    /** Positions (in rows) of the credits skipped: their GP ID already exists in the database (already imported). */
     private final Set<Integer> gpExistingRows;
 
     /** One GP invoice per credit taken, not saved during the preview (its status is given at import). */
@@ -56,6 +57,12 @@ public class PaymentImportDto {
 
     /** Positions (in rows) of the credits (GP invoices) linked at import to the payments of their client in the file. */
     private final Set<Integer> gpLinkedRows;
+
+    /**
+     * The GP ID given to a credit (by its position in rows) when it is not its journal entry as is: a journal entry
+     * shared by several credits ("57815-2" for the second one), or a credit without journal entry ("NO JE ...").
+     */
+    private final Map<Integer, String> gpGeneratedReferences;
 
     public int getRowsRead() {
         return rows.size();

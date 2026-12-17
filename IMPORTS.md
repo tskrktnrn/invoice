@@ -23,7 +23,7 @@ Ce document décrit ce que font les deux imports de l'application, ligne par lig
 |---|---|---|
 | **Importée** | La ligne crée (ou met à jour) un enregistrement. | Compteur « to import » de l'aperçu. |
 | **Ignorée** | La ligne ne contient pas de quoi créer quelque chose (pas de date, pas de montant…). Elle est laissée de côté **sans bloquer** l'import. | Ligne grisée, badge **Ignored**. |
-| **Sautée** (factures GP uniquement) | La ligne est valide, mais la facture GP existe déjà. | Badge **GP ID already exists: skipped**. |
+| **Sautée** (factures GP uniquement) | La ligne est valide, mais son GP ID est déjà en base : elle a déjà été importée. | Badge **GP ID already in the database: skipped**. |
 
 Une ligne **vide** (toutes les cellules lues sont vides) n'est ni importée ni ignorée : elle n'est pas comptée du tout.
 
@@ -91,8 +91,8 @@ Un montant est considéré comme **donné** s'il contient au moins un chiffre de
 |---|---|---|---|---|
 | vide | – | – | – | **Ignorée** |
 | oui | oui | (peu importe) | (peu importe) | **Paiement** (le crédit éventuel de la même ligne n'est pas lu) |
-| oui | non | oui | oui | **Facture GP** (ou **sautée** si son GP ID existe déjà) |
-| oui | non | oui | vide | **Ignorée** (pas de GP ID possible) |
+| oui | non | oui | oui | **Facture GP**, GP ID = Journal Entry (`-2`, `-3`… s'il est partagé ; **sautée** si ce GP ID est déjà en base) |
+| oui | non | oui | vide | **Facture GP**, GP ID généré `NO JE <date> <montant>` |
 | oui | non | non | – | **Ignorée** |
 
 Un paiement n'a pas besoin de Journal Entry : il lui faut seulement une `Reference` ou un `Journal Entry` pour sa
@@ -120,17 +120,30 @@ client à un mauvais). Le client se choisit ensuite avec *Edit payment*.
 
 | Champ de la facture GP | Vient de |
 |---|---|
-| GP ID | `Journal Entry` (50 caractères maximum) |
+| GP ID | `Journal Entry` (voir ci-dessous les GP ID générés ; 50 caractères maximum, suffixe compris) |
 | Montant | `Originating Credit Amount` |
 | Devise | ZAR ou USD selon le fichier |
 | Date de la facture | `TRX Date` |
 | Statut | **VALIDATED** directement (pas de validation par un admin) |
 | Historique | Une ligne VALIDATED, même note que pour un paiement (« Imported from … », + Finance comments) |
 
-**Sautée** (badge *GP ID already exists: skipped*, ne bloque pas) : le GP ID existe déjà **en base**, ou a déjà été
-donné **plus haut dans le même fichier** (sans tenir compte de la casse). La deuxième ligne n'est pas importée.
+**Tous les crédits sont importés**, même sans Journal Entry. Le GP ID devant être unique (contrainte de la base, qui
+n'est pas modifiée), il est généré quand le Journal Entry ne suffit pas :
 
-**Arrête l'import** : Journal Entry de plus de 50 caractères, date ou montant illisible, montant négatif.
+| Cas | GP ID donné | Exemple |
+|---|---|---|
+| Journal Entry utilisé par un seul crédit du fichier | Le Journal Entry | `57815` |
+| Journal Entry partagé par plusieurs crédits du fichier (une écriture GJ pour plusieurs clients) | Le 1er garde le Journal Entry, les suivants reçoivent `-2`, `-3`… dans l'ordre du fichier | `57815`, `57815-2`, `57815-3` |
+| Pas de Journal Entry | `NO JE` + date (`yyyy-MM-dd`) + montant (même suffixe s'il y en a plusieurs identiques) | `NO JE 2022-02-01 63266.87` |
+
+L'aperçu affiche « GP ID: … » sur chaque crédit dont le GP ID est généré.
+
+Le GP ID ne dépend que du fichier : **réimporter le même fichier redonne les mêmes GP ID**, qui sont alors sautés.
+
+**Sautée** (badge *GP ID already in the database: skipped*, ne bloque pas) : le GP ID est déjà **en base** (sans
+tenir compte de la casse), la ligne a donc déjà été importée.
+
+**Arrête l'import** : GP ID de plus de 50 caractères, date ou montant illisible, montant négatif.
 
 ### Liaison automatique des factures GP aux paiements du client
 
@@ -148,7 +161,7 @@ Une facture GP **n'est pas liée** (elle est créée seule) quand :
 
 - le nom du client de sa ligne n'est pas trouvé (ou est porté par plusieurs clients) ;
 - le client n'a **aucun débit** (paiement) dans le fichier ;
-- elle a été sautée (GP ID déjà existant).
+- elle a été sautée (GP ID déjà en base).
 
 L'aperçu l'indique sur chaque crédit : « Credit: GP invoice, linked to the payments of its client » ou « … not linked
 (client not found, or no payment of the client in the file) ».
@@ -250,5 +263,8 @@ feuille ne les a, l'import est refusé.
 - Le **Net amount** d'un client (liste des clients, dashboard) ne compte une facture GP que si elle est liée à un de
   ses paiements : une GP non liée n'est rattachée à aucun client.
 - **Un même Journal Entry peut couvrir plusieurs lignes de crédit** (par exemple une écriture GJ pour plusieurs
-  clients). Le GP ID devant être unique, seule la première ligne devient une facture GP ; les suivantes sont
-  **sautées**.
+  clients) : chacune devient une facture GP, avec un suffixe `-2`, `-3`… à partir de la deuxième. Le suffixe suit
+  l'**ordre des lignes** : si on réimporte un fichier où ces lignes ont changé d'ordre ou où une ligne a été insérée
+  avant, les GP ID ne correspondent plus aux mêmes lignes (une ligne peut être sautée à tort, ou créée en double).
+- Si une facture GP saisie à la main porte déjà le Journal Entry d'un crédit (par exemple `57815`), ce crédit est
+  sauté comme s'il avait déjà été importé.

@@ -551,9 +551,12 @@ sont stockées en **UTC** et affichées en heure locale. Toute action qui modifi
   **Débit = argent reçu de la banque = paiement** (Originating Debit Amount, obligatoire) ; **crédit = facture GP**
   (décision du 26/11, qui inverse celle du 19/11). Les **crédits** (colonne facultative Originating Credit Amount,
   ligne sans débit) deviennent des **factures GP** (`gp_invoice`) **VALIDATED** dès l'import (une seule ligne
-  d'historique) : GP ID = Journal Entry (50 caractères max ; crédit sans Journal Entry → ligne ignorée), montant = crédit, date =
-  TRX Date, Finance Comments dans la note de leur 1re ligne d'historique ; un GP ID déjà existant (base ou plus haut
-  dans le fichier) est sauté et signalé à l'aperçu (décision du 19/11).
+  d'historique) : GP ID = Journal Entry (50 caractères max, suffixe compris), montant = crédit, date =
+  TRX Date, Finance Comments dans la note de leur 1re ligne d'historique. **Tous les crédits sont importés**
+  (décision du 09/12, sans changer la base : `reference` reste unique et obligatoire) : un Journal Entry partagé par
+  plusieurs crédits du fichier donne `JE`, `JE-2`, `JE-3`… dans l'ordre du fichier ; un crédit sans Journal Entry
+  donne `NO JE <yyyy-MM-dd> <montant>` ; le GP ID ne dépend que du fichier, un GP ID déjà **en base** est sauté
+  (déjà importé) et signalé à l'aperçu.
   Deux fichiers unallocated, reconnus par leurs en-têtes : **ZAR** (feuille FNB : Client Name, Finance Comments) et
   **USD** (feuille Data : Originating Master Name comme nom client, Finance comment) ; montants Originating en ZAR
   ou en USD. `Finance comment` est exigé côté USD : il distingue la feuille Data de ses copies (Data (2), Detail1)

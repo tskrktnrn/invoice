@@ -75,9 +75,9 @@
             <strong th:text="|${#numbers.formatInteger(preview.gpImported, 1, 'COMMA')} GP invoice${preview.gpImported == 1 ? '' : 's'} to import|">1 GP invoice to import</strong>
             (<span th:text="|${#numbers.formatInteger(preview.gpLinked, 1, 'COMMA')} linked to the payments of their client|">1 linked to the payments of their client</span>)<th:block
                 th:if="${preview.gpExisting > 0}">
-            (<span th:text="|${preview.gpExisting} skipped|">1 skipped</span>: GP ID already exists)</th:block>,</th:block>
+            (<span th:text="|${preview.gpExisting} skipped|">1 skipped</span>: GP ID already in the database, already imported)</th:block>,</th:block>
             <span th:text="|${preview.ignored} row${preview.ignored == 1 ? '' : 's'} ignored|">1 row ignored</span>
-            (no date, no credit amount in an HSBC file, or neither debit nor credit, or a credit without journal entry, in an unallocated file)<th:block
+            (no date, no credit amount in an HSBC file, or neither debit nor credit in an unallocated file)<th:block
                 th:if="${!preview.clientNotFoundRows.isEmpty()}">,
             <span th:text="|${preview.clientNotFoundRows.size()} without client|">1 without client</span>
             (client name not found)</th:block>.
@@ -107,7 +107,9 @@
                         <span th:if="${preview.clientNotFoundRows.contains(row.index)}" class="no-description">Client not found: left empty</span>
                         <span th:if="${preview.gpInvoiceRows.contains(row.index)}" class="no-description"
                               th:text="${preview.gpLinkedRows.contains(row.index)} ? 'Credit: GP invoice, linked to the payments of its client' : 'Credit: GP invoice, not linked (client not found, or no payment of the client in the file)'">Debit: GP invoice</span>
-                        <span th:if="${preview.gpExistingRows.contains(row.index)}" class="status-badge" data-status="IGNORED">GP ID already exists: skipped</span>
+                        <span th:if="${preview.gpExistingRows.contains(row.index)}" class="status-badge" data-status="IGNORED">GP ID already in the database: skipped</span>
+                        <span th:if="${preview.gpGeneratedReferences.containsKey(row.index)}" class="no-description"
+                              th:text="|GP ID: ${preview.gpGeneratedReferences.get(row.index)}|">GP ID: 57815-2</span>
                     </td>
                 </tr>
                 </tbody>
@@ -178,7 +180,7 @@
                     </thead>
                     <tbody>
                     <tr><td>TRX Date</td><td>Yes</td><td>Date, or M/d/yyyy (11/3/2026)</td><td>Payment date; GP invoice date for a credit</td></tr>
-                    <tr><td>Journal Entry</td><td>One of Reference, Journal Entry; a credit without it is ignored</td><td>Text, 50 characters maximum for a credit</td><td>Description, after the reference: "Reference - Journal Entry"; GP ID for a credit</td></tr>
+                    <tr><td>Journal Entry</td><td>One of Reference, Journal Entry, for a debit; may be empty for a credit</td><td>Text, 50 characters maximum for a credit (suffix included)</td><td>Description, after the reference: "Reference - Journal Entry"; GP ID for a credit ("-2", "-3"... when several credits of the file share it; "NO JE date amount" when empty)</td></tr>
                     <tr><td>Reference</td><td>One of Reference, Journal Entry</td><td>Text</td><td>Description</td></tr>
                     <tr><td>Client Name (ZAR) / Originating Master Name (USD)</td><td>Yes (may be empty)</td><td>The exact name of a client</td><td>Client (left empty when no client, or several, have that name)</td></tr>
                     <tr><td>Originating Debit Amount</td><td>Yes</td><td>1250.50, 1,250.50 or 1.250,50</td><td>Amount received (a debit is money received from the bank)</td></tr>
@@ -190,7 +192,7 @@
             <p class="form-text">A credit (GP invoice) whose client is found is linked to the debits (payments) of that client in
                 the same file: those payments are linked together when there are several, and the GP invoice is linked to them.</p>
             <p class="form-text">In ZAR or in USD, by the kind of file. A debit gives a payment; a credit (row without debit) gives a GP invoice
-                VALIDATED at once, skipped when its GP ID already exists. Rows with neither, and credits without journal entry, are ignored.</p>
+                VALIDATED at once, skipped when its GP ID is already in the database (the row was already imported). Only the rows with neither are ignored.</p>
 
             <p class="form-text">In every layout the invoice amount is the amount received, in the same currency. The client of the bank layouts is left empty: enter it afterwards with Edit payment.</p>
         </div>
