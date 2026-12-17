@@ -30,7 +30,7 @@ L'application suit ce rapprochement, paiement par paiement, jusqu'à ce que le t
 
 | Objet                                     | Ce que c'est                                                                          | Points clés                                                                                                                                                                                                                                         |
 | ----------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Payment**                               | Un paiement reçu en banque                                                           | Date, montant reçu + devise reçue (USD ou ZAR uniquement), client (obligatoire à la création, facultatif en édition), invoice amount + devise (optionnels, toujours ensemble, n'importe quelle devise), WHT (optionnel), **description obligatoire** (NOT NULL, migration 021), pièces jointes (obligatoires à la création, 20 MB max), note |
+| **Payment**                               | Un paiement reçu en banque                                                           | Date, montant reçu + devise reçue (USD ou ZAR uniquement), client (obligatoire à la création, facultatif en édition), invoice amount + devise (optionnels, toujours ensemble, n'importe quelle devise), WHT (optionnel), **description obligatoire** (NOT NULL, migration 021), note (aucune pièce jointe : décision du 15/12) |
 | **Client**                                | Celui qui paie                                                                        | Nom (= ce que donne la banque : nom, société, compte),**CID** = ID interne (CID001…), optionnel mais **unique** (migrations 020 et 022), pays (**optionnel**, migration 023), **Id link** (clients liés)                                                                                                  |
 | **GP invoice**                            | Facture du système GP                                                                | GP ID unique (sans tenir compte de la casse), montant > 0, devise, date (optionnelle), statut PENDING VALIDATION → VALIDATED                                                                                                                        |
 | **Lien GP** (`payment_details`)           | Une GP invoice rattachée à un paiement                                              | Une GP invoice appartient à**un seul** paiement                                                                                                                                                                                                     |
@@ -44,9 +44,8 @@ L'application suit ce rapprochement, paiement par paiement, jusqu'à ce que le t
    - Soit **import** d'un relevé : HSBC (USD) ou standard (ZAR), en CSV ou en Excel. Les paiements arrivent sans
      client ni invoice amount (mais toujours avec date, montant, devise et description), au statut NOT MATCHED,
      avec la note « Imported from fichier ».
-   - Soit **création manuelle** (New payment), avec la pièce jointe, le client et la description. Pièce jointe :
-     PDF, PNG, JPG, Excel, Word ou CSV seulement, et son contenu doit correspondre à son extension (un fichier
-     renommé est refusé). PDF et images s'ouvrent dans le navigateur, les autres se téléchargent.
+   - Soit **création manuelle** (New payment), avec le client et la description. Aucun fichier bancaire n'est joint
+     ni enregistré (décision du 15/12).
 2. **On le complète** (Edit payment, puis retour sur la vue du paiement) : le client (facultatif en édition, pour
    pouvoir corriger un paiement importé sans client), puis l'**invoice amount** et sa devise. La date se saisit
    sans heure (un paiement garde son heure d'origine si on ne change pas le jour). Tant qu'il n'y a pas
@@ -110,8 +109,9 @@ Le statut se calcule dans cet ordre ; la première règle vraie gagne :
   - dans un groupe de deux, délier l'un dissout le groupe ;
   - « Unlink all » dissout le groupe : **tous les liens GP sont supprimés** et chaque paiement revient en NOT MATCHED.
 - Un paiement lié **ne peut pas être supprimé** : il faut d'abord le délier.
-- **Supprimer un paiement** supprime aussi son historique, ses liens GP, ses pièces jointes **et leurs fichiers** dans le
-  dossier d'upload (une fois la suppression validée en base ; un fichier verrouillé reste sur le disque).
+- **Supprimer un paiement** supprime aussi son historique et ses liens GP.
+- **Retirer un lien GP** (ou « Unlink all ») **garde l'historique** : les lignes de statut et les notes restent, seul leur
+  lien vers la GP retirée est effacé (décision du 15/12).
 - **Modifier un paiement lié** : son client change, **celui des autres ne change jamais** ; le nouveau client doit être
   le même que celui des autres ou lié avec lui, sinon c'est refusé (« choisis un client lié, ou délie le paiement »).
 

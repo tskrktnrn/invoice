@@ -1,9 +1,6 @@
 package sa.datamine.invoice.controller;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -11,13 +8,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.UrlResource;
 import org.springframework.data.domain.Page;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -47,7 +39,6 @@ import sa.datamine.invoice.entity.PaymentStatus;
 import sa.datamine.invoice.exception.BusinessException;
 import sa.datamine.invoice.security.CustomUserDetails;
 import sa.datamine.invoice.service.AuditService;
-import sa.datamine.invoice.service.AttachmentType;
 import sa.datamine.invoice.service.AuditSnapshot;
 import sa.datamine.invoice.service.ClientService;
 import sa.datamine.invoice.service.CurrencyService;
@@ -56,7 +47,7 @@ import sa.datamine.invoice.service.PaymentCsvImportService;
 import sa.datamine.invoice.service.PaymentMatchingService;
 import sa.datamine.invoice.service.PaymentService;
 
-/** Payment list (with filters), form, view page, attachments and deletion. Every change is written to the audit log. */
+/** Payment list (with filters), form, view page and deletion. Every change is written to the audit log. */
 @Controller
 @RequestMapping("/payments")
 @RequiredArgsConstructor
@@ -96,8 +87,6 @@ public class PaymentController {
         model.addAttribute("rows", result.getContent());
         model.addAttribute("latestHistoryByPayment",
                 paymentService.findLatestHistoryByPayment(payments));
-        model.addAttribute("attachmentsByPayment",
-                paymentService.findAttachmentsByPayment(payments));
         var statuses = paymentService.findStatuses();
         var clients = clientService.findAll();
         var countries = clientService.getCountries();
@@ -222,37 +211,6 @@ public class PaymentController {
         return uri.build().encode().toUriString();
     }
 
-    /**
-     * An attachment: PDF and images open in the browser, the other types download. Its content type comes from its
-     * extension (never guessed), and the sandbox policy stops any script it may hold from running.
-     */
-    @GetMapping("/attachments/{id}")
-    public ResponseEntity<Resource> previewAttachment(@PathVariable Integer id) {
-        var attachment = paymentService.findAttachment(id);
-        Path path = Paths.get(attachment.getPath()).toAbsolutePath().normalize();
-
-        try {
-            Resource resource = new UrlResource(path.toUri());
-            if (!resource.exists() || !resource.isReadable()) {
-                return ResponseEntity.notFound().build();
-            }
-
-            var type = AttachmentType.of(path.getFileName().toString());
-            ContentDisposition disposition = (type.isPresent() && type.get().isInline()
-                    ? ContentDisposition.inline() : ContentDisposition.attachment())
-                    .filename(attachment.getName(), StandardCharsets.UTF_8).build();
-
-            return ResponseEntity.ok()
-                    .contentType(type.map(known -> MediaType.parseMediaType(known.getContentType()))
-                            .orElse(MediaType.APPLICATION_OCTET_STREAM))
-                    .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
-                    .header("Content-Security-Policy", "sandbox")
-                    .body(resource);
-        } catch (IOException exception) {
-            return ResponseEntity.internalServerError().build();
-        }
-    }
-
     @GetMapping("/new")
     public String create(Model model) {
         PaymentFormDto form = new PaymentFormDto();
@@ -292,7 +250,6 @@ public class PaymentController {
         // Each pager keeps the page of the other table.
         model.addAttribute("gpPageBase", "/payments/view/" + id + "?historyPage=" + histories.getNumber() + "&");
         model.addAttribute("historyPageBase", "/payments/view/" + id + "?gpPage=" + gpLinks.getNumber() + "&");
-        model.addAttribute("attachmentsByPayment", paymentService.findAttachmentsByPayment(matching.getPayments()));
         model.addAttribute("gpInvoices", gpInvoiceService.findAll());
         model.addAttribute("currencies", currencyService.findAll());   // "New GP invoice" dialog, USD first
         model.addAttribute("detailsForm", new PaymentDetailsFormDto());
@@ -318,7 +275,7 @@ public class PaymentController {
             // A new payment goes back to the list; an edited one to its view.
             return creating ? "redirect:/payments" : "redirect:/payments/view/" + saved.getIdPayment();
         } catch (BusinessException exception) {
-            // Back to the form with what was typed (the attachment is chosen again) and the reason.
+            // Back to the form with what was typed and the reason.
             model.addAttribute("payment", payment);
             Flash.error(model, exception.getMessage());
             loadReferences(model);

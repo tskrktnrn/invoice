@@ -1096,23 +1096,6 @@ a:hover {
     font-style: italic;
 }
 
-.attachment-list {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-.attachment-link {
-    color: var(--accent);
-    font-size: 0.82rem;
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-.attachment-link:hover {
-    text-decoration: underline;
-}
-
 /* ---------- Forms: header, alerts, body (rows of .form-grid), footer ---------- */
 
 .form-header {

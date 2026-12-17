@@ -109,7 +109,7 @@ Validation (utilisée seulement par `UserFormDto`), Apache POI **5.4.1** (import
 ### 1.3 Dossiers
 - Racine git : `…\Finance_Invoice_20261027\invoice` (README.md vide, `CONVENTION.md`, `SCENARIO.md`,
   `DOCUMENTATION.docx`, `SKILL.md`, deux relevés Excel d'exemple, dossier `invoice/`).
-- Projet Maven : `…\invoice\invoice` (`pom.xml`, `src/`, `database/`, `docs/`, `uploads/` ignoré par git).
+- Projet Maven : `…\invoice\invoice` (`pom.xml`, `src/`, `database/`, `docs/`).
 - Le chemin contient des **espaces** (OneDrive) : toujours entre guillemets.
 - Packages `sa.datamine.invoice.` : `config`, `controller`, `dto`, `entity`, `exception`, `repository`, `security`,
   `service`.
@@ -528,10 +528,8 @@ sont stockées en **UTC** et affichées en heure locale. Toute action qui modifi
 - **Content-Security-Policy** (`SecurityConfig`) : scripts, styles et polices de l'application et des CDN déjà utilisés
   (jsDelivr, Google Fonts) seulement. **Aucun script ni style inline**, aucun `on…=` : le JS d'une page à part va dans
   son propre fichier de `/js` (ex. `audit.js`, URL passée par un attribut `data-*`). Un nouveau CDN s'ajoute à la CSP.
-- Fichiers joints (`AttachmentType`) : seulement PDF, PNG, JPG, Excel, Word, CSV ; l'extension doit correspondre au
-  **contenu** (signature des premiers octets). Nom de stockage en UUID, chemin vérifié dans le dossier d'envoi, limite
-  20 MB (page 413 dédiée). Servis avec le type de leur extension (jamais deviné), `inline` pour PDF et images,
-  téléchargés sinon, avec `Content-Security-Policy: sandbox`.
+- **Aucun fichier joint** : un paiement n'a pas de pièce jointe (décision du 15/12, migration `024`). Les fichiers
+  importés (relevés, clients ; 20 MB, page 413) sont lus en mémoire et jamais enregistrés.
 - Audit : l'IP est `getRemoteAddr()` ; `X-Forwarded-For` n'est **jamais** lu par le code (falsifiable). Sur Azure, le
   profil `prod` (`server.forward-headers-strategy=native`) fait remplacer par Tomcat l'adresse du frontal App Service,
   seul accès au conteneur, par celle du client.
@@ -627,7 +625,7 @@ Anglais, phrases complètes terminées par un point, **sujet nommé comme à l'�
 | Introuvable | `Sujet not found: it does not exist or has been deleted.` | (par `NotFoundException`) |
 | Succès | `<Subject> <identifier> <past participle>.` | `GP invoice S005 validated.` |
 | Bandeau | `État : raison. Que faire.` | `Matching blocked: this payment has no invoice amount yet…` |
-| Confirmation | `Verbe sujet identifiant ? Conséquence.` | `Delete payment ACC-1001 · 2026-11-03? Its GP invoice links, history and attachments are deleted too.` |
+| Confirmation | `Verbe sujet identifiant ? Conséquence.` | `Delete payment ACC-1001 · 2026-11-03? Its GP invoice links and history are deleted too.` |
 | Import | `The file cannot be imported: <position> has <problème>. Fix the file and import it again.` | `…CSV row 5 has an invalid amount (abc)…` |
 
 ### 8.4 Interdits
@@ -1076,12 +1074,11 @@ Chacune est une idée de l'assistant, **non décidée**. Priorité : A = importa
 | P7 | Le format de montant est implémenté **4 fois** (Thymeleaf ×28, `String.format` ×2, JS ×6) | un utilitaire Java et un objet d'expression Thymeleaf uniques ; en JS une fonction unique | B / M |
 | P8 | Les statuts sont des **chaînes** dans les services (`"NOT MATCHED"`) | enums `PaymentStatusCode`, `GpInvoiceStatusCode` (valeur = code de base), couleur CSS générée / vérifiée | B / M |
 | P9 | `UserFormDto` utilise Bean Validation, les autres formulaires non | une seule approche : contrôles dans les services (garder `@Valid` seulement si on l'étend partout) | B / S |
-| P10 | `PaymentController` (434 lignes) mélange liste, vue, enregistrement, import, pièces jointes | extraire `PaymentImportController` et `PaymentAttachmentController` | B / M |
+| P10 | `PaymentController` (434 lignes) mélange liste, vue, enregistrement, import | extraire `PaymentImportController` | B / M |
 | P11 | Nommage des index uniques : `UQ_client_cid` vs `UX_payment_details_gp_invoice_id` | `UQ_client_cid` a été renommé par la migration `022` mais garde `UQ_` ; renommer en `UX_` par une migration (à lancer par l'utilisateur) ou documenter l'écart | C / S |
 | P12 | `date_payment` est `DATETIME2` alors que l'heure n'est plus affichée (hack « garde l'heure si le jour ne change pas ») | passer la colonne en `DATE` (migration + entité + `LocalDate`) | B / M |
 | P13 | Messages dispersés (≈ 70 littéraux) | catalogue `messages.properties` + `MessageSource` ; test qui vérifie le format « quoi : raison. que faire. » | B / L |
 | P14 | Coverage d'audit inégal : certains refus sont audités en `FAILURE`, d'autres non | inventaire des actions qui modifient des données + règle « succès **et** refus » + test | B / M |
-| P15 | Fichiers joints : supprimés du disque avec leur paiement depuis le 18/11, mais les anciens orphelins et ceux de `reset.sql` restent | tâche de nettoyage des orphelins ou archivage | C / S |
 | P16 | Filtre par statut = sous-requêtes corrélées sur l'historique (`LATEST`) | si les volumes montent (> 100 000 paiements) : colonne dénormalisée `current_status_id` tenue par `recordHistory` | C / L |
 | P17 | Pas de verrouillage optimiste | `@Version` sur `Payment` et `GpInvoice` pour les modifications concurrentes | B / M |
 | P18 | Bibliothèques par **CDN sans `integrity`** | auto-héberger Bootstrap / Chart.js / icônes, ou ajouter SRI | B / M |

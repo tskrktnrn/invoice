@@ -340,24 +340,6 @@ BEGIN
 END;
 GO
 
-IF OBJECT_ID(N'dbo.payment_attachments', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.payment_attachments (
-        id_payment_attachments INT IDENTITY(1,1) NOT NULL,
-        payment_id             INT               NOT NULL,
-        name                       NVARCHAR(255)     NOT NULL,
-        path                       NVARCHAR(500)     NOT NULL,
-        date_add                   DATETIME2(0)      NOT NULL
-            CONSTRAINT DF_payment_attachments_date_add DEFAULT (SYSDATETIME()),
-        CONSTRAINT PK_payment_attachments PRIMARY KEY CLUSTERED (id_payment_attachments),
-        CONSTRAINT FK_payment_attachments_payment
-            FOREIGN KEY (payment_id) REFERENCES dbo.payment (id_payment)
-    );
-
-    CREATE NONCLUSTERED INDEX IX_payment_attachments_payment_id ON dbo.payment_attachments (payment_id);
-END;
-GO
-
 -- ---------------------------------------------------------------------
 -- 5. Audit log (one row per audited action; times in UTC)
 -- ---------------------------------------------------------------------

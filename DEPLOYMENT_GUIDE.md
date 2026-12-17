@@ -22,7 +22,7 @@ repository: infrastructure as code (`infra/`), container image (`invoice/Dockerf
 
 ## 1. Hosting
 
-**Today** the application runs on a developer PC (Windows, local SQL Server, attachments in a local folder). It is
+**Today** the application runs on a developer PC (Windows, local SQL Server). It is
 not used in production yet.
 
 **Proposed:** Azure, with **test** and **production** as two separate, identical environments (same template
@@ -35,15 +35,14 @@ production.
 | Image registry | **Container Registry** (Basic), shared by both environments | App Service pulls with its managed identity (no password) |
 | Database | **Azure SQL Database**, `db_invoice`, tier **S0**, one per environment | Any SQL Server 2019+ also works |
 | Database account | `invoice_app`: **read and write data only** | Schema changes are made by the pipeline (section 5) |
+| Secrets | **Key Vault**: `db-password` (read by App Service), `sql-admin-password` (break-glass) | No secret in the repository, the image or the App Service settings |
 | Attachments | **Azure Files** share `attachments`, mounted at `/mnt/uploads` | See below |
 | Sign-in | **Microsoft Entra ID**: one app registration per environment, app roles `ADMINISTRATOR` and `MEMBER` | Company accounts, MFA and Conditional Access; no password in the application |
 | Secrets | **Key Vault**: `db-password`, `entra-client-secret` (read by App Service), `sql-admin-password` (break-glass) | No secret in the repository, the image or the App Service settings |
 | Monitoring | **Application Insights** + Log Analytics, alert e-mails | Section 8 |
 
-**Attachments** are files, not database rows. Each payment attachment is saved on the Azure Files share under a random
-name (UUID); its full path (`/mnt/uploads/<uuid>.<ext>`) is saved in the database (`payment_attachments.path`), so the
-mount path must never change once attachments exist. Limit: 20 MB per file. Allowed types: PDF, PNG, JPG, Excel,
-Word, CSV; the content is checked against the extension.
+**No bank documents are stored:** a payment has no attachment. Imported statement and client files (CSV, Excel,
+20 MB max) are read in memory and never saved; only the rows created from them are in the database.
 
 **Access for Finance users:** a browser on `https://<app name>.azurewebsites.net` (or a company domain, see 3.6),
 HTTPS only, sign-in with the company Microsoft account (Entra ID, with the company's MFA rules). Access is given in
@@ -52,7 +51,7 @@ Entra ID: a person needs the **Administrator** or **Member** app role of the env
 (Users page). Nothing is installed on the users' computers.
 
 **Estimated cost per environment** (pay-as-you-go list prices, to be confirmed with the Azure pricing calculator for
-the chosen region): App Service B1 ≈ 13 USD, SQL S0 ≈ 15 USD, storage, Key Vault and monitoring a few USD; the
+the chosen region): App Service B1 ≈ 13 USD, SQL S0 ≈ 15 USD, Key Vault and monitoring a few USD; the
 registry (≈ 5 USD) is shared.
 
 ## 2. Repository layout
@@ -60,7 +59,7 @@ registry (≈ 5 USD) is shared.
 | Path | What it is |
 |---|---|
 | `infra/registry.bicep` | Container registry, shared, deployed once |
-| `infra/main.bicep`, `infra/modules/` | One environment: App Service, SQL, Azure Files, Key Vault, monitoring, alerts, access rights |
+| `infra/main.bicep`, `infra/modules/` | One environment: App Service, SQL, Key Vault, monitoring, alerts, access rights |
 | `infra/test.bicepparam`, `infra/prod.bicepparam` | Parameters of each environment (no secret: passwords come from environment variables) |
 | `invoice/Dockerfile` | The image: Java 21, non-root user, Application Insights agent |
 | `invoice/src/main/resources/application-prod.properties` | Settings of the deployed application (HTTPS, errors, session, pool) |
@@ -163,6 +162,9 @@ The schema and the reference data are created by the first release (section 5). 
 ### 3.6 First release and checks
 
 1. Merge to `main`: the pipeline creates the schema, deploys test, then waits for approval for production.
+2. Sign in with the administrator account of `data.sql` and **change its password immediately**
+   (Change password); then create the Finance users' accounts.
+3. Add a payment, import a small statement file, check both appear in the list.
 2. Sign in with a company account that has the **Administrator** app role: the account is created with that role.
    The Finance users' accounts are created at their own first sign-in, with the role Entra ID gives them.
 3. Add a payment with an attachment, open the attachment, restart the app
@@ -189,12 +191,12 @@ dependencies, the base images and the GitHub actions every week or month; they g
 
 ## 5. Database changes
 
-- A schema change is a new numbered script in `invoice/database/migrations/` (`024-what-it-does.sql`, next number),
+- A schema change is a new numbered script in `invoice/database/migrations/` (`025-what-it-does.sql`, next number),
   reviewed in the pull request, safe to run once.
 - `invoice/database/migrate.sh` runs before each deployment, as the SQL administrators group, through a firewall rule
   opened for the pipeline runner only and removed afterwards:
-  - empty database: `table.sql` (schema up to migration 023) and `data.sql` (reference data);
-  - then every migration not yet listed in `dbo.schema_migration`, in order; migrations up to 023 are only recorded.
+  - empty database: `table.sql` (schema of the current code) and `data.sql` (reference data);
+  - then every migration not yet listed in `dbo.schema_migration`, in order; migrations up to 023 are only recorded (later ones are safe to run on a new database).
 - A failing script stops the deployment: the application is not changed.
 - `invoice_app` never changes the schema (the application only checks it at start-up).
 
@@ -218,17 +220,7 @@ restart the app.
 |---|---|---|
 | Database | Azure SQL automatic backups, point-in-time restore to any minute | 35 days (test and production) |
 | Database, long term (production) | Weekly / monthly / yearly copies (`longTermBackups`) | 5 weeks / 12 months / 7 years |
-| Attachments | Share soft delete (a deleted share can be recovered) | 30 days |
-| Attachments, files | **To turn on once in production:** Azure Backup of the share (daily snapshots), see below | 30 days or more |
 | Configuration | Everything in git (`infra/`) and Key Vault (soft delete and purge protection on) | git history; 90 days |
-
-Azure Backup for the attachments share (production):
-
-```bash
-az backup vault create -g rg-invoice-prod -n rsv-invoice-prod -l <region>
-az backup protection enable-for-azurefileshare -g rg-invoice-prod -v rsv-invoice-prod \
-  --storage-account <storageAccountName> --azure-file-share attachments --policy-name <daily policy>
-```
 
 **Restore the database** to a point in time:
 
@@ -257,13 +249,14 @@ application, delete it. Write down the date and the time it took.
 | Transport | HTTPS only (`httpsOnly`, TLS 1.2+), Secure + HttpOnly + SameSite session cookie, HSTS; SQL connection encrypted with certificate check |
 | Secrets | Key Vault only, read by managed identity; Key Vault references in App Service settings; no FTP or publishing password; pipeline signs in to Azure with OIDC (no stored Azure secret) |
 | Database | `invoice_app` reads and writes data only; schema changes by an Entra ID group; firewall: Azure services, plus the pipeline runner only during migrations |
+| Application | Spring Security: login lockout (5 failures per e-mail or 20 per IP in 15 minutes), passwords 12–72 characters (BCrypt), sessions closed when an account is disabled or its role changes, role-based access, CSRF, Content-Security-Policy, errors without internal details |
 | Sign-in | Microsoft Entra ID (OpenID Connect, authorization code with PKCE, one tenant): MFA, Conditional Access, lockout and leavers handled by the company's Entra ID; access only with an app role (assignment required); no password stored by the application |
 | Application | Spring Security: role-based access (role from Entra ID at each sign-in), sessions closed when an account is deactivated or its role changes, CSRF, Content-Security-Policy, attachments checked by content and served sandboxed, errors without internal details |
 | Container | Non-root user, read-only application folder, base image updated by Dependabot, image scanned before it is pushed |
 | Code | Secret scan, CodeQL, tests on every pull request; production deployment only from `main` after approval |
 
 **Known limits, accepted for now:**
-- The SQL server, Key Vault and storage account have public endpoints (protected by firewall, identity and keys).
+- The SQL server and Key Vault have public endpoints (protected by firewall and identity).
   Stricter option: virtual network integration and private endpoints (about +20 USD per month per environment; the
   migrations then need a self-hosted runner).
 - One App Service instance per environment: a restart or a deployment interrupts users for about a minute and logs

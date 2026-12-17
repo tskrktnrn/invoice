@@ -69,7 +69,7 @@ Le code point (`U+F...`) est celui de la police ; « CSS (code point) » = icôn
 | ![eye](icons/eye.svg) | `eye` | `U+F341` | View, Preview | payment/import.html, payment/list.html, payment/view.html |
 | ![file-earmark-arrow-up](icons/file-earmark-arrow-up.svg) | `file-earmark-arrow-up` | `U+F358` | Import: choose the file | payment/import.html |
 | ![file-earmark-excel](icons/file-earmark-excel.svg) | `file-earmark-excel` | `U+F368` | Export report (Excel file) | dashboard/dashboard.html |
-| ![file-earmark-spreadsheet](icons/file-earmark-spreadsheet.svg) | `file-earmark-spreadsheet` | `U+F389` | Attachment / spreadsheet file | payment/form.html |
+| ![file-earmark-spreadsheet](icons/file-earmark-spreadsheet.svg) | `file-earmark-spreadsheet` | `U+F389` | Spreadsheet file | payment/form.html |
 | ![file-earmark-x](icons/file-earmark-x.svg) | `file-earmark-x` | `U+F38F` | 413 File too large | error/413.html |
 | ![funnel](icons/funnel.svg) | `funnel` | `U+F3E1` | Filter | audit/list.html, client/list.html, dashboard/dashboard.html (+3) |
 | ![hourglass-split](icons/hourglass-split.svg) | `hourglass-split` | `U+F41F` | PENDING ... , KPI Unallocated (CSS) | dashboard/dashboard.html |
@@ -79,7 +79,7 @@ Le code point (`U+F...`) est celui de la police ; « CSS (code point) » = icôn
 | ![journal-plus](icons/journal-plus.svg) | `journal-plus` | `U+F442` | New note | payment/view.html |
 | ![key](icons/key.svg) | `key` | `U+F44F` | Change my password | auth/password.html |
 | ![link-45deg](icons/link-45deg.svg) | `link-45deg` | `U+F470` | Link payments, GP invoice link | dashboard/dashboard.html, payment/gp-form.html, payment/list.html (+1) |
-| ![paperclip](icons/paperclip.svg) | `paperclip` | `U+F4B3` | Attachment | payment/import.html, payment/list.html, payment/view.html |
+| ![paperclip](icons/paperclip.svg) | `paperclip` | `U+F4B3` | File to import | client/import.html, payment/import.html |
 | ![pencil-square](icons/pencil-square.svg) | `pencil-square` | `U+F4CA` | Edit | client/list.html, currency/list.html, gp-invoice/list.html (+3) |
 | ![people](icons/people.svg) | `people` | `U+F4D0` | Clients (title, Top clients card) | client/list.html, dashboard/dashboard.html, user/list.html |
 | ![person-badge](icons/person-badge.svg) | `person-badge` | `U+F4D3` | User form header | user/form.html |

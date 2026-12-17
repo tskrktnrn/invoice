@@ -6,6 +6,7 @@
 #     Azure SQL (Entra ID, after "az login"):  database/migrate.sh -S <server>.database.windows.net --authentication-method ActiveDirectoryDefault
 #     Local or CI SQL Server:                   SQLCMDPASSWORD=... database/migrate.sh -S localhost -U sa -C
 #
+# 1. Empty database: staging/table.sql (schema of the current code) then staging/data.sql (reference data).
 # 1. Empty database: staging/table.sql (the whole schema) then staging/data.sql (reference data).
 # 2. dbo.schema_migration lists the migrations applied. Migrations 000 to 023 are already in table.sql: they are only
 #    recorded. Each later migration (numbered file in migrations/) is applied once, in order, then recorded. table.sql

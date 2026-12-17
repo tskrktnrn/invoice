@@ -117,21 +117,6 @@
                           class="no-description">None</span>
                 </dd>
             </div>
-            <div>
-                <dt>Attachments</dt>
-                <dd>
-                    <div class="attachment-list" th:if="${attachmentsByPayment[payment.idPayment] != null}">
-                        <a th:each="attachment : ${attachmentsByPayment[payment.idPayment]}"
-                           class="attachment-link"
-                           target="_blank"
-                           rel="noopener"
-                           th:href="@{/payments/attachments/{id}(id=${attachment.idPaymentAttachments})}">
-                            <i class="bi bi-paperclip me-1"></i><span th:text="${attachment.name}">invoice.pdf</span>
-                        </a>
-                    </div>
-                    <span th:if="${attachmentsByPayment[payment.idPayment] == null}" class="no-description">None</span>
-                </dd>
-            </div>
         </dl>
     </section>
 
@@ -258,19 +243,6 @@
                     <div>
                         <dt>GP invoice links</dt>
                         <dd th:text="${linked.idPayment == group.carrier.idPayment} ? 'Carried by this payment (the oldest)' : 'On the oldest payment'">On the oldest payment</dd>
-                    </div>
-                    <div>
-                        <dt>Attachments</dt>
-                        <dd>
-                            <div class="attachment-list" th:if="${attachmentsByPayment[linked.idPayment] != null}">
-                                <a th:each="attachment : ${attachmentsByPayment[linked.idPayment]}"
-                                   class="attachment-link" target="_blank" rel="noopener"
-                                   th:href="@{/payments/attachments/{id}(id=${attachment.idPaymentAttachments})}">
-                                    <i class="bi bi-paperclip me-1"></i><span th:text="${attachment.name}">invoice.pdf</span>
-                                </a>
-                            </div>
-                            <span th:if="${attachmentsByPayment[linked.idPayment] == null}" class="no-description">None</span>
-                        </dd>
                     </div>
                 </dl>
                 <div class="action-buttons">
